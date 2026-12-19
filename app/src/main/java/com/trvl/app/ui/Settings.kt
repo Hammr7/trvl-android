@@ -54,6 +54,7 @@ import com.trvl.app.data.Playback
 import com.trvl.app.data.ProviderField
 import com.trvl.app.debrid.Debrid
 import com.trvl.app.nebula.ConfigImporter
+import com.trvl.app.player.EngineKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -224,6 +225,12 @@ private fun PlaybackSection() {
             Chips {
                 SelectChip("Atmos", prefs.preferAtmos, { prefs.preferAtmos = !prefs.preferAtmos })
                 SelectChip("Remux", prefs.preferRemux, { prefs.preferRemux = !prefs.preferRemux })
+            }
+        }
+        SettingRow(stringResource(R.string.player_engine), stringResource(R.string.player_engine_help)) {
+            Chips {
+                SelectChip("ExoPlayer", prefs.playerEngine == EngineKind.EXO, { prefs.playerEngine = EngineKind.EXO })
+                SelectChip("MPV", prefs.playerEngine == EngineKind.MPV, { prefs.playerEngine = EngineKind.MPV })
             }
         }
     }

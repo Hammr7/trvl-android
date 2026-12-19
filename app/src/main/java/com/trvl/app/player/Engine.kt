@@ -1,0 +1,202 @@
+package com.trvl.app.player
+
+import android.content.Context
+import android.view.SurfaceView
+import androidx.annotation.OptIn
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.PlayerView
+import com.trvl.app.BuildConfig
+import com.trvl.app.R
+import com.trvl.app.data.SubtitleStyle
+import com.trvl.app.nebula.ResolvedLink
+
+/** Which library plays: ExoPlayer (Media3, the default) or MPV (libmpv). A setting; see docs/ui.md, Player. */
+enum class EngineKind { EXO, MPV }
+
+/**
+ * Startup failover: when [current] fails before ever getting ready, try the other engine once, at the same position.
+ * Not for link failures (expired or dead links fail on either engine: those are re-resolved or shown), and not
+ * after a fallback already happened or after playback had started.
+ */
+fun fallbackEngine(current: EngineKind, everReady: Boolean, alreadyFellBack: Boolean, linkFailure: Boolean): EngineKind? =
+    if (everReady || alreadyFellBack || linkFailure) null else if (current == EngineKind.EXO) EngineKind.MPV else EngineKind.EXO
+
+/**
+ * What PlayScreen needs from an engine beyond Media3's [Player], which both expose (controls, next-episode card and a
+ * future MediaSession only see [player]): loading a link, telling failures apart, the video view and the info panel.
+ */
+internal interface PlaybackEngine {
+    val kind: EngineKind
+    val player: Player
+    /** Plays [link] from [positionMs], replacing what was playing. */
+    fun load(link: ResolvedLink, positionMs: Long)
+    /** Expired or broken link: worth asking the resolver for a fresh one. */
+    fun isLinkFailure(e: PlaybackException): Boolean
+    /** A hardware decoder held by another process: worth one retry. */
+    fun isDecoderInitFailure(e: PlaybackException): Boolean
+    var subtitleDelayMs: Int
+    /** Whether [f] would go out untouched (bitstream) on this device. */
+    fun bitstreams(f: Format): Boolean
+    /** A line under an audio track in the menu. */
+    fun audioNote(ctx: Context, f: Format, supported: Boolean, selected: Boolean): String?
+    @Composable fun Video(fit: Fit, controlsVisible: Boolean, style: SubtitleStyle, modifier: Modifier)
+    @Composable fun Info(link: ResolvedLink, modifier: Modifier)
+    fun release()
+}
+
+internal fun mediaItem(link: ResolvedLink, title: String): MediaItem =
+    MediaItem.Builder().setUri(link.url).setMediaMetadata(MediaMetadata.Builder().setTitle(title).build()).build()
+
+/** ExoPlayer with the parallel-range data source, trvl's renderers (audio route, DTS, subtitle delay) and PlayerView. */
+@OptIn(UnstableApi::class)
+internal class ExoEngine(context: Context, private val title: String) : PlaybackEngine {
+    override val kind = EngineKind.EXO
+    private val renderers = TrvlRenderersFactory(context)
+    private val facts = PlaybackFacts()
+    // Plain http is allowed here only: some hosts serve video without TLS (net/Http.kt refuses it everywhere else).
+    private val http = DefaultHttpDataSource.Factory()
+        .setUserAgent("trvl-android/${BuildConfig.VERSION_NAME}")
+        .setAllowCrossProtocolRedirects(true)
+        .setConnectTimeoutMs(15_000).setReadTimeoutMs(30_000)
+        // Counts the bytes really received, for the info panel's speed.
+        .setTransferListener(facts)
+
+    override val player: ExoPlayer = run {
+        // No tunneling (as Replayer: brief freezes on the Streamer). Never pick a track the device can't play (it
+        // would stall): with none playable for a type, that type stays off.
+        val selector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context).apply {
+            setParameters(buildUponParameters().setExceedRendererCapabilitiesIfNecessary(false))
+        }
+        // As any video app: take audio focus (pauses for a call, other media stops), and pause when headphones are
+        // unplugged instead of carrying on through the speaker.
+        val attributes = androidx.media3.common.AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+        ExoPlayer.Builder(context, renderers).setTrackSelector(selector)
+            .setAudioAttributes(attributes, true).setHandleAudioBecomingNoisy(true).build()
+            .apply { addAnalyticsListener(facts) }
+    }
+
+    override fun load(link: ResolvedLink, positionMs: Long) {
+        player.setMediaSource(ProgressiveMediaSource.Factory(ParallelHttpDataSource.Factory(http)).createMediaSource(mediaItem(link, title)))
+        if (positionMs > 0) player.seekTo(positionMs)
+        player.prepare()
+        player.play()
+    }
+
+    override fun isLinkFailure(e: PlaybackException): Boolean {
+        val code = (e.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+        return code in setOf(401, 403, 404, 410, 429, 500, 502, 503) ||
+            e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+            e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+    }
+
+    override fun isDecoderInitFailure(e: PlaybackException) = e.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+
+    override var subtitleDelayMs: Int
+        get() = renderers.subtitleDelayMs
+        set(v) { renderers.subtitleDelayMs = v }
+
+    override fun bitstreams(f: Format) = f.sampleMimeType in renderers.bitstreamMimes
+
+    override fun audioNote(ctx: Context, f: Format, supported: Boolean, selected: Boolean): String? {
+        val isDts = f.sampleMimeType?.startsWith("audio/vnd.dts") == true
+        val route = if (selected) renderers.route.value else null
+        return when {
+            !supported -> ctx.getString(R.string.track_unsupported)
+            isDts && renderers.dts == DtsOutput.DECODE -> ctx.getString(R.string.audio_dts_decoded)
+            route != null && selected -> ctx.getString(if (route.bitstream) R.string.audio_out_bitstream else R.string.audio_out_pcm)
+            else -> null
+        }
+    }
+
+    @Composable
+    override fun Video(fit: Fit, controlsVisible: Boolean, style: SubtitleStyle, modifier: Modifier) {
+        AndroidView(
+            factory = {
+                PlayerView(it).apply {
+                    this.player = this@ExoEngine.player
+                    useController = false
+                    isFocusable = false
+                    descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                    keepScreenOn = true
+                }
+            },
+            update = { view ->
+                view.resizeMode = fit.mode
+                view.subtitleView?.apply {
+                    setBottomPaddingFraction(if (controlsVisible) SUBTITLE_BOTTOM_FRACTION_CONTROLS else SUBTITLE_BOTTOM_FRACTION)
+                    setFractionalTextSize(style.fraction)
+                    setStyle(style.toCaptionStyle())
+                }
+            },
+            modifier = modifier,
+        )
+    }
+
+    @Composable
+    override fun Info(link: ResolvedLink, modifier: Modifier) = InfoPanel(player, renderers, facts, link, modifier)
+
+    override fun release() = player.release()
+}
+
+/** libmpv ([MpvPlayer]) on a SurfaceView. mpv opens the URL itself: no parallel-range data source here. */
+@OptIn(UnstableApi::class)
+internal class MpvEngine(context: Context, private val title: String) : PlaybackEngine {
+    override val kind = EngineKind.MPV
+    override val player = MpvPlayer(context)
+
+    override fun load(link: ResolvedLink, positionMs: Long) = player.load(link.url, positionMs, mediaItem(link, title))
+
+    // MpvPlayer reports every failure to open or read the stream as a network error (mpv gives no HTTP status).
+    override fun isLinkFailure(e: PlaybackException) = e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+    override fun isDecoderInitFailure(e: PlaybackException) = false
+
+    override var subtitleDelayMs: Int
+        get() = player.subtitleDelayMs
+        set(v) { player.subtitleDelayMs = v }
+
+    override fun bitstreams(f: Format) = f.sampleMimeType in player.bitstreamMimes
+
+    override fun audioNote(ctx: Context, f: Format, supported: Boolean, selected: Boolean): String? = when {
+        !selected -> null
+        bitstreams(f) -> ctx.getString(R.string.audio_out_bitstream)
+        else -> ctx.getString(R.string.audio_out_pcm)
+    }
+
+    @Composable
+    override fun Video(fit: Fit, controlsVisible: Boolean, style: SubtitleStyle, modifier: Modifier) {
+        AndroidView(
+            factory = { SurfaceView(it).apply { holder.addCallback(player); keepScreenOn = true } },
+            update = {
+                player.setProperties(mpvFitProperties(fit.name) + mpvSubtitleProperties(style, controlsVisible, player.fontFamily(style.font)))
+            },
+            modifier = modifier,
+        )
+    }
+
+    @Composable
+    override fun Info(link: ResolvedLink, modifier: Modifier) = MpvInfoPanel(player, link, modifier)
+
+    override fun release() = player.release()
+}
+
+/** Fit (whole picture), zoom (fill the screen, crop the edges), fill (stretch). */
+@OptIn(UnstableApi::class)
+enum class Fit(val mode: Int, val label: Int) {
+    FIT(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT, R.string.fit_fit),
+    ZOOM(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM, R.string.fit_zoom),
+    FILL(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL, R.string.fit_fill),
+}
