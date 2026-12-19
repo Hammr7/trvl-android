@@ -102,8 +102,8 @@ no extra headers or signature. Never hardcode another client's identity or secre
 - Expired link (403/404/410/429/5xx from the CDN): up to 2 silent re-resolves at the same position, then an error
   with Retry.
 - Extras: speed 0.25–4×, subtitle delay ±30 s, picture Fit/Zoom/Cinema/Stretch (`player/VideoFit.kt`, one mode list
-  for both engines), volume boost 100/125/150 % (decoded audio only, ExoPlayer only for now: on MPV the button is
-  disabled; `player/VolumeBoost.kt`, rule in `docs/ui.md`).
+  for both engines), volume boost 100/125/150 % (decoded audio only; LoudnessEnhancer on ExoPlayer, mpv's own
+  `volume` on MPV; `player/VolumeBoost.kt`, rule in `docs/ui.md`).
 - Styled ASS/SSA on ExoPlayer: libass inside Media3 (`player/StyledSubtitles.kt`, peerless2012's `ass-media`, MIT;
   bundles an LGPL FriBidi inside its own `libass.so`, see README); on MPV, mpv's own libass. One setting for both,
   `assFileStyle` (default on: the file's styling; off: the user's style). Rules and mapping: `docs/ui.md` (Player).

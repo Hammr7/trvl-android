@@ -180,11 +180,11 @@ private fun EnginePlayer(
     }
     engine.subtitleDelayMs = subtitleDelayMs
     val player = engine.player
-    // Volume boost on the player's audio session (decoded audio only, see VolumeBoost.kt); released with the player.
-    // ExoPlayer only for now: MPV doesn't expose its audio session, so the button shows "unavailable" there.
+    // Volume boost (decoded audio only, see VolumeBoost.kt): on ExoPlayer a LoudnessEnhancer on the player's audio
+    // session, released with the player; on MPV its own volume (engine.setVolumeBoost), so no session to attach.
     val booster = remember { VolumeBooster() }
     DisposableEffect(player) {
-        if (!engine.boostable) return@DisposableEffect onDispose {}
+        if (engine.kind != EngineKind.EXO) return@DisposableEffect onDispose {}
         booster.attach(player.audioSessionId)
         val listener = object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) { booster.attach(audioSessionId) }
@@ -297,6 +297,7 @@ private fun EnginePlayer(
     val subtitleStyle = userPrefs.subtitleStyle
     val boost = userPrefs.volumeBoost
     booster.setLevel(boost)
+    engine.setVolumeBoost(boost)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         engine.Video(fit, controlsVisible, subtitleStyle, Modifier.fillMaxSize())
         if (!rendered) TitleBackdrop(req.card)
