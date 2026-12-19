@@ -2,7 +2,9 @@
 
 Status: implemented, not yet tried on a device. A profile 7 track is converted to 8.1 when the setting is on
 (default), libdovi loaded for the device's ABI, and the hardware has a profile 8 decoder and a Dolby Vision display
-but no profile 7 decoder. Everything else plays exactly as before.
+but no profile 7 decoder. Everything else plays exactly as before. ExoPlayer only: the conversion is an extractor
+wrapper (`ExoEngine` in `player/Engine.kt`, layered over libass's MKV extractors), and the MPV engine demuxes with
+FFmpeg, so a profile 7 file on MPV plays as it always did there (base layer, tone-mapped by `vo=gpu`).
 
 ## What Media3 1.11.1 does with a profile 7 file on its own
 - MKV: `MatroskaExtractor` reads the `dvcC`/`dvvC` block-addition mapping, sets `sampleMimeType = video/dolby-vision`
@@ -74,7 +76,8 @@ applies to the next playback.
   build --release --locked` with the NDK pinned by `ndkVersion` (30.0.16248370) and feeds the output to the APK's
   jniLibs. Built from source on every build rather than committed binaries: a cold build takes about 20 s, after that
   Gradle skips it, and nobody has to trust a committed `.so`. NDK r28+ aligns to 16 KB pages by default.
-- Size: about 1.2 MB of `.so` in the APK (arm64 418 KB, armv7 317 KB, x86_64 439 KB); debug APK 98.2 → 99.3 MB.
+- Size: about 1.2 MB of `.so` (arm64 418 KB, armv7 317 KB, x86_64 439 KB). All three are always built; the APK
+  keeps only the ABIs of the app's `abiFilters` (release: arm64-v8a + armeabi-v7a; debug adds x86_64).
 - Rust tests (`cd native/dovi && cargo test`) convert dovi_tool's own test RPUs (`tests/assets`, from tag
   libdovi-3.4.0): MEL → 8.1 byte-identical to dovi_tool's reference, FEL → a valid profile 8 RPU.
 - No 32-bit x86 binding (`i686-linux-android` is not built): there `Dovi.converter` is null and nothing changes.

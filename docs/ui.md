@@ -106,7 +106,8 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   ×1.344 zoom (2.39 ÷ 16/9), identical to ExoPlayer's on a 16:9 screen and close on wider phone screens.
 - Audio: the player takes audio focus (Media3 `setAudioAttributes(…, true)`), pauses when headphones are unplugged,
   and pauses when the app stops (home, another app, screen off). Nothing plays in the background.
-- MediaSession (`player/PlayerSession.kt`): published while the player is on screen and released with it; no
+- MediaSession (`player/PlayerSession.kt`): wraps the active engine's `Player` (ExoPlayer or `MpvPlayer`; a fallback
+  to the other engine recreates it), published while the player is on screen and released with it; no
   `MediaSessionService`, no notification, nothing in the background. Metadata is catalog text only (title; `SxxEyy`
   for an episode, else the year) and a TMDB backdrop (poster if none) loaded through Coil; never the file's URL
   (`mediaId` is the library key). Controllers get transport commands only (play/pause, seek, ±10 s like the buttons):
@@ -125,12 +126,14 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   when the session id changes, released with the player); gain = 10·log2(level/100) dB, its limiter keeps peaks.
   It only acts on PCM the app outputs: when the audio sink is configured for an encoded format
   (`AudioRoute.bitstream`, the same fact the audio menu shows) the button is disabled and reads "Vol. passthrough";
-  if the device refuses the effect it reads "Vol. unavailable". Never shown as active when it can't act.
+  if the device refuses the effect, or the engine is MPV (no audio session to attach to yet), it reads
+  "Vol. unavailable". Never shown as active when it can't act.
 
 - Subtitle delay: a row at the bottom of the player's subtitles menu (label and value, −/+ buttons in 100 ms steps,
   Reset; ±30 s; `+0.3 s` = subtitles show later). Remembered per file with the track pick (`TrackPick`). Done by
-  `player/SubtitleDelay.kt`, which renders Media3's text renderer at a shifted position: it covers every kind the
-  text renderer handles (embedded and sideloaded text, SSA/ASS, bitmap PGS/DVB). Within a second of the end it is
+  `player/SubtitleDelay.kt`, which renders Media3's text renderer and libass's renderer at a shifted stream position
+  (renderer time minus the stream offset): it covers every kind they handle (embedded and sideloaded text, SSA/ASS,
+  bitmap PGS/DVB). On MPV, `sub-delay`. Within a second of the end it is
   not shifted, or the player would never end.
 
 - Engines: ExoPlayer (default) or MPV, Settings → Playback → Player engine (also on the phone page). The controls,
@@ -142,7 +145,7 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   opacity; 100 %, default font, white, black at 50 %), `data/SubtitleStyle.kt`, stored by `UserPrefs.subtitleStyle`.
   The editor (`ui/SubtitleStyleEditor.kt`: one step row per option, Left/Right or the arrows, Reset) is shown in
   Settings → Subtitles (`SubtitleStyleSettings()`, with a sample line) and in the player's subtitles menu under
-  "Style" (compact, no sample: the video behind shows the change). `PlayScreen` applies it to the `SubtitleView`.
+  "Style" (compact, no sample: the video behind shows the change). Each engine's `Video` (`player/Engine.kt`) applies it.
   No "system style" option: the app never read the system CaptionManager.
 - **Subtitle style rule, both engines** (one `SubtitleStyle`, no per-engine settings): plain-text subtitles (SRT,
   WebVTT, unstyled text tracks) take every option: size, font, text colour and opacity, box colour and opacity, and
@@ -158,7 +161,7 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   outline or shadow (ExoPlayer's `EDGE_TYPE_NONE`); position → `sub-margin-y` 8 % / 30 % of the height
   (ExoPlayer's bottom padding fractions); delay → `sub-delay` (same sign: + shows later).
 - Styled ASS/SSA (`player/StyledSubtitles.kt`, peerless2012's ass-media over libass). The rule, like mpv's
-  `sub-ass-override`: **ASS/SSA keep the file's own styling by default**; Settings → Subtitles → "ASS/SSA subtitles:
+  `sub-ass-override` (ExoPlayer side of the rule above): **ASS/SSA keep the file's own styling by default**; Settings → Subtitles → "ASS/SSA subtitles:
   keep the file's own style" (`UserPrefs.assFileStyle`, also on the phone page) turned off draws them as plain text in
   the user's style, through Media3 as before. Read when a player opens (takes effect on the next video). SRT and other
   plain text always use the user's style.
@@ -174,8 +177,8 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   - Rendering: the OpenGL overlay, a `TextureView` (`AssSubtitleView`) added inside Media3's `SubtitleView` (inside the
     `AspectRatioFrameLayout` content frame, so it covers exactly the visible video rectangle). With Zoom/Cinema/Stretch
     the overlay cancels the `SubtitleView`'s inverse scale (`applyFit` in `Engine.kt`), so libass lines and signs scale
-    and crop with the picture they are positioned in, while Media3's own cues stay in the fitted box, sized to that view and
-    capped at 1920×1080 pixels; libass and GL drawing run on the overlay's own thread, about every third render tick,
+    and crop with the picture they are positioned in, while Media3's own cues stay in the fitted box. The overlay is sized
+    to that view and capped at 1920×1080 pixels; libass and GL drawing run on the overlay's own thread, about every third render tick,
     never on the UI thread. The fontconfig scan of the system fonts runs once per player, on the loading thread,
     when the first ASS track is found.
   - Safeguard: if the native library doesn't load, the player keeps Media3's plain SSA rendering.

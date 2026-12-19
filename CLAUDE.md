@@ -101,14 +101,19 @@ no extra headers or signature. Never hardcode another client's identity or secre
   app-wide and `net/Http.kt` refuses it everywhere except the player.
 - Expired link (403/404/410/429/5xx from the CDN): up to 2 silent re-resolves at the same position, then an error
   with Retry.
-- Extras: speed 0.25–4×, subtitle delay ±30 s, fit/zoom/fill. No volume boost.
-- Styled ASS/SSA: libass inside ExoPlayer (`player/StyledSubtitles.kt`, peerless2012's `ass-media`, MIT; bundles an
-  LGPL FriBidi inside its own `libass.so`, see README). **No MPV** (its Android builds are GPL). Default keeps the file's
-  styling; `assFileStyle` off uses the user's style through Media3. Rules and setting mapping: `docs/ui.md` (Player).
-- Extras: speed 0.25–4×, subtitle delay ±30 s, fit/zoom/fill, volume boost 100/125/150 % (decoded audio only;
-  `player/VolumeBoost.kt`, rule in `docs/ui.md`).
-- Audio output: `auto` (default: Dolby/Atmos/DTS passed through untouched when the HDMI sink supports them, the
-  rest decoded), `bitstream`, `pcm`, `stereo`, as a setting.
+- Extras: speed 0.25–4×, subtitle delay ±30 s, picture Fit/Zoom/Cinema/Stretch (`player/VideoFit.kt`, one mode list
+  for both engines), volume boost 100/125/150 % (decoded audio only, ExoPlayer only for now: on MPV the button is
+  disabled; `player/VolumeBoost.kt`, rule in `docs/ui.md`).
+- Styled ASS/SSA on ExoPlayer: libass inside Media3 (`player/StyledSubtitles.kt`, peerless2012's `ass-media`, MIT;
+  bundles an LGPL FriBidi inside its own `libass.so`, see README); on MPV, mpv's own libass. One setting for both,
+  `assFileStyle` (default on: the file's styling; off: the user's style). Rules and mapping: `docs/ui.md` (Player).
+- MediaSession (`player/PlayerSession.kt`, media3-session): published while the player is on screen, around whichever
+  engine's `Player` is active (recreated on engine fallback). No service, nothing plays in the background.
+- Dolby Vision profile 7 → 8.1 (`player/DolbyVision*.kt`, `Dovi.kt`, `docs/dolby-vision.md`): an extractor wrapper,
+  so ExoPlayer only; MPV is unaffected. Setting `UserPrefs.dolbyVisionConvert`.
+- Audio output: planned as a setting `auto` (Dolby/Atmos/DTS passed through untouched when the HDMI sink supports
+  them, the rest decoded), `bitstream`, `pcm`, `stereo`. **Not in code yet** (checked 2026-12-19: no such preference
+  or UI); today both engines behave as `auto`.
 - Design system: Replayer's, copied into `ui/` and rebranded. All UI rules (navigation, layout, fade bars, prefetch, focus): `docs/ui.md`.
 - Audio route (`player/DeviceAudio.kt`): every decision is asked of the hardware it runs on, on the playback
   thread (the sink's direct support, `AudioTrack.isDirectPlaybackSupported`), never assumed per device. A
@@ -124,8 +129,8 @@ no extra headers or signature. Never hardcode another client's identity or secre
   never the full URL (debrid URLs may carry tokens).
 - **Two engines** (decided 2026-12: MPV added beside ExoPlayer; ExoPlayer stays the default). Setting
   `UserPrefs.playerEngine` (Settings → Playback and the phone page). Boundary: `player/Engine.kt`. Both engines are a
-  Media3 `Player` (MPV through `MpvPlayer`, a `SimpleBasePlayer` over libmpv), so controls, next-episode card and a
-  future MediaSession only see `Player`; `PlaybackEngine` adds what differs (load a link, failure kinds, video view,
+  Media3 `Player` (MPV through `MpvPlayer`, a `SimpleBasePlayer` over libmpv), so controls, next-episode card and the
+  MediaSession only see `Player`; `PlaybackEngine` adds what differs (load a link, failure kinds, video view,
   info panel). A start failure that isn't the link (`fallbackEngine`) retries once on the other engine.
 - MPV (`dev.jdtech.mpv:libmpv`, mpv + FFmpeg + libass): opens the URL itself through FFmpeg, so **not** through the
   parallel-range `DataSource`: one connection, mpv's own RAM cache (64 MB ahead, 32 MB behind), no system proxy. Only

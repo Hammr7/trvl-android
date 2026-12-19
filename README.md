@@ -22,9 +22,11 @@ your own configuration (see [Configuration](#configuration)).
 - Two engines, chosen in Settings: ExoPlayer (default) or MPV (libmpv: styled SSA/ASS subtitles with libass, more
   formats). If one can't start a file, the other tries once.
 - Styled ASS/SSA subtitles (anime fansubs, signs, karaoke) drawn by libass with the file's own fonts, positions and
-  effects, or in your own style if you prefer.
-- Subtitle style editor and subtitle delay (±30 s), speed 0.25–4×, fit / zoom / fill.
-- Subtitle style editor and subtitle delay (±30 s), speed 0.25–4×, fit / zoom / fill, volume boost up to 150 % (decoded audio only).
+  effects, or in your own style if you prefer, on both engines.
+- Subtitle style editor and subtitle delay (±30 s), speed 0.25–4×, picture Fit / Zoom / Cinema / Stretch, volume
+  boost up to 150 % (decoded audio, ExoPlayer).
+- Dolby Vision profile 7 files play as profile 8.1 on devices that only decode 8.1 (ExoPlayer).
+- Media session: Google TV's now-playing card, Bluetooth/headset buttons and Assistant control the player.
 - Audio: surround (Dolby, Atmos, DTS) passed through untouched when the TV or receiver supports it, otherwise decoded
   (FFmpeg for DTS). The route is asked of the hardware it runs on, never assumed per device.
 - Touch: drag or tap the seek bar. Remote: D-pad, OK, Back and media keys; volume keys always reach the system.
@@ -107,33 +109,16 @@ app/src/main/java/com/trvl/app/
 Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout, focus, player) and
 [docs/title-logos.md](docs/title-logos.md).
 
-## Third-party licences
-
-trvl uses only permissively licensed components, plus one LGPL library linked into a separate native library:
-- Styled subtitles: [libass-android](https://github.com/peerless2012/libass-android) 0.5.1 (MIT), whose `libass.so`
-  bundles [libass](https://github.com/libass/libass) (ISC), [FreeType](https://freetype.org) (FreeType License; "Portions
-  of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved."),
-  [HarfBuzz](https://github.com/harfbuzz/harfbuzz) (MIT), [Fontconfig](https://www.freedesktop.org/wiki/Software/fontconfig/)
-  and [Expat](https://libexpat.github.io) (MIT), [libunibreak](https://github.com/adah1972/libunibreak) (zlib) and
-  [GNU FriBidi](https://github.com/fribidi/fribidi) (LGPL-2.1-or-later). FriBidi is statically linked into that
-  `libass.so`, which the app loads as a separate shared library; its complete source, and the build scripts to rebuild
-  and replace `libass.so`, are public at [libass-cmake](https://github.com/peerless2012/libass-cmake). libc++ (Apache-2.0
-  with LLVM exception).
-- Jellyfin's Media3 FFmpeg decoder (DTS), AndroidX Media3, Compose, BouncyCastle, NanoHTTPD, ZXing, Coil, Jackson:
-  Apache-2.0, MIT or BSD-style licences.
-
 ## Possible next steps
 
-- **MPV follow-ups.** MediaSession, volume boost and Dolby Vision work are ExoPlayer-first; MPV already is a Media3
-  `Player`, so a MediaSession can wrap it unchanged. Not on MPV yet: an audio-output setting (`audio-spdif` /
-  `audio-channels=stereo` are the mpv equivalents), HDR/Dolby Vision passthrough, frame-rate matching.
-
+- **MPV follow-ups.** The MediaSession already wraps MPV. Not on MPV yet: volume boost, an audio-output setting
+  (`audio-spdif` / `audio-channels=stereo` are the mpv equivalents), HDR/Dolby Vision passthrough (`vo=gpu`
+  tone-maps), reading through the parallel-range data source.
+- **Audio output setting** (`auto` / `bitstream` / `pcm` / `stereo`): designed, not built; today both engines behave
+  as `auto`.
 - **Phone media controls and background audio.** The player publishes a MediaSession while it is on screen; the
   phone's media notification / lock-screen controls need a `MediaSessionService` with a media notification, which
   would also allow background audio. Not done: nothing plays in the background today.
-- **Fit / zoom / fill has no visible effect.** Reported on devices; to investigate. With 16:9 video on a 16:9 screen
-  the three modes look the same by design, so check first with a 2.39:1 film and on a phone in portrait, then check
-  that the mode reaches the `PlayerView` (`AspectRatioFrameLayout`).
 - **Frame-rate matching on TV.** Switch the display to the video's rate (24, 25, 50 Hz…) during playback to remove the
   slight judder of 24 fps films on a 60 Hz output. Considered and left out for now: the TV blanks for 1–2 s on each
   switch.
@@ -144,6 +129,19 @@ trvl is free software: you can redistribute it and/or modify it under the terms 
 published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version
 (SPDX: `GPL-3.0-or-later`). See [LICENSE](LICENSE).
 
-The APK bundles third-party libraries under their own licences, listed in the app under Settings → About. The MPV
-engine's native libraries (mpv, FFmpeg built with GPL components, libass and others) come from
-[libmpv-android](https://github.com/jarnedemeulemeester/libmpv-android), GPL-3.0-or-later.
+The APK bundles third-party libraries under their own licences; the full list, with sources, is in the app under
+Settings → About (`ui/Notices.kt`). The native parts:
+- MPV engine: [libmpv-android](https://github.com/jarnedemeulemeester/libmpv-android) (mpv, FFmpeg built with GPL
+  components, libass, libplacebo and others), GPL-3.0-or-later.
+- Styled subtitles on ExoPlayer: [libass-android](https://github.com/peerless2012/libass-android) 0.5.1 (MIT), whose
+  `libass.so` bundles [libass](https://github.com/libass/libass) (ISC), [FreeType](https://freetype.org) (FreeType
+  License; "Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved."),
+  [HarfBuzz](https://github.com/harfbuzz/harfbuzz) (MIT), [Fontconfig](https://www.freedesktop.org/wiki/Software/fontconfig/)
+  and [Expat](https://libexpat.github.io) (MIT), [libunibreak](https://github.com/adah1972/libunibreak) (zlib) and
+  [GNU FriBidi](https://github.com/fribidi/fribidi) (LGPL-2.1-or-later, statically linked into that `libass.so`; its
+  source and the scripts to rebuild and replace the library are at
+  [libass-cmake](https://github.com/peerless2012/libass-cmake)). libc++ (Apache-2.0 with LLVM exception).
+- Dolby Vision conversion: `native/dovi`, built from source, wraps [libdovi](https://github.com/quietvoid/dovi_tool)
+  (`dolby_vision`, MIT); its Rust dependencies (`native/dovi/Cargo.lock`) are MIT and/or Apache-2.0 (memchr also
+  Unlicense, tinyvec also Zlib).
+- DTS decoding: Jellyfin's Media3 FFmpeg decoder, GPL-3.0.
