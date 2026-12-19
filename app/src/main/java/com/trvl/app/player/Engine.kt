@@ -17,7 +17,6 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.PlayerView
-import com.trvl.app.BuildConfig
 import com.trvl.app.R
 import com.trvl.app.data.SubtitleStyle
 import com.trvl.app.nebula.ResolvedLink
@@ -73,13 +72,8 @@ internal class ExoEngine(context: Context, private val req: PlayRequest, assFile
     private val styled = if (assFileStyle) StyledSubtitles.createOrNull() else null
     private val renderers = TrvlRenderersFactory(context, styled)
     private val facts = PlaybackFacts().apply { dolbyVision = DolbyVisionDevice.query(context) }
-    // Plain http is allowed here only: some hosts serve video without TLS (net/Http.kt refuses it everywhere else).
-    private val http = DefaultHttpDataSource.Factory()
-        .setUserAgent("trvl-android/${BuildConfig.VERSION_NAME}")
-        .setAllowCrossProtocolRedirects(true)
-        .setConnectTimeoutMs(15_000).setReadTimeoutMs(30_000)
-        // Counts the bytes really received, for the info panel's speed.
-        .setTransferListener(facts)
+    // Counts the bytes really received, for the info panel's speed.
+    private val http = videoHttpFactory().setTransferListener(facts)
 
     /**
      * MKV/MP4 extraction: libass's MKV support when styled ASS is on, wrapped by the Dolby Vision profile 7 → 8.1
@@ -187,7 +181,7 @@ internal class ExoEngine(context: Context, private val req: PlayRequest, assFile
     override fun release() = player.release()
 }
 
-/** libmpv ([MpvPlayer]) on a SurfaceView. mpv opens the URL itself: no parallel-range data source here. */
+/** libmpv ([MpvPlayer]) on a SurfaceView. mpv reads through the same parallel-range data source ([MpvStream]). */
 @OptIn(UnstableApi::class)
 internal class MpvEngine(context: Context, private val req: PlayRequest, private val assFileStyle: Boolean) : PlaybackEngine {
     override val kind = EngineKind.MPV
@@ -195,7 +189,7 @@ internal class MpvEngine(context: Context, private val req: PlayRequest, private
 
     override fun load(link: ResolvedLink, positionMs: Long) = player.load(link.url, positionMs, mediaItem(link, req))
 
-    // MpvPlayer reports every failure to open or read the stream as a network error (mpv gives no HTTP status).
+    // MpvPlayer reports every failure to open or read the stream as a network error, so a fresh link is resolved.
     override fun isLinkFailure(e: PlaybackException) = e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
     override fun isDecoderInitFailure(e: PlaybackException) = false
 
