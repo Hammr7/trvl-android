@@ -2,6 +2,7 @@ package com.trvl.app.player
 
 import com.trvl.app.ui.TitleBackdrop
 import com.trvl.app.data.LinkPrefetch
+import android.view.View
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
@@ -146,12 +147,19 @@ private const val DECODER_RETRY_DELAY_MS = 1_500L
 
 private const val NEXT_LINK_AHEAD_MS = 120_000L
 
-/** Fit (whole picture), zoom (fill the screen, crop the edges), fill (stretch). */
+/**
+ * Media3's ZOOM resize mode makes its content frame larger than the screen, and the subtitles live inside that frame,
+ * so they were cut off. The frame stays on FIT; the mode becomes a scale of the frame and the subtitles get the
+ * inverse scale, which keeps them in the fitted box, on screen and undistorted.
+ */
 @OptIn(UnstableApi::class)
-private enum class Fit(val mode: Int, val label: Int) {
-    FIT(AspectRatioFrameLayout.RESIZE_MODE_FIT, R.string.fit_fit),
-    ZOOM(AspectRatioFrameLayout.RESIZE_MODE_ZOOM, R.string.fit_zoom),
-    FILL(AspectRatioFrameLayout.RESIZE_MODE_FILL, R.string.fit_fill),
+private fun applyFit(view: PlayerView, fit: VideoFit) {
+    val frame = view.findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame) ?: return
+    frame.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+    val (sx, sy) = videoScale(fit, frame.width, frame.height, view.width, view.height)
+    frame.scaleX = sx
+    frame.scaleY = sy
+    view.subtitleView?.apply { scaleX = 1f / sx; scaleY = 1f / sy }
 }
 
 @OptIn(UnstableApi::class)
@@ -163,7 +171,8 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
     val scope = rememberCoroutineScope()
     var showInfo by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<PlaybackException?>(null) }
-    var fit by remember { mutableStateOf(Fit.FIT) }
+    var fit by remember { mutableStateOf(VideoFit.FIT) }
+    val fitNow by rememberUpdatedState(fit)
     val nextNow by rememberUpdatedState(next)
     var autoplayCancelled by remember { mutableStateOf(false) }
     val cancelledNow by rememberUpdatedState(autoplayCancelled)
@@ -317,10 +326,13 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
                     isFocusable = false
                     descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                     keepScreenOn = true
+                    // The scale depends on the laid-out sizes, which change with the video size and rotation.
+                    findViewById<View>(androidx.media3.ui.R.id.exo_content_frame)
+                        ?.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.post { applyFit(this, fitNow) } }
                 }
             },
             update = { view ->
-                view.resizeMode = fit.mode
+                applyFit(view, fit)
                 view.subtitleView?.apply {
                     setBottomPaddingFraction(if (controlsVisible) 0.3f else 0.08f)
                     setFractionalTextSize(subtitleStyle.fraction)
@@ -337,7 +349,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
             onVisibleChange = { controlsVisible = it },
             onBack = onDone,
             resizeLabel = stringResource(fit.label),
-            onCycleResize = { fit = Fit.entries[(fit.ordinal + 1) % Fit.entries.size] },
+            onCycleResize = { fit = VideoFit.entries[(fit.ordinal + 1) % VideoFit.entries.size] },
             savedTracks = savedTracks,
             subtitleDelayMs = subtitleDelayMs,
             onSubtitleDelay = { subtitleDelayMs = it; library.saveTracks(req.uri, subtitleDelayMs = it) },

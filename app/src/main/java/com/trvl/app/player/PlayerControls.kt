@@ -118,7 +118,7 @@ fun PlayerControls(
     onToggleInfo: () -> Unit,
     onVisibleChange: (Boolean) -> Unit,
     onBack: () -> Unit,
-    /** Fit / zoom / fill: the button cycles them. */
+    /** Fit / zoom / cinema / stretch: the button cycles them. */
     resizeLabel: String,
     onCycleResize: () -> Unit,
     /** The audio and subtitles last picked for this release, restored once tracks are known. */
