@@ -113,3 +113,13 @@ Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout,
 - **Frame-rate matching on TV.** Switch the display to the video's rate (24, 25, 50 Hz…) during playback to remove the
   slight judder of 24 fps films on a 60 Hz output. Considered and left out for now: the TV blanks for 1–2 s on each
   switch.
+
+## License
+
+trvl is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as
+published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version
+(SPDX: `GPL-3.0-or-later`). See [LICENSE](LICENSE).
+
+The APK bundles third-party libraries under their own licences, listed in the app under Settings → About. The MPV
+engine's native libraries (mpv, FFmpeg built with GPL components, libass and others) come from
+[libmpv-android](https://github.com/jarnedemeulemeester/libmpv-android), GPL-3.0-or-later.

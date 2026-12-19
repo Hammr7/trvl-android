@@ -19,6 +19,8 @@ android {
         targetSdk = 37
         versionCode = 8
         versionName = "0.1.7"
+        // libmpv ships four ABIs (~25 MB each). Release: ARM only (every TV and phone); debug adds x86_64 below.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // Release key lives outside the repo: path and password come from ~/.gradle/gradle.properties
@@ -51,6 +53,8 @@ android {
 
     buildTypes {
         debug {
+            // The x86_64 phone emulator, so MPV can be tried there.
+            ndk { abiFilters += "x86_64" }
             for ((key, field) in resolverKeys) buildConfigField("String", field, quoted(localProps.getProperty("trvl.resolver.$key", "").trim()))
             // trvl.alldebrid.key=…: sealed into the Keystore on first launch when none is saved (see TrvlApp).
             buildConfigField("String", "DEBUG_ALLDEBRID_KEY", quoted(localProps.getProperty("trvl.alldebrid.key", "").trim()))
@@ -111,6 +115,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
     implementation(libs.media3.ffmpeg)
+    implementation(libs.libmpv)
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.androidx.profileinstaller)

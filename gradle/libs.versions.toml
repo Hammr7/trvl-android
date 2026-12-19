@@ -26,6 +26,9 @@ media3 = "1.11.1"
 media3-ffmpeg = "1.9.0+1"
 # WorkManager 2.12.0 (2026-09-23) is the latest stable; minSdk 24, compileSdk 33+ (checked on developer.android.com 2026-12-16).
 work = "2.12.0"
+# libmpv for Android (jarnedemeulemeester/libmpv-android, Maven Central): mpv + FFmpeg (GPL-3.0 build) + libass.
+# 1.1.0 is 2026-11-15, the latest (checked on Maven Central 2026-12-19). GPL-3.0-or-later: see LICENSE.
+libmpv = "1.1.0"
 
 # Baseline Profile (checked on Google Maven 2026-12-16): baselineprofile plugin and macrobenchmark 1.5.0 (2026-09-09,
 # 1.6.0 is alpha), profileinstaller 1.4.1 (2024-10), uiautomator 2.4.1 (2026-11-04).
@@ -41,6 +44,7 @@ androidx-benchmark-macro = { module = "androidx.benchmark:benchmark-macro-junit4
 androidx-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
+libmpv = { module = "dev.jdtech.mpv:libmpv", version.ref = "libmpv" }
 media3-ffmpeg = { module = "org.jellyfin.media3:media3-ffmpeg-decoder", version.ref = "media3-ffmpeg" }
 jackson-core = { module = "com.fasterxml.jackson.core:jackson-core", version.ref = "jacksonCore" }
 compose-material-icons = { module = "androidx.compose.material:material-icons-extended" }

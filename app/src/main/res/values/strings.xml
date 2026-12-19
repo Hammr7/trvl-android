@@ -221,4 +221,6 @@
     <string name="colour_red">Red</string>
     <string name="colour_blue">Blue</string>
     <string name="colour_black">Black</string>
+    <string name="licences">Open-source licences</string>
+    <string name="licences_help">trvl is free software under the GNU GPL, version 3 or later; its source code is public. It includes this software:</string>
 </resources>

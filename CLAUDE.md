@@ -4,6 +4,10 @@ Kotlin + Jetpack Compose (Media3 comes with the player). Package `com.trvl.app`,
 TV and phone, adaptive UI. Native rewrite of `pedrotrivi/trvl-android-tv` and `pedrotrivi/trvl-movil` (Tauri:
 Rust + React in a WebView), which are design references only: no WebView, and code is rewritten, not copied.
 Build setup and conventions follow `../replayer-android`.
+**License: GPL-3.0-or-later** (`LICENSE`), required by the MPV engine's libmpv build (FFmpeg with GPL parts). Every
+bundled library is listed with its licence and source in `ui/Notices.kt` (Settings → About): a new dependency is added
+there too. The licence change does not change the rule: code from the originals and from other apps (Nuvio included)
+is rewritten, never copied.
 
 ## Toolchain
 - macOS host: Android SDK at `~/Library/Android/sdk` (`local.properties`, git-ignored), JDK 21.
