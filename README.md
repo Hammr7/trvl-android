@@ -60,8 +60,8 @@ self-signed Keystore certificate and a one-time key carried in the QR code; pass
 
 ## Building
 
-Requirements: JDK 21 and the Android SDK (`local.properties` points at it; that file is git-ignored). The Dolby Vision
-binding (`native/dovi`, Rust) is built from source on every build, so you also need the NDK the build pins
+Requirements: JDK 21 and the Android SDK (`local.properties` points at it; that file is git-ignored). The Rust JNI
+libraries (`native/dovi`, Dolby Vision; `native/mpvstream`, MPV's stream protocol) are built from source on every build, so you also need the NDK the build pins
 (`ndkVersion` in `app/build.gradle.kts`, via `sdkmanager "ndk;<version>"`), Rust (`rustup`), the targets
 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`, and
 `cargo install cargo-ndk --locked`.
@@ -103,8 +103,8 @@ app/src/main/java/com/trvl/app/
 - **Network**: HTTPS everywhere. Plain HTTP is allowed only for the video stream itself, because some hosts serve it
   that way.
 - **Playback**: ExoPlayer uses an in-process Media3 data source with parallel range requests; no local proxy and no open port.
-  Expired links are re-resolved silently, at most twice, at the same position. MPV opens the stream itself (FFmpeg,
-  one connection), so it does not get the parallel range requests.
+  Expired links are re-resolved silently, at most twice, at the same position. MPV reads through the same data source
+  (a `trvl://` stream protocol registered with libmpv by `native/mpvstream`), so both engines share these rules.
 
 Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout, focus, player) and
 [docs/title-logos.md](docs/title-logos.md).
@@ -113,7 +113,7 @@ Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout,
 
 - **MPV follow-ups.** The MediaSession already wraps MPV. Not on MPV yet: volume boost, an audio-output setting
   (`audio-spdif` / `audio-channels=stereo` are the mpv equivalents), HDR/Dolby Vision passthrough (`vo=gpu`
-  tone-maps), reading through the parallel-range data source.
+  tone-maps).
 - **Audio output setting** (`auto` / `bitstream` / `pcm` / `stereo`): designed, not built; today both engines behave
   as `auto`.
 - **Phone media controls and background audio.** The player publishes a MediaSession while it is on screen; the
@@ -144,4 +144,5 @@ Settings → About (`ui/Notices.kt`). The native parts:
 - Dolby Vision conversion: `native/dovi`, built from source, wraps [libdovi](https://github.com/quietvoid/dovi_tool)
   (`dolby_vision`, MIT); its Rust dependencies (`native/dovi/Cargo.lock`) are MIT and/or Apache-2.0 (memchr also
   Unlicense, tinyvec also Zlib).
+- MPV stream protocol: `native/mpvstream`, built from source; its only dependency is `jni-sys` (MIT/Apache-2.0).
 - DTS decoding: Jellyfin's Media3 FFmpeg decoder, GPL-3.0.

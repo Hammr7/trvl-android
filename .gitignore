@@ -12,5 +12,6 @@ captures/
 # Local APKs (the perf build carries the debug resolver values)
 /dist/
 
-# Rust build output (native/dovi)
+# Rust build output (native/*)
 /native/dovi/target/
+/native/mpvstream/target/

@@ -15,9 +15,10 @@ is rewritten, never copied.
   checked against the registries, with the check date in the file's header. Lint's "newer version available"
   warnings for releases younger than that are expected.
 - Debug builds only on devices unless asked for release.
-- Rust only if a core piece genuinely needs it. So far one: `native/dovi`, the JNI binding to libdovi (crate
-  `dolby_vision`, MIT) for Dolby Vision profile 7 → 8.1 (`docs/dolby-vision.md`). Gradle builds it from source on every
-  build (`cargoNdk` task, `cargo ndk … --locked`, Cargo.lock committed, skipped when unchanged), so building the app
+- Rust only if a core piece genuinely needs it. So far two: `native/dovi`, the JNI binding to libdovi (crate
+  `dolby_vision`, MIT) for Dolby Vision profile 7 → 8.1 (`docs/dolby-vision.md`), and `native/mpvstream`, MPV's
+  `trvl://` stream protocol (Player section). Gradle builds both from source on every
+  build (`cargoNdk`/`cargoNdkMpvStream` tasks, `cargo ndk … --locked`, Cargo.lock committed, skipped when unchanged), so building the app
   needs: the NDK pinned by `ndkVersion` in `app/build.gradle.kts`, `cargo`/`rustup`, the targets `aarch64-linux-android`,
   `armv7-linux-androideabi`, `x86_64-linux-android`, and `cargo-ndk`. No prebuilt `.so` is committed. 32-bit x86 has
   no binding: there the conversion is simply off.
@@ -132,12 +133,17 @@ no extra headers or signature. Never hardcode another client's identity or secre
   Media3 `Player` (MPV through `MpvPlayer`, a `SimpleBasePlayer` over libmpv), so controls, next-episode card and the
   MediaSession only see `Player`; `PlaybackEngine` adds what differs (load a link, failure kinds, video view,
   info panel). A start failure that isn't the link (`fallbackEngine`) retries once on the other engine.
-- MPV (`dev.jdtech.mpv:libmpv`, mpv + FFmpeg + libass): opens the URL itself through FFmpeg, so **not** through the
-  parallel-range `DataSource`: one connection, mpv's own RAM cache (64 MB ahead, 32 MB behind), no system proxy. Only
-  http(s) URLs reach it (`isPlayableUrl`). TLS verified against Android's system CAs (written as one PEM file; user CAs
-  excluded). No scripts, config files or youtube-dl hook. mpv's log messages are never requested (they would carry
-  the URL). Every open/read failure is reported as a network error, so the re-resolve rule applies; a stream ending
-  more than 30 s before its duration counts as a failure, not the end. Passthrough: `audio-spdif` lists only the
+- MPV (`dev.jdtech.mpv:libmpv`, mpv + FFmpeg + libass): reads through the **same** parallel-range `DataSource` as
+  ExoPlayer (`videoHttpFactory`), not FFmpeg's HTTP. `native/mpvstream` (Rust JNI shim) registers a `trvl://`
+  protocol with libmpv's `mpv_stream_cb_add_ro` (looked up by dlsym in the AAR's `libmpv.so`), whose
+  open/read/seek/size/close/cancel callbacks call `player/MpvStream.kt`; mpv opens `trvl://<n>`, an opaque number,
+  so the URL never reaches mpv. The `mpv_handle*` is the first word of `MPVLib.nativeInstance` (private, read by
+  reflection; verified by disassembly for libmpv-android 1.1.0 on every ABI: **re-check when bumping it**). No
+  protocol → MpvPlayer fails to start (fail closed). Threads: mpv's demuxer thread blocks in read; cancel (stop, new
+  file) closes the source under it; native threads are attached on first use and detached at exit. A seek reopens
+  lazily at the new offset. mpv's RAM cache: 64 MB ahead, 32 MB behind. No scripts, config files or youtube-dl hook.
+  mpv's log messages are never requested. Every open/read failure is reported as a network error, so the re-resolve
+  rule applies (a failed read is flagged; a stream ending more than 30 s before its duration also counts). Passthrough: `audio-spdif` lists only the
   codecs `AudioTrack.isDirectPlaybackSupported` accepts; there is no audio-output setting yet, so only `auto` exists
   on both engines. No Dolby Vision or HDR passthrough on MPV (`vo=gpu` tone-maps).
 - Subtitles on MPV are rendered by libass from the same `SubtitleStyle` (`mpvSubtitleProperties`); the rule is in
