@@ -57,7 +57,8 @@ internal interface PlaybackEngine {
     /** A line under an audio track in the menu. */
     fun audioNote(ctx: Context, f: Format, supported: Boolean, selected: Boolean): String?
     @Composable fun Video(fit: VideoFit, controlsVisible: Boolean, style: SubtitleStyle, modifier: Modifier)
-    @Composable fun Info(link: ResolvedLink, modifier: Modifier)
+    /** The info panel; [reason] explains the Engine row. */
+    @Composable fun Info(link: ResolvedLink, reason: EngineReason, modifier: Modifier)
     fun release()
 }
 
@@ -182,7 +183,7 @@ internal class ExoEngine(context: Context, private val req: PlayRequest, assFile
     private var currentFit = VideoFit.FIT
 
     @Composable
-    override fun Info(link: ResolvedLink, modifier: Modifier) = InfoPanel(player, renderers, facts, link, modifier)
+    override fun Info(link: ResolvedLink, reason: EngineReason, modifier: Modifier) = InfoPanel(player, renderers, facts, link, reason, modifier)
 
     override fun release() = player.release()
 }
@@ -227,7 +228,7 @@ internal class MpvEngine(context: Context, private val req: PlayRequest, private
     }
 
     @Composable
-    override fun Info(link: ResolvedLink, modifier: Modifier) = MpvInfoPanel(player, link, modifier)
+    override fun Info(link: ResolvedLink, reason: EngineReason, modifier: Modifier) = MpvInfoPanel(player, link, reason, modifier)
 
     override fun release() = player.release()
 }

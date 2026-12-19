@@ -18,23 +18,23 @@ import java.net.URI
  * decodes and outputs now), refreshed every second. Shows the host only, never the URL.
  */
 @Composable
-internal fun MpvInfoPanel(player: MpvPlayer, link: ResolvedLink, modifier: Modifier) {
+internal fun MpvInfoPanel(player: MpvPlayer, link: ResolvedLink, reason: EngineReason, modifier: Modifier) {
     val ctx = LocalContext.current
     var sections by remember { mutableStateOf<List<InfoSection>>(emptyList()) }
     LaunchedEffect(player) {
         while (true) {
             // mpv property reads can wait on its core: off the main thread.
-            sections = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { mpvSections(ctx, player, link) }
+            sections = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { mpvSections(ctx, player, link, reason) }
             delay(1000)
         }
     }
     InfoFrame(sections, modifier)
 }
 
-private fun mpvSections(ctx: android.content.Context, player: MpvPlayer, link: ResolvedLink): List<InfoSection> {
+private fun mpvSections(ctx: android.content.Context, player: MpvPlayer, link: ResolvedLink, reason: EngineReason): List<InfoSection> {
     fun p(name: String) = player.property(name)?.takeIf { it.isNotBlank() }
     val video = listOfNotNull(
-        ctx.getString(R.string.info_engine) to "MPV ${p("mpv-version")?.removePrefix("mpv ") ?: ""}".trim(),
+        ctx.getString(R.string.info_engine) to engineLabel(ctx, "MPV ${p("mpv-version")?.removePrefix("mpv ") ?: ""}".trim(), reason),
         p("video-codec")?.let { ctx.getString(R.string.info_codec) to it },
         p("video-params/w")?.let { w -> ctx.getString(R.string.info_resolution) to "$w × ${p("video-params/h") ?: "?"}" },
         p("container-fps")?.toDoubleOrNull()?.let { ctx.getString(R.string.info_frame_rate) to "%.3f fps".format(it) },

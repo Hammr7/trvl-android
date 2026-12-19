@@ -20,7 +20,8 @@ your own configuration (see [Configuration](#configuration)).
 **Player**
 - Resume points, next-episode card, audio and subtitle track choice remembered per title.
 - Two engines, chosen in Settings: ExoPlayer (default) or MPV (libmpv: styled SSA/ASS subtitles with libass, more
-  formats). If one can't start a file, the other tries once.
+  formats). If one can't start a file, the other tries once. HDR and Dolby Vision always play on ExoPlayer (MPV
+  would tone-map them to SDR); the info panel's Engine row says which engine plays and why.
 - Styled ASS/SSA subtitles (anime fansubs, signs, karaoke) drawn by libass with the file's own fonts, positions and
   effects, or in your own style if you prefer, on both engines.
 - Subtitle style editor and subtitle delay (±30 s), speed 0.25–4×, picture Fit / Zoom / Cinema / Stretch, volume
@@ -113,7 +114,7 @@ Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout,
 
 - **MPV follow-ups.** The MediaSession already wraps MPV. Not on MPV yet: volume boost, an audio-output setting
   (`audio-spdif` / `audio-channels=stereo` are the mpv equivalents), HDR/Dolby Vision passthrough (`vo=gpu`
-  tone-maps), reading through the parallel-range data source.
+  tone-maps, so those files go to ExoPlayer), reading through the parallel-range data source.
 - **Audio output setting** (`auto` / `bitstream` / `pcm` / `stereo`): designed, not built; today both engines behave
   as `auto`.
 - **Phone media controls and background audio.** The player publishes a MediaSession while it is on screen; the

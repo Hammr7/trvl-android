@@ -231,6 +231,9 @@
     <string name="player_engine">Player engine</string>
     <string name="player_engine_help">ExoPlayer is the default. MPV renders styled SSA/ASS subtitles and plays more formats, but has no Dolby Vision. If one can\'t start a file, the other tries once.</string>
     <string name="info_engine">Engine</string>
+    <string name="info_engine_why">%1$s (%2$s)</string>
+    <string name="info_engine_hdr">HDR: always ExoPlayer</string>
+    <string name="info_engine_fallback">the other engine could not start this file</string>
     <string name="info_transfer">Transfer</string>
     <string name="info_software">Software</string>
     <string name="info_dropped">Dropped frames</string>

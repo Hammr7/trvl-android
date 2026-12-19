@@ -63,7 +63,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What to play: a catalog file of [card] (an episode when [season] and [episode] are set). */
-data class PlayRequest(val card: TitleCard, val uri: String, val season: Int? = null, val episode: Int? = null) {
+/** [hdr]: the catalog says the file is HDR or Dolby Vision (not kept in Continue watching: MPV checks the stream). */
+data class PlayRequest(val card: TitleCard, val uri: String, val season: Int? = null, val episode: Int? = null, val hdr: Boolean = false) {
     val key: String get() = if (season != null && episode != null) episodeKey(card.tmdbId, season, episode) else movieKey(card.tmdbId)
     val title: String get() = if (season != null && episode != null) "%s · S%02dE%02d".format(card.title, season, episode) else card.title
 }
@@ -120,20 +121,27 @@ private const val DECODER_RETRY_DELAY_MS = 1_500L
 
 private const val NEXT_LINK_AHEAD_MS = 120_000L
 
-/** The engine chosen in Settings, falling back once to the other one if it can't start this file (see [fallbackEngine]). */
+// MPV's video-params appear with the first decoded frame: checked for up to a minute (slow links, long seeks).
+private const val HDR_CHECK_TRIES = 120
+private const val HDR_CHECK_INTERVAL_MS = 500L
+
+/**
+ * The engine chosen in Settings, except HDR/Dolby Vision, which always plays on ExoPlayer (see [startEngine],
+ * [hdrHandover]); falling back once to the other one if it can't start this file (see [fallbackEngine]).
+ */
 @Composable
 private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit) {
     val prefs = com.trvl.app.ui.LocalPrefs.current
-    var kind by remember { mutableStateOf(prefs.playerEngine) }
+    var choice by remember { mutableStateOf(startEngine(prefs.playerEngine, req.hdr)) }
     var fellBack by remember { mutableStateOf(false) }
     var resumeAt by remember { mutableLongStateOf(startAtMs) }
     var link by remember { mutableStateOf(first) }
-    androidx.compose.runtime.key(kind) {
-        EnginePlayer(req, link, resumeAt, kind, next, onDone, onNext, onStartFailed = { at, current, linkFailure ->
-            val other = fallbackEngine(kind, everReady = false, alreadyFellBack = fellBack, linkFailure = linkFailure)
-            if (other != null) { fellBack = true; resumeAt = at; link = current; kind = other }
+    androidx.compose.runtime.key(choice) {
+        EnginePlayer(req, link, resumeAt, choice, next, onDone, onNext, onStartFailed = { at, current, linkFailure ->
+            val other = fallbackEngine(choice.kind, everReady = false, alreadyFellBack = fellBack, linkFailure = linkFailure)
+            if (other != null) { fellBack = true; resumeAt = at; link = current; choice = EngineChoice(other, EngineReason.FALLBACK) }
             other != null
-        })
+        }, onHdrStream = { at, current -> resumeAt = at; link = current; choice = EngineChoice(EngineKind.EXO, EngineReason.HDR) })
     }
 }
 
@@ -141,9 +149,11 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun EnginePlayer(
-    req: PlayRequest, first: ResolvedLink, startAtMs: Long, kind: EngineKind, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit,
+    req: PlayRequest, first: ResolvedLink, startAtMs: Long, choice: EngineChoice, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit,
     /** Before the first READY: whether the caller switched engine (then this one is going away). */
     onStartFailed: (positionMs: Long, link: ResolvedLink, linkFailure: Boolean) -> Boolean,
+    /** MPV found the stream is HDR (see [hdrHandover]): the caller moves it to ExoPlayer at that position. */
+    onHdrStream: (positionMs: Long, link: ResolvedLink) -> Unit,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -165,7 +175,7 @@ private fun EnginePlayer(
     // libmpv can fail to start (native library, GL): that counts as a start failure too.
     val created: Result<PlaybackEngine> = remember {
         runCatching {
-            when (kind) {
+            when (choice.kind) {
                 EngineKind.EXO -> ExoEngine(context, req, assFileStyle, dvConvert)
                 EngineKind.MPV -> MpvEngine(context, req, assFileStyle)
             }.apply { load(first, startAtMs) }
@@ -179,6 +189,19 @@ private fun EnginePlayer(
         return
     }
     engine.subtitleDelayMs = subtitleDelayMs
+    // The catalog doesn't always say (Continue watching, untagged files): MPV reports the transfer once it has decoded
+    // video. Read from the stream, never guessed from an error.
+    if (engine is MpvEngine) LaunchedEffect(engine) {
+        repeat(HDR_CHECK_TRIES) {
+            // mpv property reads can wait on its core: off the main thread.
+            val gamma = withContext(Dispatchers.Default) { engine.player.property("video-params/gamma") }
+            if (gamma != null) {
+                if (hdrHandover(choice, gamma)) onHdrStream(engine.player.currentPosition.coerceAtLeast(startAtMs), current)
+                return@LaunchedEffect
+            }
+            delay(HDR_CHECK_INTERVAL_MS)
+        }
+    }
     val player = engine.player
     // Volume boost on the player's audio session (decoded audio only, see VolumeBoost.kt); released with the player.
     // ExoPlayer only for now: MPV doesn't expose its audio session, so the button shows "unavailable" there.
@@ -323,7 +346,7 @@ private fun EnginePlayer(
             audioNote = { f, supported, selected -> engine.audioNote(context, f, supported, selected) },
         )
         if (next != null && !autoplayCancelled) NextEpisodeCard(player, next, controlsVisible, onPlay = { onNext(next) }, onCancel = { autoplayCancelled = true })
-        if (showInfo) engine.Info(current, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(Tokens.s4))
+        if (showInfo) engine.Info(current, choice.reason, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(Tokens.s4))
     }
 }
 

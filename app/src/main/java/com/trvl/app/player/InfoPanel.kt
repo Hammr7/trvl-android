@@ -103,7 +103,7 @@ internal data class InfoSection(val title: String, val rows: List<Pair<String, S
  */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun InfoPanel(player: ExoPlayer, renderers: TrvlRenderersFactory, decoders: PlaybackFacts, link: ResolvedLink, modifier: Modifier) {
+internal fun InfoPanel(player: ExoPlayer, renderers: TrvlRenderersFactory, decoders: PlaybackFacts, link: ResolvedLink, reason: EngineReason, modifier: Modifier) {
     val ctx = LocalContext.current
     var sections by remember { mutableStateOf<List<InfoSection>>(emptyList()) }
     LaunchedEffect(player) {
@@ -114,11 +114,18 @@ internal fun InfoPanel(player: ExoPlayer, renderers: TrvlRenderersFactory, decod
             val now = System.nanoTime()
             val mbps = (bytes - lastBytes) * 8.0 / ((now - lastAt) / 1e9).coerceAtLeast(0.001) / 1e6
             lastBytes = bytes; lastAt = now
-            sections = listOf(videoSection(ctx, player, decoders), audioSection(ctx, player, renderers, decoders), fileSection(ctx, player, link, mbps), deviceSection(ctx))
+            sections = listOf(videoSection(ctx, player, decoders, reason), audioSection(ctx, player, renderers, decoders), fileSection(ctx, player, link, mbps), deviceSection(ctx))
             delay(1000)
         }
     }
     InfoFrame(sections, modifier)
+}
+
+/** The Engine row: the engine and, when it isn't simply the chosen one, why. */
+internal fun engineLabel(ctx: Context, engine: String, reason: EngineReason): String = when (reason) {
+    EngineReason.CHOSEN -> engine
+    EngineReason.HDR -> ctx.getString(R.string.info_engine_why, engine, ctx.getString(R.string.info_engine_hdr))
+    EngineReason.FALLBACK -> ctx.getString(R.string.info_engine_why, engine, ctx.getString(R.string.info_engine_fallback))
 }
 
 /** The panel itself, for either engine: two columns of [Section]s, or one scrolling column on a narrow phone. */
@@ -155,9 +162,9 @@ private fun Section(s: InfoSection, labelWidth: androidx.compose.ui.unit.Dp = 13
 }
 
 @OptIn(UnstableApi::class)
-private fun videoSection(ctx: Context, player: ExoPlayer, decoders: PlaybackFacts): InfoSection {
+private fun videoSection(ctx: Context, player: ExoPlayer, decoders: PlaybackFacts, reason: EngineReason): InfoSection {
     val f = player.videoFormat
-    val rows = mutableListOf<Pair<String, String>>()
+    val rows = mutableListOf(ctx.getString(R.string.info_engine) to engineLabel(ctx, "ExoPlayer ${androidx.media3.common.MediaLibraryInfo.VERSION}", reason))
     if (f != null) {
         rows += ctx.getString(R.string.info_codec) to listOfNotNull(videoCodec(f), f.codecs).joinToString(" · ")
         rows += ctx.getString(R.string.info_resolution) to "${f.width} × ${f.height}"
