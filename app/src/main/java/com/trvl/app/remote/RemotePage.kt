@@ -138,6 +138,8 @@ object RemotePage {
             select([['EXO', 'ExoPlayer'], ['MPV', 'MPV']], pb.engine, v => save({playback: {engine: v}})),
             el('label', {}, 'Amplificar volumen (solo audio decodificado, no Dolby/DTS sin tocar)'),
             select(pb.volumeBoostOptions.map(v => [v, v + ' %']), pb.volumeBoost, v => save({playback: {volumeBoost: Number(v)}})),
+            el('label', {}, 'Dolby Vision perfil 7'),
+            check('Convertir a 8.1 si hace falta', pb.dolbyVisionConvert, v => save({playback: {dolbyVisionConvert: v}})),
           ));
 
           const sb = doc.subtitles, o = sb.options;

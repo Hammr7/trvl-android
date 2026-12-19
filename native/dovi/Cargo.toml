@@ -1,0 +1,22 @@
+# JNI binding to libdovi (crate dolby_vision, MIT, quietvoid/dovi_tool) for Dolby Vision profile 7 → 8.1 RPU
+# conversion. Built for Android by the app's Gradle build (cargo-ndk); see docs/dolby-vision.md.
+[package]
+name = "trvl_dovi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+dolby_vision = { version = "=3.4.0", default-features = false }
+jni-sys = "=0.4.1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"
+opt-level = 3

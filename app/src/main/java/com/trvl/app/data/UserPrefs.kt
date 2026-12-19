@@ -69,6 +69,14 @@ class UserPrefs(private val sp: SharedPreferences) {
         get() = sp.getBoolean("ass_file_style", true)
         set(v) = put { putBoolean("ass_file_style", v) }
 
+    /**
+     * Play Dolby Vision profile 7 as 8.1 (enhancement layer dropped, RPU converted) on devices whose decoders lack
+     * profile 7 but have 8. Only acts when the hardware says so (docs/dolby-vision.md).
+     */
+    var dolbyVisionConvert: Boolean
+        get() = sp.getBoolean("dv_convert", true)
+        set(v) = put { putBoolean("dv_convert", v) }
+
     /** Update the catalog about once a day in the background (Wi-Fi, battery not low). */
     var backgroundSync: Boolean
         get() = sp.getBoolean("background_sync", true)

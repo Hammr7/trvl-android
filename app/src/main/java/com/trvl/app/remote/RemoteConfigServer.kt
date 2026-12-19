@@ -164,7 +164,8 @@ class RemoteConfigServer private constructor(
                 JSONObject().put("audioLanguage", prefs.audioLanguage).put("maxQuality", prefs.maxQuality?.name ?: "")
                     .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux)
                     .put("engine", prefs.playerEngine.name)
-                    .put("volumeBoost", prefs.volumeBoost).put("volumeBoostOptions", JSONArray(BOOST_LEVELS)),
+                    .put("volumeBoost", prefs.volumeBoost).put("volumeBoostOptions", JSONArray(BOOST_LEVELS))
+                    .put("dolbyVisionConvert", prefs.dolbyVisionConvert),
             )
             .put(
                 "subtitles",
@@ -247,6 +248,9 @@ class RemoteConfigServer private constructor(
                 val v = p.opt("volumeBoost") as? Int
                 if (v !in BOOST_LEVELS) throw SettingsRejected("playback.volumeBoost must be one of $BOOST_LEVELS")
                 saves += { prefs.volumeBoost = v!! }
+            }
+            if (p.has("dolbyVisionConvert")) {
+                val v = bool(p, "dolbyVisionConvert", "playback"); saves += { prefs.dolbyVisionConvert = v }
             }
         }
         doc.optJSONObject("subtitles")?.let { s ->

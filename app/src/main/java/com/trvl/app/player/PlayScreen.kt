@@ -159,11 +159,12 @@ private fun EnginePlayer(
     val savedTracks = remember { library.tracksFor(req.uri) }
     var subtitleDelayMs by remember { mutableIntStateOf(savedTracks?.subtitleDelayMs ?: 0) }
     val assFileStyle = com.trvl.app.ui.LocalPrefs.current.assFileStyle
+    val dvConvert = com.trvl.app.ui.LocalPrefs.current.dolbyVisionConvert
     // libmpv can fail to start (native library, GL): that counts as a start failure too.
     val created: Result<PlaybackEngine> = remember {
         runCatching {
             when (kind) {
-                EngineKind.EXO -> ExoEngine(context, req, assFileStyle)
+                EngineKind.EXO -> ExoEngine(context, req, assFileStyle, dvConvert)
                 EngineKind.MPV -> MpvEngine(context, req, assFileStyle)
             }.apply { load(first, startAtMs) }
         }

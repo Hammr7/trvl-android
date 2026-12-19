@@ -1,0 +1,2 @@
+Test RPUs from dovi_tool (https://github.com/quietvoid/dovi_tool, tag libdovi-3.4.0, assets/tests/), MIT License,
+Copyright (c) quietvoid. Used only by the unit tests in src/lib.rs; not shipped in the app.

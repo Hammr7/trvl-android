@@ -58,7 +58,11 @@ self-signed Keystore certificate and a one-time key carried in the QR code; pass
 
 ## Building
 
-Requirements: JDK 21 and the Android SDK (`local.properties` points at it; that file is git-ignored).
+Requirements: JDK 21 and the Android SDK (`local.properties` points at it; that file is git-ignored). The Dolby Vision
+binding (`native/dovi`, Rust) is built from source on every build, so you also need the NDK the build pins
+(`ndkVersion` in `app/build.gradle.kts`, via `sdkmanager "ndk;<version>"`), Rust (`rustup`), the targets
+`rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`, and
+`cargo install cargo-ndk --locked`.
 
 ```sh
 ./gradlew :app:assembleDebug                      # app/build/outputs/apk/debug/app-debug.apk

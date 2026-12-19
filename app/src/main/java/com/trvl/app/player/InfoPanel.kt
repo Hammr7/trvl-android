@@ -68,6 +68,12 @@ class PlaybackFacts : AnalyticsListener, TransferListener {
     override fun onAudioDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) { audio = name }
 
     private var logged: List<Pair<Format, Boolean>> = emptyList()
+
+    /** Asked of the hardware once per playback, before the first tracks arrive. */
+    @Volatile internal var dolbyVision: DolbyVisionDevice? = null
+
+    /** Whether profile 7 → 8.1 conversion is on for this playback (setting on and libdovi loaded). */
+    @Volatile var convertDolbyVision = false
     override fun onTracksChanged(e: AnalyticsListener.EventTime, tracks: androidx.media3.common.Tracks) {
         val formats = tracks.groups.flatMap { g -> (0 until g.length).map { g.getTrackFormat(it) to g.isTrackSelected(it) } }
         if (formats.isEmpty() || formats == logged) return
@@ -79,6 +85,12 @@ class PlaybackFacts : AnalyticsListener, TransferListener {
                     "${f.width}x${f.height} ${f.channelCount}ch ${f.sampleRate}Hz ${f.averageBitrate}bps lang=${f.language} " +
                     "label=${f.label} supported=${g.isTrackSupported(i)}")
             }
+        }
+        // Dolby Vision: the stream's profile against what this device's decoders and display say (docs/dolby-vision.md).
+        formats.map { it.first }.firstOrNull { DvCodec.parse(it.codecs) != null }?.let { f ->
+            val device = dolbyVision ?: return@let
+            Log.i("trvl.tracks", "dolby vision ${f.codecs}: device p7=${device.profile7} p8=${device.profile8} " +
+                "display=${device.display} decision=${dolbyVisionDecision(f.codecs, device, converterAvailable = convertDolbyVision)}")
         }
     }
 }

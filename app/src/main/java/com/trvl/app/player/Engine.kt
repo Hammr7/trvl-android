@@ -67,12 +67,12 @@ internal fun mediaItem(link: ResolvedLink, req: PlayRequest): MediaItem =
 
 /** ExoPlayer with the parallel-range data source, trvl's renderers (audio route, DTS, subtitle delay) and PlayerView. */
 @OptIn(UnstableApi::class)
-internal class ExoEngine(context: Context, private val req: PlayRequest, assFileStyle: Boolean) : PlaybackEngine {
+internal class ExoEngine(context: Context, private val req: PlayRequest, assFileStyle: Boolean, dolbyVisionConvert: Boolean) : PlaybackEngine {
     override val kind = EngineKind.EXO
     // SSA/ASS keep the file's styling through libass unless the user asked for their own style (read once per player).
     private val styled = if (assFileStyle) StyledSubtitles.createOrNull() else null
     private val renderers = TrvlRenderersFactory(context, styled)
-    private val facts = PlaybackFacts()
+    private val facts = PlaybackFacts().apply { dolbyVision = DolbyVisionDevice.query(context) }
     // Plain http is allowed here only: some hosts serve video without TLS (net/Http.kt refuses it everywhere else).
     private val http = DefaultHttpDataSource.Factory()
         .setUserAgent("trvl-android/${BuildConfig.VERSION_NAME}")
@@ -80,6 +80,20 @@ internal class ExoEngine(context: Context, private val req: PlayRequest, assFile
         .setConnectTimeoutMs(15_000).setReadTimeoutMs(30_000)
         // Counts the bytes really received, for the info panel's speed.
         .setTransferListener(facts)
+
+    /**
+     * MKV/MP4 extraction: libass's MKV support when styled ASS is on, wrapped by the Dolby Vision profile 7 → 8.1
+     * conversion where the hardware needs it and the setting allows it (docs/dolby-vision.md). ExoPlayer only: MPV
+     * demuxes with FFmpeg and gets neither.
+     */
+    private val extractors: androidx.media3.extractor.ExtractorsFactory = run {
+        val base = styled?.extractors() ?: androidx.media3.extractor.DefaultExtractorsFactory()
+        val converter = Dovi.converter.takeIf { dolbyVisionConvert }
+        val device = facts.dolbyVision
+        facts.convertDolbyVision = converter != null
+        if (converter == null || device == null) base
+        else DolbyVisionExtractorsFactory(base, converter) { codecs -> dolbyVisionDecision(codecs, device, true) }
+    }
 
     override val player: ExoPlayer = run {
         // No tunneling (as Replayer: brief freezes on the Streamer). Never pick a track the device can't play (it
@@ -99,9 +113,7 @@ internal class ExoEngine(context: Context, private val req: PlayRequest, assFile
     }
 
     override fun load(link: ResolvedLink, positionMs: Long) {
-        val data = ParallelHttpDataSource.Factory(http)
-        val factory = styled?.let { ProgressiveMediaSource.Factory(data, it.extractors()) } ?: ProgressiveMediaSource.Factory(data)
-        player.setMediaSource(factory.createMediaSource(mediaItem(link, req)))
+        player.setMediaSource(ProgressiveMediaSource.Factory(ParallelHttpDataSource.Factory(http), extractors).createMediaSource(mediaItem(link, req)))
         if (positionMs > 0) player.seekTo(positionMs)
         player.prepare()
         player.play()

@@ -168,6 +168,8 @@
     <string name="max_quality">Highest quality</string>
     <string name="quality_device">What the TV supports</string>
     <string name="prefer">Prefer</string>
+    <string name="dv_profile7">Dolby Vision profile 7</string>
+    <string name="dv_convert">Convert to 8.1 when needed</string>
     <string name="subtitles_help">How they look while playing.</string>
     <string name="subtitles_ass">ASS/SSA subtitles</string>
     <string name="subtitles_ass_file_style">Keep the file\'s own style (fonts, positions, effects); off: use the style above</string>
