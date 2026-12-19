@@ -137,6 +137,8 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
     }
 }
 
+// Player.audioSessionId (the volume boost's effect target) is UnstableApi.
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun EnginePlayer(
     req: PlayRequest, first: ResolvedLink, startAtMs: Long, kind: EngineKind, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit,
