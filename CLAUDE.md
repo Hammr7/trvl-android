@@ -11,7 +11,12 @@ Build setup and conventions follow `../replayer-android`.
   checked against the registries, with the check date in the file's header. Lint's "newer version available"
   warnings for releases younger than that are expected.
 - Debug builds only on devices unless asked for release.
-- Rust only if a core piece genuinely needs to be shared across platforms; so far nothing does.
+- Rust only if a core piece genuinely needs it. So far one: `native/dovi`, the JNI binding to libdovi (crate
+  `dolby_vision`, MIT) for Dolby Vision profile 7 → 8.1 (`docs/dolby-vision.md`). Gradle builds it from source on every
+  build (`cargoNdk` task, `cargo ndk … --locked`, Cargo.lock committed, skipped when unchanged), so building the app
+  needs: the NDK pinned by `ndkVersion` in `app/build.gradle.kts`, `cargo`/`rustup`, the targets `aarch64-linux-android`,
+  `armv7-linux-androideabi`, `x86_64-linux-android`, and `cargo-ndk`. No prebuilt `.so` is committed. 32-bit x86 has
+  no binding: there the conversion is simply off.
 
 ## Commands
 - Build: `./gradlew :app:assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`

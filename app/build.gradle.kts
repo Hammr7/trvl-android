@@ -8,6 +8,8 @@ plugins {
 
 android {
     namespace = "com.trvl.app"
+    // Pinned NDK for the Rust libdovi binding (native/dovi, built by cargoNdk below).
+    ndkVersion = "30.0.16248370"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
@@ -89,6 +91,49 @@ android {
     // The three BouncyCastle jars (bcprov/bcutil/bcpkix, added for remote-config's self-signed TLS) ship the
     // same META-INF docs; none of it is needed at runtime.
     packaging.resources.excludes += setOf("META-INF/LICENSE.md", "META-INF/LICENSE-notice.md", "META-INF/*.RSA", "META-INF/*.SF", "META-INF/*.DSA")
+}
+
+/**
+ * Builds native/dovi (libdovi, Dolby Vision RPU conversion) from source for every ABI the app ships, with cargo-ndk
+ * and the pinned NDK. Cargo.lock is committed and used with --locked, so the build is reproducible; Gradle skips the
+ * task when the crate's sources are unchanged. Requires cargo, cargo-ndk and the three Rust Android targets
+ * (CLAUDE.md, Toolchain).
+ */
+abstract class CargoNdk : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val crateSources: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val manifests: ConfigurableFileCollection
+    @get:Input abstract val ndkDir: Property<String>
+    @get:Input abstract val minSdk: Property<Int>
+    @get:Internal abstract val crateDir: DirectoryProperty
+    @get:Internal abstract val targetDir: DirectoryProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+    @get:Inject abstract val exec: ExecOperations
+
+    @TaskAction fun build() {
+        val out = outputDir.get().asFile.apply { deleteRecursively(); mkdirs() }
+        exec.exec {
+            workingDir = crateDir.get().asFile
+            environment("ANDROID_NDK_HOME", ndkDir.get())
+            environment("CARGO_TARGET_DIR", targetDir.get().asFile.absolutePath)
+            commandLine("cargo", "ndk", "-t", "arm64-v8a", "-t", "armeabi-v7a", "-t", "x86_64", "-P", minSdk.get().toString(),
+                "-o", out.absolutePath, "build", "--release", "--locked")
+        }
+    }
+}
+
+val cargoNdk = tasks.register<CargoNdk>("cargoNdk") {
+    val crate = rootProject.layout.projectDirectory.dir("native/dovi")
+    crateDir.set(crate)
+    crateSources.set(crate.dir("src"))
+    manifests.from(crate.file("Cargo.toml"), crate.file("Cargo.lock"))
+    ndkDir.set(androidComponents.sdkComponents.ndkDirectory.map { it.asFile.absolutePath })
+    minSdk.set(provider { android.defaultConfig.minSdk!! })
+    targetDir.set(layout.buildDirectory.dir("cargo"))
+    outputDir.set(layout.buildDirectory.dir("rustJniLibs"))
+}
+
+androidComponents {
+    onVariants { variant -> variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoNdk, CargoNdk::outputDir) }
 }
 
 dependencies {
