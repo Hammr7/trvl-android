@@ -32,6 +32,13 @@ class SourceTest {
         assertEquals(Quality.UHD, Quality.of("4K"))
         assertEquals(Quality.HD, Quality.of("HD"))
         assertEquals(Quality.UNKNOWN, Quality.of(""))
+        assertEquals(Quality.FHD, Quality.of("1080p WEB-DL"))
+        assertEquals(Quality.UHD, Quality.of("2160p HDR"))
+        assertEquals(Quality.UHD, Quality.of("UHD"))
+        assertEquals(Quality.FHD, Quality.of("FullHD"))
+        assertEquals(Quality.HD, Quality.of("720p"))
+        assertEquals(Quality.SD, Quality.of("DVDRip 480p"))
+        assertEquals(Quality.UNKNOWN, Quality.of("WEB-DL"))
     }
 
     private fun src(id: Long, q: Quality, langs: List<String> = listOf("es"), hdr: Boolean = false, atmos: Boolean = false,

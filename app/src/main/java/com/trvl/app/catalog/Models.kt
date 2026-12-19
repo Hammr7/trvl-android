@@ -21,20 +21,31 @@ enum class Quality(val rank: Int) {
     ;
 
     companion object {
-        fun of(text: String): Quality = when (text.trim().lowercase()) {
-            "4k", "2160p", "uhd" -> UHD
-            "1080p", "1080i" -> FHD
-            "720p", "hd" -> HD
-            "sd", "576p", "480p", "360p" -> SD
-            else -> UNKNOWN
+        /**
+         * The catalog's quality text is not always a bare "1080p": it may be "1080p WEB-DL", "2160p HDR", "FullHD"…
+         * Matched by the resolution it names, highest first ("uhd" before "hd").
+         */
+        fun of(text: String): Quality {
+            val t = text.lowercase()
+            return when {
+                "2160" in t || "4k" in t || "uhd" in t -> UHD
+                "1080" in t || "fullhd" in t || "full hd" in t || "fhd" in t -> FHD
+                "720" in t || Regex("\\bhd\\b").containsMatchIn(t) -> HD
+                "576" in t || "480" in t || "360" in t || Regex("\\bsd\\b").containsMatchIn(t) -> SD
+                else -> UNKNOWN
+            }
         }
 
         fun ofRank(rank: Int): Quality = entries.firstOrNull { it.rank == rank } ?: UNKNOWN
 
         /** SQL that maps a link's `quality` column to [rank] (keep in step with [of]). */
-        fun rankSql(column: String) =
-            "CASE lower(trim($column)) WHEN '4k' THEN 4 WHEN '2160p' THEN 4 WHEN 'uhd' THEN 4 WHEN '1080p' THEN 3 WHEN '1080i' THEN 3 " +
-                "WHEN '720p' THEN 2 WHEN 'hd' THEN 2 WHEN 'sd' THEN 1 WHEN '576p' THEN 1 WHEN '480p' THEN 1 WHEN '360p' THEN 1 ELSE 0 END"
+        fun rankSql(column: String): String {
+            val c = "(' ' || lower($column) || ' ')"
+            return "CASE WHEN $c LIKE '%2160%' OR $c LIKE '%4k%' OR $c LIKE '%uhd%' THEN 4 " +
+                "WHEN $c LIKE '%1080%' OR $c LIKE '%fullhd%' OR $c LIKE '%full hd%' OR $c LIKE '%fhd%' THEN 3 " +
+                "WHEN $c LIKE '%720%' OR $c GLOB '*[^a-z]hd[^a-z]*' THEN 2 " +
+                "WHEN $c LIKE '%576%' OR $c LIKE '%480%' OR $c LIKE '%360%' OR $c GLOB '*[^a-z]sd[^a-z]*' THEN 1 ELSE 0 END"
+        }
     }
 }
 

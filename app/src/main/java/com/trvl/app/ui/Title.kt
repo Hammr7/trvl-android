@@ -185,6 +185,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
                 Icon(Icons.Rounded.PlayArrow, null, Modifier.padding(end = Tokens.s1))
                 Text(
                     if (best.season != null && best.episode != null) stringResource(R.string.play_episode, best.season, best.episode)
+                    else if (best.quality == Quality.UNKNOWN) stringResource(R.string.play)
                     else stringResource(R.string.play_quality, qualityLabel(best.quality)),
                 )
                 Spacer(Modifier.weight(1f))
@@ -294,7 +295,8 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
 private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: FocusRequester?, onFocused: () -> Unit = {}, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocused() }.focusRow(onClick, focus), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
         label?.let { Text(it, fontWeight = FontWeight.Bold) }
-        Tag(qualityLabel(s.quality), if (best) Tokens.accent else Tokens.surfaceHigh, if (best) Tokens.textPrimary else Tokens.textSecondary)
+        // An unknown quality shows no tag rather than a bare "?".
+        if (s.quality != Quality.UNKNOWN) Tag(qualityLabel(s.quality), if (best) Tokens.accent else Tokens.surfaceHigh, if (best) Tokens.textPrimary else Tokens.textSecondary)
         if (s.hdr) Tag("HDR")
         if (s.remux) Tag("REMUX")
         s.audioCodecs.forEach { Tag(it) }
