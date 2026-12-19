@@ -35,12 +35,8 @@ class Secrets(private val prefs: SharedPreferences) {
     /** Observable: whether the user has set their own TMDB API key. */
     fun hasTmdbKey(): Boolean = tmdbConfigured.value
 
-    /**
-     * The user's TMDB key (v3 API key or v4 Bearer token), else the debug key from local.properties (empty in release
-     * builds), else null. Write-only in the UI; the debug key is read from BuildConfig, never stored.
-     */
+    /** The user's TMDB key (v3 API key or v4 Bearer token), else null. Write-only in the UI. */
     fun tmdbKey(): String? = prefs.getString(TMDB_PREF, null)?.let { runCatching { decrypt(it) }.getOrNull() }
-        ?: com.trvl.app.BuildConfig.DEBUG_TMDB_KEY.ifEmpty { null }
 
     fun setTmdbKey(key: String?) {
         val k = key?.trim().orEmpty()
