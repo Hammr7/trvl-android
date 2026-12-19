@@ -26,7 +26,7 @@ fun mpvColour(argb: Int): String = "#%08X".format(argb)
  * applies to them (`sub-ass-override=scale` scales them by `sub-scale`). Bitmap subtitles (PGS, VobSub) are
  * pictures: only their position and size can change, and mpv leaves those to the file.
  */
-fun mpvSubtitleProperties(style: SubtitleStyle, controlsVisible: Boolean, fontFamily: String): List<Pair<String, String>> {
+fun mpvSubtitleProperties(style: SubtitleStyle, controlsVisible: Boolean, fontFamily: String, assFileStyle: Boolean = true): List<Pair<String, String>> {
     val bottom = if (controlsVisible) SUBTITLE_BOTTOM_FRACTION_CONTROLS else SUBTITLE_BOTTOM_FRACTION
     return listOf(
         // Same text height as ExoPlayer's SubtitleView at 100 % (a fraction of the picture height); the user's size is
@@ -42,7 +42,8 @@ fun mpvSubtitleProperties(style: SubtitleStyle, controlsVisible: Boolean, fontFa
         "sub-shadow-offset" to "0",
         "sub-align-y" to "bottom",
         "sub-margin-y" to (MPV_SCALED_HEIGHT * bottom).roundToInt().toString(),
-        "sub-ass-override" to "scale",
+        // UserPrefs.assFileStyle, the same rule as on ExoPlayer: the file's styles (scaled), or the user's style forced.
+        "sub-ass-override" to if (assFileStyle) "scale" else "force",
     )
 }
 

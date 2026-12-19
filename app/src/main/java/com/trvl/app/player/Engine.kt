@@ -22,6 +22,7 @@ import com.trvl.app.BuildConfig
 import com.trvl.app.R
 import com.trvl.app.data.SubtitleStyle
 import com.trvl.app.nebula.ResolvedLink
+import io.github.peerless2012.ass.media.widget.AssSubtitleView
 
 /** Which library plays: ExoPlayer (Media3, the default) or MPV (libmpv). A setting; see docs/ui.md, Player. */
 enum class EngineKind { EXO, MPV }
@@ -62,9 +63,11 @@ internal fun mediaItem(link: ResolvedLink, title: String): MediaItem =
 
 /** ExoPlayer with the parallel-range data source, trvl's renderers (audio route, DTS, subtitle delay) and PlayerView. */
 @OptIn(UnstableApi::class)
-internal class ExoEngine(context: Context, private val title: String) : PlaybackEngine {
+internal class ExoEngine(context: Context, private val title: String, assFileStyle: Boolean) : PlaybackEngine {
     override val kind = EngineKind.EXO
-    private val renderers = TrvlRenderersFactory(context)
+    // SSA/ASS keep the file's styling through libass unless the user asked for their own style (read once per player).
+    private val styled = if (assFileStyle) StyledSubtitles.createOrNull() else null
+    private val renderers = TrvlRenderersFactory(context, styled)
     private val facts = PlaybackFacts()
     // Plain http is allowed here only: some hosts serve video without TLS (net/Http.kt refuses it everywhere else).
     private val http = DefaultHttpDataSource.Factory()
@@ -86,11 +89,13 @@ internal class ExoEngine(context: Context, private val title: String) : Playback
             .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
         ExoPlayer.Builder(context, renderers).setTrackSelector(selector)
             .setAudioAttributes(attributes, true).setHandleAudioBecomingNoisy(true).build()
-            .apply { addAnalyticsListener(facts) }
+            .apply { styled?.bind(this); addAnalyticsListener(facts) }
     }
 
     override fun load(link: ResolvedLink, positionMs: Long) {
-        player.setMediaSource(ProgressiveMediaSource.Factory(ParallelHttpDataSource.Factory(http)).createMediaSource(mediaItem(link, title)))
+        val data = ParallelHttpDataSource.Factory(http)
+        val factory = styled?.let { ProgressiveMediaSource.Factory(data, it.extractors()) } ?: ProgressiveMediaSource.Factory(data)
+        player.setMediaSource(factory.createMediaSource(mediaItem(link, title)))
         if (positionMs > 0) player.seekTo(positionMs)
         player.prepare()
         player.play()
@@ -132,6 +137,7 @@ internal class ExoEngine(context: Context, private val title: String) : Playback
                     isFocusable = false
                     descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                     keepScreenOn = true
+                    subtitleView?.let { styled?.attach(it) }
                     // The scale depends on the laid-out sizes, which change with the video size and rotation.
                     findViewById<android.view.View>(androidx.media3.ui.R.id.exo_content_frame)
                         ?.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.post { applyFit(this, currentFit) } }
@@ -145,6 +151,7 @@ internal class ExoEngine(context: Context, private val title: String) : Playback
                     setFractionalTextSize(style.fraction)
                     setStyle(style.toCaptionStyle())
                 }
+                styled?.setSizePercent(style.size)
             },
             modifier = modifier,
         )
@@ -161,7 +168,7 @@ internal class ExoEngine(context: Context, private val title: String) : Playback
 
 /** libmpv ([MpvPlayer]) on a SurfaceView. mpv opens the URL itself: no parallel-range data source here. */
 @OptIn(UnstableApi::class)
-internal class MpvEngine(context: Context, private val title: String) : PlaybackEngine {
+internal class MpvEngine(context: Context, private val title: String, private val assFileStyle: Boolean) : PlaybackEngine {
     override val kind = EngineKind.MPV
     override val player = MpvPlayer(context)
 
@@ -188,7 +195,7 @@ internal class MpvEngine(context: Context, private val title: String) : Playback
         AndroidView(
             factory = { SurfaceView(it).apply { holder.addCallback(player); keepScreenOn = true } },
             update = {
-                player.setProperties(mpvFitProperties(fit) + mpvSubtitleProperties(style, controlsVisible, player.fontFamily(style.font)))
+                player.setProperties(mpvFitProperties(fit) + mpvSubtitleProperties(style, controlsVisible, player.fontFamily(style.font), assFileStyle))
             },
             modifier = modifier,
         )
@@ -212,5 +219,11 @@ private fun applyFit(view: PlayerView, fit: VideoFit) {
     val (sx, sy) = videoScale(fit, frame.width, frame.height, view.width, view.height)
     frame.scaleX = sx
     frame.scaleY = sy
-    view.subtitleView?.apply { scaleX = 1f / sx; scaleY = 1f / sy }
+    view.subtitleView?.apply {
+        scaleX = 1f / sx
+        scaleY = 1f / sy
+        // libass's overlay draws in video coordinates (signs, positioned lines): it must scale with the picture, so
+        // it cancels its parent's inverse scale. All of these share the same centre, so the pivots line up.
+        for (i in 0 until childCount) getChildAt(i).takeIf { it is AssSubtitleView }?.apply { scaleX = sx; scaleY = sy }
+    }
 }

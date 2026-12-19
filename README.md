@@ -21,6 +21,8 @@ your own configuration (see [Configuration](#configuration)).
 - Resume points, next-episode card, audio and subtitle track choice remembered per title.
 - Two engines, chosen in Settings: ExoPlayer (default) or MPV (libmpv: styled SSA/ASS subtitles with libass, more
   formats). If one can't start a file, the other tries once.
+- Styled ASS/SSA subtitles (anime fansubs, signs, karaoke) drawn by libass with the file's own fonts, positions and
+  effects, or in your own style if you prefer.
 - Subtitle style editor and subtitle delay (±30 s), speed 0.25–4×, fit / zoom / fill.
 - Audio: surround (Dolby, Atmos, DTS) passed through untouched when the TV or receiver supports it, otherwise decoded
   (FFmpeg for DTS). The route is asked of the hardware it runs on, never assumed per device.
@@ -99,6 +101,21 @@ app/src/main/java/com/trvl/app/
 
 Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout, focus, player) and
 [docs/title-logos.md](docs/title-logos.md).
+
+## Third-party licences
+
+trvl uses only permissively licensed components, plus one LGPL library linked into a separate native library:
+- Styled subtitles: [libass-android](https://github.com/peerless2012/libass-android) 0.5.1 (MIT), whose `libass.so`
+  bundles [libass](https://github.com/libass/libass) (ISC), [FreeType](https://freetype.org) (FreeType License; "Portions
+  of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved."),
+  [HarfBuzz](https://github.com/harfbuzz/harfbuzz) (MIT), [Fontconfig](https://www.freedesktop.org/wiki/Software/fontconfig/)
+  and [Expat](https://libexpat.github.io) (MIT), [libunibreak](https://github.com/adah1972/libunibreak) (zlib) and
+  [GNU FriBidi](https://github.com/fribidi/fribidi) (LGPL-2.1-or-later). FriBidi is statically linked into that
+  `libass.so`, which the app loads as a separate shared library; its complete source, and the build scripts to rebuild
+  and replace `libass.so`, are public at [libass-cmake](https://github.com/peerless2012/libass-cmake). libc++ (Apache-2.0
+  with LLVM exception).
+- Jellyfin's Media3 FFmpeg decoder (DTS), AndroidX Media3, Compose, BouncyCastle, NanoHTTPD, ZXing, Coil, Jackson:
+  Apache-2.0, MIT or BSD-style licences.
 
 ## Possible next steps
 

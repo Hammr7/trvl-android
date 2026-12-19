@@ -168,6 +168,7 @@ class RemoteConfigServer private constructor(
                 "subtitles",
                 JSONObject().put("size", sub.size).put("text", sub.text).put("textOpacity", sub.textOpacity)
                     .put("background", sub.background).put("backgroundOpacity", sub.backgroundOpacity).put("font", sub.font)
+                    .put("assFileStyle", prefs.assFileStyle)
                     .put(
                         "options",
                         JSONObject().put("size", JSONArray(SubtitleStyle.SIZES)).put("colour", JSONArray(SubtitleStyle.COLOURS.keys))
@@ -264,6 +265,7 @@ class RemoteConfigServer private constructor(
                 font = str("font", SubtitleStyle.FONTS.keys, c.font),
             )
             saves += { prefs.subtitleStyle = style }
+            if (s.has("assFileStyle")) { val v = bool(s, "assFileStyle", "subtitles"); saves += { prefs.assFileStyle = v } }
         }
         doc.optJSONObject("language")?.let { l ->
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) throw SettingsRejected("language needs Android 13 or newer")

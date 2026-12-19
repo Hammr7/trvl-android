@@ -74,7 +74,7 @@ android {
             vcsInfo.include = false
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
@@ -93,6 +93,9 @@ android {
     // The three BouncyCastle jars (bcprov/bcutil/bcpkix, added for remote-config's self-signed TLS) ship the
     // same META-INF docs; none of it is needed at runtime.
     packaging.resources.excludes += setOf("META-INF/LICENSE.md", "META-INF/LICENSE-notice.md", "META-INF/*.RSA", "META-INF/*.SF", "META-INF/*.DSA")
+    // libmpv and ass-kt both ship libc++_shared.so. One copy per ABI is loaded for the whole process; libmpv lists
+    // first in the dependencies, so its copy (the newer NDK, a superset) is the one packaged. Checked in the APK.
+    packaging.jniLibs.pickFirsts += "lib/*/libc++_shared.so"
 }
 
 dependencies {
@@ -116,6 +119,9 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.media3.ffmpeg)
     implementation(libs.libmpv)
+    implementation(libs.libass.media)
+    implementation(libs.libass.kt)
+    implementation(libs.media3.effect)
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.androidx.profileinstaller)

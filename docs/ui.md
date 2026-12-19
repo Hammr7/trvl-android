@@ -134,13 +134,38 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   they rise above the controls while those are shown. **SSA/ASS keep the file's own styles** (fonts, colours,
   positions, karaoke and effects) and take only the user's size, as a scale. Bitmap subtitles (PGS, VobSub) are
   pictures and keep the file's look. On MPV this is `sub-ass-override=scale` (`player/MpvOptions.kt`, mapping
-  below); on ExoPlayer, styled ASS needs libass (branch `feat/libass-subtitles`), and until it lands ExoPlayer
-  flattens ASS to plain text with the user's style.
+  below); on ExoPlayer, libass inside Media3 (next item). The setting "ASS/SSA subtitles: keep the file's own style"
+  (`UserPrefs.assFileStyle`, default on) applies to both engines: off, ASS/SSA take the user's whole style (ExoPlayer:
+  Media3 flattens them to plain text; MPV: `sub-ass-override=force`).
   MPV mapping: size → `sub-scale` (size/100) over `sub-font-size` 38 (Media3's 0.0533 of a 720-px-high window);
   font → `sub-font` with the matching system font linked for libass (`MpvFonts`; Roboto when the device lacks it);
   text colour/opacity → `sub-color` `#AARRGGBB`; box → `sub-border-style=background-box` + `sub-back-color`, no
   outline or shadow (ExoPlayer's `EDGE_TYPE_NONE`); position → `sub-margin-y` 8 % / 30 % of the height
   (ExoPlayer's bottom padding fractions); delay → `sub-delay` (same sign: + shows later).
+- Styled ASS/SSA (`player/StyledSubtitles.kt`, peerless2012's ass-media over libass). The rule, like mpv's
+  `sub-ass-override`: **ASS/SSA keep the file's own styling by default**; Settings → Subtitles → "ASS/SSA subtitles:
+  keep the file's own style" (`UserPrefs.assFileStyle`, also on the phone page) turned off draws them as plain text in
+  the user's style, through Media3 as before. Read when a player opens (takes effect on the next video). SRT and other
+  plain text always use the user's style.
+  - Mapping of the user's settings to libass: size (50–200 %) → libass font scale (live, also from the player's menu);
+    subtitle delay → the libass renderer gets the same shifted position as the text renderer; text colour/opacity, box
+    colour/opacity and font **do not apply** (the file decides); the controls lifting subtitles while visible does not
+    apply either (the file positions its lines).
+  - Only embedded MKV tracks go to libass (what the catalog serves); Media3's text renderer gets no cues for them, so
+    nothing is drawn twice. Fonts attached to the MKV (`font/*`, `application/x-truetype-font`…) are loaded into
+    libass; when the file names a font it doesn't carry, Fontconfig picks from `/system/fonts` (`sans-serif`
+    default; Roboto/Noto cover Latin and accents, Noto CJK where the device has it). Attachments placed after the
+    clusters (rare) are not read.
+  - Rendering: the OpenGL overlay, a `TextureView` (`AssSubtitleView`) added inside Media3's `SubtitleView` (inside the
+    `AspectRatioFrameLayout` content frame, so it covers exactly the visible video rectangle). With Zoom/Cinema/Stretch
+    the overlay cancels the `SubtitleView`'s inverse scale (`applyFit` in `Engine.kt`), so libass lines and signs scale
+    and crop with the picture they are positioned in, while Media3's own cues stay in the fitted box, sized to that view and
+    capped at 1920×1080 pixels; libass and GL drawing run on the overlay's own thread, about every third render tick,
+    never on the UI thread. The fontconfig scan of the system fonts runs once per player, on the loading thread,
+    when the first ASS track is found.
+  - Safeguard: if the native library doesn't load, the player keeps Media3's plain SSA rendering.
+  - Release builds: `app/proguard-rules.pro` keeps the two private `MatroskaExtractor` fields ass-media reads by
+    reflection.
 
 ## Wide-screen grid tabs
 

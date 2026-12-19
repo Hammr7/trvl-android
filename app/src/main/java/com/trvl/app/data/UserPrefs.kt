@@ -56,6 +56,14 @@ class UserPrefs(private val sp: SharedPreferences) {
             ?: com.trvl.app.player.EngineKind.EXO
         set(v) = put { putString("player_engine", v.name) }
 
+    /**
+     * SSA/ASS keep their own styling (drawn by libass) instead of [subtitleStyle]; like mpv's `sub-ass-override=no`.
+     * Off: they are drawn as plain text in the user's style. Read when a player opens.
+     */
+    var assFileStyle: Boolean
+        get() = sp.getBoolean("ass_file_style", true)
+        set(v) = put { putBoolean("ass_file_style", v) }
+
     /** Update the catalog about once a day in the background (Wi-Fi, battery not low). */
     var backgroundSync: Boolean
         get() = sp.getBoolean("background_sync", true)
