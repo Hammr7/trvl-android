@@ -28,12 +28,16 @@ class TrvlApp : Application() {
         userPrefs = com.trvl.app.data.UserPrefs(getSharedPreferences("settings", MODE_PRIVATE))
         Playback.secrets = Secrets(getSharedPreferences("secrets", MODE_PRIVATE))
         com.trvl.app.data.TmdbLogos.init(this)
-        // Debug builds may carry a test key from local.properties; it is sealed once, and Remove in Settings sticks
-        // until the app's data is cleared.
+        // Debug builds may carry test keys from local.properties. Each is sealed once, exactly as if typed in Settings,
+        // so Settings shows what is used and Remove sticks until the app's data is cleared.
         val prefs = getSharedPreferences("debug", MODE_PRIVATE)
         if (BuildConfig.DEBUG_ALLDEBRID_KEY.isNotEmpty() && !prefs.getBoolean("alldebridSeeded", false)) {
             Playback.secrets.setKey(Debrid.ALLDEBRID, BuildConfig.DEBUG_ALLDEBRID_KEY)
             prefs.edit { putBoolean("alldebridSeeded", true) }
+        }
+        if (BuildConfig.DEBUG_TMDB_KEY.isNotEmpty() && !prefs.getBoolean("tmdbSeeded", false)) {
+            Playback.secrets.setTmdbKey(BuildConfig.DEBUG_TMDB_KEY)
+            prefs.edit { putBoolean("tmdbSeeded", true) }
         }
         val scope = MainScope()
         catalog = CatalogStore(filesDir, "trvl-android/${packageManager.getPackageInfo(packageName, 0).versionName}", scope)

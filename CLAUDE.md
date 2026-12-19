@@ -113,6 +113,9 @@ no extra headers or signature. Never hardcode another client's identity or secre
 
 ## Security (same as Replayer)
 - Secrets (debrid keys, TMDB, Trakt, resolver secret) sealed with an Android Keystore AES-GCM key; never logged.
+- Test keys in `local.properties` (`trvl.*.key`) reach debug and perf builds only, through BuildConfig. Each is sealed
+  into the Keystore once on first launch, the same path as a key typed in Settings, so Settings shows what is used and
+  Remove sticks. Never a read-time fallback. Those APKs carry the keys in plain text: never share them.
 - Configure from phone over HTTPS (Keystore self-signed cert, one-time key in the QR's `#fragment`), passwords write-only.
   **Every Settings field must also be settable from the phone page** (`remote/`): a TV never needs the remote's
   keyboard. A new setting is added to both. The API validates the whole request before saving any of it.

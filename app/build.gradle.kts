@@ -54,7 +54,7 @@ android {
             for ((key, field) in resolverKeys) buildConfigField("String", field, quoted(localProps.getProperty("trvl.resolver.$key", "").trim()))
             // trvl.alldebrid.key=…: sealed into the Keystore on first launch when none is saved (see TrvlApp).
             buildConfigField("String", "DEBUG_ALLDEBRID_KEY", quoted(localProps.getProperty("trvl.alldebrid.key", "").trim()))
-            // trvl.tmdb.key=…: used only as a fallback when no key is set in the app; never written to the device's storage.
+            // trvl.tmdb.key=…: sealed into the Keystore on first launch when none is saved (see TrvlApp).
             buildConfigField("String", "DEBUG_TMDB_KEY", quoted(localProps.getProperty("trvl.tmdb.key", "").trim()))
         }
         release {
