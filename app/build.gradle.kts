@@ -56,6 +56,8 @@ android {
             buildConfigField("String", "DEBUG_ALLDEBRID_KEY", quoted(localProps.getProperty("trvl.alldebrid.key", "").trim()))
             // trvl.tmdb.key=…: sealed into the Keystore on first launch when none is saved (see TrvlApp).
             buildConfigField("String", "DEBUG_TMDB_KEY", quoted(localProps.getProperty("trvl.tmdb.key", "").trim()))
+            // trvl.catalog.zip=…: the Kodi addon ZIP, imported once on first launch when no catalog is configured.
+            buildConfigField("String", "DEBUG_CATALOG_ZIP", quoted(localProps.getProperty("trvl.catalog.zip", "").trim()))
         }
         release {
             // -Ptrvl.perf=true: a release-speed build (R8, not debuggable, Baseline Profile) for measuring on your own
@@ -65,6 +67,7 @@ android {
             for ((key, field) in resolverKeys) buildConfigField("String", field, if (perf) quoted(localProps.getProperty("trvl.resolver.$key", "").trim()) else "\"\"")
             buildConfigField("String", "DEBUG_ALLDEBRID_KEY", if (perf) quoted(localProps.getProperty("trvl.alldebrid.key", "").trim()) else "\"\"")
             buildConfigField("String", "DEBUG_TMDB_KEY", if (perf) quoted(localProps.getProperty("trvl.tmdb.key", "").trim()) else "\"\"")
+            buildConfigField("String", "DEBUG_CATALOG_ZIP", if (perf) quoted(localProps.getProperty("trvl.catalog.zip", "").trim()) else "\"\"")
             // Without the key the release APK comes out unsigned (not installable), never debug-signed (unless perf).
             signingConfig = if (perf) signingConfigs.getByName("debug") else signingConfigs.findByName("release")
             vcsInfo.include = false
