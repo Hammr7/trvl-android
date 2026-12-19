@@ -56,6 +56,7 @@ media3-effect = { module = "androidx.media3:media3-effect", version.ref = "media
 libass-media = { module = "io.github.peerless2012:ass-media", version.ref = "libass" }
 # ass-media's Kotlin wrapper over libass; a runtime-only dependency of ass-media, needed to compile against AssRender.
 libass-kt = { module = "io.github.peerless2012:ass-kt", version.ref = "libass" }
+media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 media3-ffmpeg = { module = "org.jellyfin.media3:media3-ffmpeg-decoder", version.ref = "media3-ffmpeg" }
 jackson-core = { module = "com.fasterxml.jackson.core:jackson-core", version.ref = "jacksonCore" }
 compose-material-icons = { module = "androidx.compose.material:material-icons-extended" }

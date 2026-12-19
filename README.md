@@ -124,10 +124,9 @@ trvl uses only permissively licensed components, plus one LGPL library linked in
   `Player`, so a MediaSession can wrap it unchanged. Not on MPV yet: an audio-output setting (`audio-spdif` /
   `audio-channels=stereo` are the mpv equivalents), HDR/Dolby Vision passthrough, frame-rate matching.
 
-- **System media integration (MediaSession).** Publish a Media3 `MediaSession` from the player, so Android knows what is
-  playing and where: title, artwork and a progress bar in the phone's media notification and lock screen, the Google TV
-  "now playing" card, Bluetooth and headset buttons, and voice commands ("pause", "skip 30 seconds"). Optionally a
-  `MediaSessionService` to keep audio running in the background, if that is ever wanted.
+- **Phone media controls and background audio.** The player publishes a MediaSession while it is on screen; the
+  phone's media notification / lock-screen controls need a `MediaSessionService` with a media notification, which
+  would also allow background audio. Not done: nothing plays in the background today.
 - **Fit / zoom / fill has no visible effect.** Reported on devices; to investigate. With 16:9 video on a 16:9 screen
   the three modes look the same by design, so check first with a 2.39:1 film and on a phone in portrait, then check
   that the mode reaches the `PlayerView` (`AspectRatioFrameLayout`).

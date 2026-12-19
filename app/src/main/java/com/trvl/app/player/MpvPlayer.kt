@@ -251,6 +251,8 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
         val item = mediaItem
         val builder = State.Builder()
             .setAvailableCommands(COMMANDS)
+            // As far as the on-screen buttons jump, as on ExoPlayer.
+            .setSeekBackIncrementMs(SEEK_STEP_MS).setSeekForwardIncrementMs(SEEK_STEP_MS)
             .setPlayWhenReady(playWhenReady, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setPlaybackParameters(PlaybackParameters(speed))
             .setTrackSelectionParameters(trackParams)
@@ -392,6 +394,8 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
             COMMAND_PLAY_PAUSE, COMMAND_PREPARE, COMMAND_STOP, COMMAND_RELEASE, COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
             COMMAND_SET_SPEED_AND_PITCH, COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_GET_TIMELINE, COMMAND_GET_TRACKS,
             COMMAND_SET_TRACK_SELECTION_PARAMETERS, COMMAND_GET_METADATA,
+            // MediaSession "skip back/forward" (Assistant, system controls); SimpleBasePlayer turns them into handleSeek.
+            COMMAND_SEEK_BACK, COMMAND_SEEK_FORWARD,
         ).build()
 
         /** mpv's tracks as Media3 [Tracks]: one group per track, every one playable (mpv decodes them all). */

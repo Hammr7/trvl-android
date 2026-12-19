@@ -9,7 +9,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -62,12 +61,13 @@ internal interface PlaybackEngine {
     fun release()
 }
 
-internal fun mediaItem(link: ResolvedLink, title: String): MediaItem =
-    MediaItem.Builder().setUri(link.url).setMediaMetadata(MediaMetadata.Builder().setTitle(title).build()).build()
+/** The playing item: catalog key and session metadata (title, artwork; never the file URL, see PlayerSession.kt). */
+internal fun mediaItem(link: ResolvedLink, req: PlayRequest): MediaItem =
+    MediaItem.Builder().setUri(link.url).setMediaId(req.key).setMediaMetadata(sessionMetadata(sessionInfo(req))).build()
 
 /** ExoPlayer with the parallel-range data source, trvl's renderers (audio route, DTS, subtitle delay) and PlayerView. */
 @OptIn(UnstableApi::class)
-internal class ExoEngine(context: Context, private val title: String, assFileStyle: Boolean) : PlaybackEngine {
+internal class ExoEngine(context: Context, private val req: PlayRequest, assFileStyle: Boolean) : PlaybackEngine {
     override val kind = EngineKind.EXO
     // SSA/ASS keep the file's styling through libass unless the user asked for their own style (read once per player).
     private val styled = if (assFileStyle) StyledSubtitles.createOrNull() else null
@@ -92,14 +92,16 @@ internal class ExoEngine(context: Context, private val title: String, assFileSty
         val attributes = androidx.media3.common.AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
         ExoPlayer.Builder(context, renderers).setTrackSelector(selector)
-            .setAudioAttributes(attributes, true).setHandleAudioBecomingNoisy(true).build()
+            .setAudioAttributes(attributes, true).setHandleAudioBecomingNoisy(true)
+            // Session "skip back/forward" (Assistant, system controls) jumps as far as the on-screen buttons.
+            .setSeekBackIncrementMs(SEEK_STEP_MS).setSeekForwardIncrementMs(SEEK_STEP_MS).build()
             .apply { styled?.bind(this); addAnalyticsListener(facts) }
     }
 
     override fun load(link: ResolvedLink, positionMs: Long) {
         val data = ParallelHttpDataSource.Factory(http)
         val factory = styled?.let { ProgressiveMediaSource.Factory(data, it.extractors()) } ?: ProgressiveMediaSource.Factory(data)
-        player.setMediaSource(factory.createMediaSource(mediaItem(link, title)))
+        player.setMediaSource(factory.createMediaSource(mediaItem(link, req)))
         if (positionMs > 0) player.seekTo(positionMs)
         player.prepare()
         player.play()
@@ -175,11 +177,11 @@ internal class ExoEngine(context: Context, private val title: String, assFileSty
 
 /** libmpv ([MpvPlayer]) on a SurfaceView. mpv opens the URL itself: no parallel-range data source here. */
 @OptIn(UnstableApi::class)
-internal class MpvEngine(context: Context, private val title: String, private val assFileStyle: Boolean) : PlaybackEngine {
+internal class MpvEngine(context: Context, private val req: PlayRequest, private val assFileStyle: Boolean) : PlaybackEngine {
     override val kind = EngineKind.MPV
     override val player = MpvPlayer(context)
 
-    override fun load(link: ResolvedLink, positionMs: Long) = player.load(link.url, positionMs, mediaItem(link, title))
+    override fun load(link: ResolvedLink, positionMs: Long) = player.load(link.url, positionMs, mediaItem(link, req))
 
     // MpvPlayer reports every failure to open or read the stream as a network error (mpv gives no HTTP status).
     override fun isLinkFailure(e: PlaybackException) = e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED

@@ -163,8 +163,8 @@ private fun EnginePlayer(
     val created: Result<PlaybackEngine> = remember {
         runCatching {
             when (kind) {
-                EngineKind.EXO -> ExoEngine(context, req.title, assFileStyle)
-                EngineKind.MPV -> MpvEngine(context, req.title, assFileStyle)
+                EngineKind.EXO -> ExoEngine(context, req, assFileStyle)
+                EngineKind.MPV -> MpvEngine(context, req, assFileStyle)
             }.apply { load(first, startAtMs) }
         }
     }
@@ -268,6 +268,8 @@ private fun EnginePlayer(
             delay(10_000)
         }
     }
+    // Wraps whichever engine's Player is active; a fallback to the other engine recreates it with the new player.
+    PlayerSession(player)
     val f = failure
     if (f != null) {
         ErrorView(stringResource(R.string.playback_stopped), f.cause?.message ?: f.message ?: stringResource(R.string.unknown_error)) {
