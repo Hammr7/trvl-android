@@ -160,7 +160,8 @@ class RemoteConfigServer private constructor(
             .put(
                 "playback",
                 JSONObject().put("audioLanguage", prefs.audioLanguage).put("maxQuality", prefs.maxQuality?.name ?: "")
-                    .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux),
+                    .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux)
+                    .put("dolbyVisionConvert", prefs.dolbyVisionConvert),
             )
             .put(
                 "subtitles",
@@ -232,6 +233,9 @@ class RemoteConfigServer private constructor(
             }
             if (p.has("preferAtmos")) { val v = bool(p, "preferAtmos", "playback"); saves += { prefs.preferAtmos = v } }
             if (p.has("preferRemux")) { val v = bool(p, "preferRemux", "playback"); saves += { prefs.preferRemux = v } }
+            if (p.has("dolbyVisionConvert")) {
+                val v = bool(p, "dolbyVisionConvert", "playback"); saves += { prefs.dolbyVisionConvert = v }
+            }
         }
         doc.optJSONObject("subtitles")?.let { s ->
             val c = prefs.subtitleStyle

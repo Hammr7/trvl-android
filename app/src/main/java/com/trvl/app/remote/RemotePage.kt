@@ -134,6 +134,8 @@ object RemotePage {
             el('label', {}, ''),
             check('Preferir Atmos', pb.preferAtmos, v => save({playback: {preferAtmos: v}})),
             check('Preferir Remux', pb.preferRemux, v => save({playback: {preferRemux: v}})),
+            el('label', {}, 'Dolby Vision perfil 7'),
+            check('Convertir a 8.1 si hace falta', pb.dolbyVisionConvert, v => save({playback: {dolbyVisionConvert: v}})),
           ));
 
           const sb = doc.subtitles, o = sb.options;

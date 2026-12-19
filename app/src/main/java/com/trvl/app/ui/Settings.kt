@@ -226,6 +226,11 @@ private fun PlaybackSection() {
                 SelectChip("Remux", prefs.preferRemux, { prefs.preferRemux = !prefs.preferRemux })
             }
         }
+        SettingRow(stringResource(R.string.dv_profile7)) {
+            Chips {
+                SelectChip(stringResource(R.string.dv_convert), prefs.dolbyVisionConvert, { prefs.dolbyVisionConvert = !prefs.dolbyVisionConvert })
+            }
+        }
     }
 }
 

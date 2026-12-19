@@ -167,6 +167,8 @@
     <string name="max_quality">Highest quality</string>
     <string name="quality_device">What the TV supports</string>
     <string name="prefer">Prefer</string>
+    <string name="dv_profile7">Dolby Vision profile 7</string>
+    <string name="dv_convert">Convert to 8.1 when needed</string>
     <string name="subtitles_help">How they look while playing.</string>
     <string name="subtitle_size">Size</string>
     <string name="subtitle_style">Style</string>

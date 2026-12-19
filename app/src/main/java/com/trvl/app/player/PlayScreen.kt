@@ -177,7 +177,17 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
             // Counts the bytes really received, for the info panel's speed.
             .setTransferListener(decoders)
     }
-    fun source(link: ResolvedLink) = ProgressiveMediaSource.Factory(ParallelHttpDataSource.Factory(http)).createMediaSource(
+    // Dolby Vision profile 7 → 8.1 where the hardware needs it and the setting allows it (docs/dolby-vision.md).
+    val dvConvert = com.trvl.app.ui.LocalPrefs.current.dolbyVisionConvert
+    val extractors = remember(dvConvert) {
+        val defaults = androidx.media3.extractor.DefaultExtractorsFactory()
+        val converter = Dovi.converter.takeIf { dvConvert }
+        val device = decoders.dolbyVision
+        decoders.convertDolbyVision = converter != null
+        if (converter == null || device == null) defaults
+        else DolbyVisionExtractorsFactory(defaults, converter) { codecs -> dolbyVisionDecision(codecs, device, true) }
+    }
+    fun source(link: ResolvedLink) = ProgressiveMediaSource.Factory(ParallelHttpDataSource.Factory(http), extractors).createMediaSource(
         MediaItem.Builder().setUri(link.url).setMediaMetadata(MediaMetadata.Builder().setTitle(req.title).build()).build(),
     )
     var recoveries by remember { mutableIntStateOf(0) }
