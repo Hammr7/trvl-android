@@ -234,4 +234,9 @@
     <string name="info_dropped">Dropped frames</string>
     <string name="info_channels_label">Channels</string>
     <string name="info_out_mpv">Decoded by MPV to PCM</string>
+    <string name="volume_boost">Volume boost</string>
+    <string name="volume_boost_help">Amplify decoded audio beyond the system maximum. Dolby or DTS sent untouched to the TV or receiver cannot be amplified.</string>
+    <string name="volume_boost_short">Vol.</string>
+    <string name="volume_boost_bitstream">passthrough</string>
+    <string name="volume_boost_unsupported">unavailable</string>
 </resources>

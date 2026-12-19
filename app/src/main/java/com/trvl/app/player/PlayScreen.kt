@@ -177,6 +177,18 @@ private fun EnginePlayer(
     }
     engine.subtitleDelayMs = subtitleDelayMs
     val player = engine.player
+    // Volume boost on the player's audio session (decoded audio only, see VolumeBoost.kt); released with the player.
+    // ExoPlayer only for now: MPV doesn't expose its audio session, so the button shows "unavailable" there.
+    val booster = remember { VolumeBooster() }
+    DisposableEffect(player) {
+        if (!engine.boostable) return@DisposableEffect onDispose {}
+        booster.attach(player.audioSessionId)
+        val listener = object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) { booster.attach(audioSessionId) }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
     // Leaving the app (home, another app, screen off) pauses: nothing plays in the background.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player, lifecycle) {
@@ -243,6 +255,7 @@ private fun EnginePlayer(
         onDispose {
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             rememberPosition()
+            booster.release()
             engine.release()
         }
     }
@@ -277,6 +290,8 @@ private fun EnginePlayer(
     val userPrefs = com.trvl.app.ui.LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val prefsRev = userPrefs.revision.intValue
     val subtitleStyle = userPrefs.subtitleStyle
+    val boost = userPrefs.volumeBoost
+    booster.setLevel(boost)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         engine.Video(fit, controlsVisible, subtitleStyle, Modifier.fillMaxSize())
         if (!rendered) TitleBackdrop(req.card)
@@ -288,6 +303,13 @@ private fun EnginePlayer(
             onBack = onDone,
             resizeLabel = stringResource(fit.label),
             onCycleResize = { fit = VideoFit.entries[(fit.ordinal + 1) % VideoFit.entries.size] },
+            boostLabel = stringResource(R.string.volume_boost_short) + " " + when {
+                !engine.boostable || !booster.working -> stringResource(R.string.volume_boost_unsupported)
+                engine.outputBitstream == true -> stringResource(R.string.volume_boost_bitstream)
+                else -> "$boost %"
+            },
+            boostAvailable = engine.boostable && boostAvailable(engine.outputBitstream, booster.working),
+            onCycleBoost = { userPrefs.volumeBoost = nextBoost(boost) },
             savedTracks = savedTracks,
             subtitleDelayMs = subtitleDelayMs,
             onSubtitleDelay = { subtitleDelayMs = it; library.saveTracks(req.uri, subtitleDelayMs = it) },

@@ -49,6 +49,10 @@ internal interface PlaybackEngine {
     /** A hardware decoder held by another process: worth one retry. */
     fun isDecoderInitFailure(e: PlaybackException): Boolean
     var subtitleDelayMs: Int
+    /** Whether the volume boost (an effect on [Player.audioSessionId]) can act on this engine at all. */
+    val boostable: Boolean
+    /** The audio output's configuration: true when bitstreaming, false for PCM, null before it is known. Compose state. */
+    val outputBitstream: Boolean?
     /** Whether [f] would go out untouched (bitstream) on this device. */
     fun bitstreams(f: Format): Boolean
     /** A line under an audio track in the menu. */
@@ -113,6 +117,9 @@ internal class ExoEngine(context: Context, private val title: String, assFileSty
     override var subtitleDelayMs: Int
         get() = renderers.subtitleDelayMs
         set(v) { renderers.subtitleDelayMs = v }
+
+    override val boostable = true
+    override val outputBitstream: Boolean? get() = renderers.route.value?.bitstream
 
     override fun bitstreams(f: Format) = f.sampleMimeType in renderers.bitstreamMimes
 
@@ -181,6 +188,10 @@ internal class MpvEngine(context: Context, private val title: String, private va
     override var subtitleDelayMs: Int
         get() = player.subtitleDelayMs
         set(v) { player.subtitleDelayMs = v }
+
+    // mpv has no Android audio session the app can put a LoudnessEnhancer on (a follow-up).
+    override val boostable = false
+    override val outputBitstream: Boolean? = null
 
     override fun bitstreams(f: Format) = f.sampleMimeType in player.bitstreamMimes
 

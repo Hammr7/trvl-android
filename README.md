@@ -24,6 +24,7 @@ your own configuration (see [Configuration](#configuration)).
 - Styled ASS/SSA subtitles (anime fansubs, signs, karaoke) drawn by libass with the file's own fonts, positions and
   effects, or in your own style if you prefer.
 - Subtitle style editor and subtitle delay (±30 s), speed 0.25–4×, fit / zoom / fill.
+- Subtitle style editor and subtitle delay (±30 s), speed 0.25–4×, fit / zoom / fill, volume boost up to 150 % (decoded audio only).
 - Audio: surround (Dolby, Atmos, DTS) passed through untouched when the TV or receiver supports it, otherwise decoded
   (FFmpeg for DTS). The route is asked of the hardware it runs on, never assumed per device.
 - Touch: drag or tap the seek bar. Remote: D-pad, OK, Back and media keys; volume keys always reach the system.
@@ -130,10 +131,6 @@ trvl uses only permissively licensed components, plus one LGPL library linked in
 - **Fit / zoom / fill has no visible effect.** Reported on devices; to investigate. With 16:9 video on a 16:9 screen
   the three modes look the same by design, so check first with a 2.39:1 film and on a phone in portrait, then check
   that the mode reaches the `PlayerView` (`AspectRatioFrameLayout`).
-- **Volume boost (up to 150 %).** A player option to amplify quiet audio beyond the system maximum, for example a
-  Media3 audio processor applying gain with a limiter to avoid clipping. Only possible on decoded (PCM) audio: Dolby or
-  DTS passed through to a receiver cannot be amplified by the app. This reverses an earlier decision ("no volume
-  boost"), so it needs a deliberate yes first.
 - **Frame-rate matching on TV.** Switch the display to the video's rate (24, 25, 50 Hz…) during playback to remove the
   slight judder of 24 fps films on a 60 Hz output. Considered and left out for now: the TV blanks for 1–2 s on each
   switch.

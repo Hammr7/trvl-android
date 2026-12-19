@@ -136,6 +136,8 @@ object RemotePage {
             check('Preferir Remux', pb.preferRemux, v => save({playback: {preferRemux: v}})),
             el('label', {}, 'Motor del reproductor'),
             select([['EXO', 'ExoPlayer'], ['MPV', 'MPV']], pb.engine, v => save({playback: {engine: v}})),
+            el('label', {}, 'Amplificar volumen (solo audio decodificado, no Dolby/DTS sin tocar)'),
+            select(pb.volumeBoostOptions.map(v => [v, v + ' %']), pb.volumeBoost, v => save({playback: {volumeBoost: Number(v)}})),
           ));
 
           const sb = doc.subtitles, o = sb.options;

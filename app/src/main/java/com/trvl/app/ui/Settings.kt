@@ -233,6 +233,13 @@ private fun PlaybackSection() {
                 SelectChip("MPV", prefs.playerEngine == EngineKind.MPV, { prefs.playerEngine = EngineKind.MPV })
             }
         }
+        SettingRow(stringResource(R.string.volume_boost), stringResource(R.string.volume_boost_help)) {
+            Chips {
+                com.trvl.app.player.BOOST_LEVELS.forEach { l ->
+                    SelectChip("$l %", prefs.volumeBoost == l, { prefs.volumeBoost = l })
+                }
+            }
+        }
     }
 }
 

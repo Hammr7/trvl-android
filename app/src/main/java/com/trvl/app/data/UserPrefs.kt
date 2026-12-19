@@ -32,6 +32,11 @@ class UserPrefs(private val sp: SharedPreferences) {
         get() = sp.getBoolean("prefer_remux", true)
         set(v) = put { putBoolean("prefer_remux", v) }
 
+    /** Volume boost in percent, one of [com.trvl.app.player.BOOST_LEVELS]; 100 = off. Set in Settings or the player. */
+    var volumeBoost: Int
+        get() = sp.getInt("volume_boost", 100).takeIf { it in com.trvl.app.player.BOOST_LEVELS } ?: 100
+        set(v) = put { putInt("volume_boost", v) }
+
     /** Subtitle look (Replayer's options and defaults); each field is validated against its presets on read. */
     var subtitleStyle: SubtitleStyle
         get() {
