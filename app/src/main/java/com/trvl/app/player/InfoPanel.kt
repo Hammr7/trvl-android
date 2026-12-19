@@ -106,13 +106,18 @@ internal fun InfoPanel(player: ExoPlayer, renderers: TrvlRenderersFactory, decod
             delay(1000)
         }
     }
-    val panel = modifier.widthIn(max = 1100.dp).background(Color(0xB8101114), RoundedCornerShape(Tokens.radius)).padding(Tokens.s3)
-    // A phone held upright has no room for two columns: one column that scrolls.
-    if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) {
-        Column(
-            panel.verticalScroll(androidx.compose.foundation.rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Tokens.s2),
-        ) { sections.forEach { Section(it, labelWidth = 100.dp) } }
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    // A phone, either way up: its panel sits over a small, often bright picture and shares the screen with the controls.
+    val phone = !com.trvl.app.ui.isTv() && minOf(config.screenWidthDp, config.screenHeightDp) < 600
+    val panel = modifier
+        .then(if (phone) Modifier.padding(bottom = Tokens.playerControlsClearPhone) else Modifier)
+        .widthIn(max = 1100.dp)
+        .background(if (phone) Tokens.infoPanelBackgroundPhone else Color(0xB8101114), RoundedCornerShape(Tokens.radius))
+        .then(if (phone) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
+        .padding(Tokens.s3)
+    // A phone held upright has no room for two columns: one column.
+    if (config.screenWidthDp < 600) {
+        Column(panel, verticalArrangement = Arrangement.spacedBy(Tokens.s2)) { sections.forEach { Section(it, labelWidth = 100.dp) } }
         return
     }
     Row(panel, horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) {

@@ -130,6 +130,8 @@ object Tokens {
     val pillBackground = Color(0x8C1A1C20)
     /** The TV rail's own pill: mostly opaque so the icons stay readable over whatever scrolls under the column. */
     val railPillBackground = Color(0xE01A1C20)
+    /** Player info panel on a phone: the same mostly opaque fill, so text stays readable over a small, bright picture. */
+    val infoPanelBackgroundPhone get() = railPillBackground
     val pillItem = 40.dp
     val pillIcon = 22.dp
     /** Touch screens: the Material 48 dp minimum target, a 24 dp icon. */
@@ -148,6 +150,8 @@ object Tokens {
     val titlePosterLogoHeight = 56.dp
     /** Phone's title overview: capped and scrolled in place, so a long one never pushes Play and the episode list down. */
     val titleDescriptionMaxHeightPhone = 120.dp
+    /** Player on a phone: the bottom controls (time, seek bar, buttons) an overlay such as the info panel keeps clear of. */
+    val playerControlsClearPhone = 144.dp
     const val backdropFadeMs = 500
 }
 
