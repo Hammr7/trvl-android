@@ -205,6 +205,16 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
             playWhenReady = true
         }
     }
+    // Volume boost on the player's audio session (decoded audio only, see VolumeBoost.kt); released with the player.
+    val booster = remember { VolumeBooster() }
+    DisposableEffect(player) {
+        booster.attach(player.audioSessionId)
+        val listener = object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) { booster.attach(audioSessionId) }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
     // Leaving the app (home, another app, screen off) pauses: nothing plays in the background.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player, lifecycle) {
@@ -274,6 +284,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
         onDispose {
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             rememberPosition()
+            booster.release()
             player.release()
         }
     }
@@ -308,6 +319,8 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
     val userPrefs = com.trvl.app.ui.LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val prefsRev = userPrefs.revision.intValue
     val subtitleStyle = userPrefs.subtitleStyle
+    val boost = userPrefs.volumeBoost
+    booster.setLevel(boost)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = {
@@ -338,6 +351,13 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
             onBack = onDone,
             resizeLabel = stringResource(fit.label),
             onCycleResize = { fit = Fit.entries[(fit.ordinal + 1) % Fit.entries.size] },
+            boostLabel = stringResource(R.string.volume_boost_short) + " " + when {
+                !booster.working -> stringResource(R.string.volume_boost_unsupported)
+                renderers.route.value?.bitstream == true -> stringResource(R.string.volume_boost_bitstream)
+                else -> "$boost %"
+            },
+            boostAvailable = boostAvailable(renderers.route.value?.bitstream, booster.working),
+            onCycleBoost = { userPrefs.volumeBoost = nextBoost(boost) },
             savedTracks = savedTracks,
             subtitleDelayMs = subtitleDelayMs,
             onSubtitleDelay = { subtitleDelayMs = it; library.saveTracks(req.uri, subtitleDelayMs = it) },

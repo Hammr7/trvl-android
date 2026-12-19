@@ -226,6 +226,13 @@ private fun PlaybackSection() {
                 SelectChip("Remux", prefs.preferRemux, { prefs.preferRemux = !prefs.preferRemux })
             }
         }
+        SettingRow(stringResource(R.string.volume_boost), stringResource(R.string.volume_boost_help)) {
+            Chips {
+                com.trvl.app.player.BOOST_LEVELS.forEach { l ->
+                    SelectChip("$l %", prefs.volumeBoost == l, { prefs.volumeBoost = l })
+                }
+            }
+        }
     }
 }
 

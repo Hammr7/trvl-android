@@ -121,6 +121,10 @@ fun PlayerControls(
     /** Fit / zoom / fill: the button cycles them. */
     resizeLabel: String,
     onCycleResize: () -> Unit,
+    /** Volume boost, labelled with its level or why it can't act (passthrough audio); the button cycles the levels. */
+    boostLabel: String = "",
+    boostAvailable: Boolean = false,
+    onCycleBoost: () -> Unit = {},
     /** The audio and subtitles last picked for this release, restored once tracks are known. */
     savedTracks: com.trvl.app.data.TrackPick? = null,
     onTracksPicked: (audio: String?, subtitle: String?) -> Unit = { _, _ -> },
@@ -378,6 +382,10 @@ fun PlayerControls(
                                     DropdownMenuItem(text = { Text(stringResource(R.string.speed) + " · " + speedLabel) }, onClick = { nextSpeed() })
                                     DropdownMenuItem(text = { Text(resizeLabel) }, onClick = { onCycleResize(); touched++ })
                                     DropdownMenuItem(
+                                        text = { Text(boostLabel) },
+                                        enabled = boostAvailable, onClick = { onCycleBoost(); touched++ },
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text(stringResource(R.string.info_panel)) },
                                         leadingIcon = { Icon(Icons.Rounded.Info, null, tint = if (showInfo) Tokens.accent2 else LocalContentColor.current) },
                                         onClick = { more = false; onToggleInfo() },
@@ -389,6 +397,8 @@ fun PlayerControls(
                             ControlButton(null, null, text = speedLabel) { nextSpeed() }
                             Spacer(Modifier.width(Tokens.s1))
                             ControlButton(null, null, text = resizeLabel) { onCycleResize(); touched++ }
+                            Spacer(Modifier.width(Tokens.s1))
+                            ControlButton(null, null, enabled = boostAvailable, text = boostLabel) { onCycleBoost(); touched++ }
                             Spacer(Modifier.width(Tokens.s1))
                             ControlButton(Icons.Rounded.Info, stringResource(R.string.info_panel), active = showInfo, onClick = onToggleInfo)
                         }

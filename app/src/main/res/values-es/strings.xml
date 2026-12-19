@@ -219,4 +219,9 @@
     <string name="colour_red">Rojo</string>
     <string name="colour_blue">Azul</string>
     <string name="colour_black">Negro</string>
+    <string name="volume_boost">Amplificar volumen</string>
+    <string name="volume_boost_help">Sube el audio decodificado por encima del máximo del sistema. El Dolby o DTS enviado sin tocar a la TV o al receptor no se puede amplificar.</string>
+    <string name="volume_boost_short">Vol.</string>
+    <string name="volume_boost_bitstream">passthrough</string>
+    <string name="volume_boost_unsupported">no disponible</string>
 </resources>

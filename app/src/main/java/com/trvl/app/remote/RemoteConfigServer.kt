@@ -9,6 +9,7 @@ import com.trvl.app.catalog.Quality
 import com.trvl.app.data.SubtitleStyle
 import com.trvl.app.debrid.Debrid
 import com.trvl.app.nebula.ConfigImporter
+import com.trvl.app.player.BOOST_LEVELS
 import com.trvl.app.work.CatalogWork
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
@@ -160,7 +161,8 @@ class RemoteConfigServer private constructor(
             .put(
                 "playback",
                 JSONObject().put("audioLanguage", prefs.audioLanguage).put("maxQuality", prefs.maxQuality?.name ?: "")
-                    .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux),
+                    .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux)
+                    .put("volumeBoost", prefs.volumeBoost).put("volumeBoostOptions", JSONArray(BOOST_LEVELS)),
             )
             .put(
                 "subtitles",
@@ -232,6 +234,11 @@ class RemoteConfigServer private constructor(
             }
             if (p.has("preferAtmos")) { val v = bool(p, "preferAtmos", "playback"); saves += { prefs.preferAtmos = v } }
             if (p.has("preferRemux")) { val v = bool(p, "preferRemux", "playback"); saves += { prefs.preferRemux = v } }
+            if (p.has("volumeBoost")) {
+                val v = p.opt("volumeBoost") as? Int
+                if (v !in BOOST_LEVELS) throw SettingsRejected("playback.volumeBoost must be one of $BOOST_LEVELS")
+                saves += { prefs.volumeBoost = v!! }
+            }
         }
         doc.optJSONObject("subtitles")?.let { s ->
             val c = prefs.subtitleStyle
