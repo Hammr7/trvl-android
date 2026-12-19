@@ -229,11 +229,18 @@ private fun PlaybackSection() {
     }
 }
 
-/** Subtitle style (ui/SubtitleStyleEditor.kt), applied in the player. */
+/** Subtitle style (ui/SubtitleStyleEditor.kt), applied in the player; SSA/ASS keep their own unless told otherwise. */
 @Composable
 private fun SubtitleSection() {
+    val prefs = LocalPrefs.current
+    @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
     SettingsSection(stringResource(R.string.subtitles), stringResource(R.string.subtitles_help)) {
         SubtitleStyleSettings()
+        SettingRow(stringResource(R.string.subtitles_ass)) {
+            Chips {
+                SelectChip(stringResource(R.string.subtitles_ass_file_style), prefs.assFileStyle, { prefs.assFileStyle = !prefs.assFileStyle })
+            }
+        }
     }
 }
 

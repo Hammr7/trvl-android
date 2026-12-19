@@ -93,6 +93,9 @@ no extra headers or signature. Never hardcode another client's identity or secre
 - Expired link (403/404/410/429/5xx from the CDN): up to 2 silent re-resolves at the same position, then an error
   with Retry.
 - Extras: speed 0.25–4×, subtitle delay ±30 s, fit/zoom/fill. No volume boost.
+- Styled ASS/SSA: libass inside ExoPlayer (`player/StyledSubtitles.kt`, peerless2012's `ass-media`, MIT; bundles an
+  LGPL FriBidi inside its own `libass.so`, see README). **No MPV** (its Android builds are GPL). Default keeps the file's
+  styling; `assFileStyle` off uses the user's style through Media3. Rules and setting mapping: `docs/ui.md` (Player).
 - Audio output: `auto` (default: Dolby/Atmos/DTS passed through untouched when the HDMI sink supports them, the
   rest decoded), `bitstream`, `pcm`, `stereo`, as a setting.
 - Design system: Replayer's, copied into `ui/` and rebranded. All UI rules (navigation, layout, fade bars, prefetch, focus): `docs/ui.md`.

@@ -50,6 +50,14 @@ class UserPrefs(private val sp: SharedPreferences) {
             putString("sub_bg", v.background).putInt("sub_bg_opacity", v.backgroundOpacity).putString("sub_font", v.font)
         }
 
+    /**
+     * SSA/ASS keep their own styling (drawn by libass) instead of [subtitleStyle]; like mpv's `sub-ass-override=no`.
+     * Off: they are drawn as plain text in the user's style. Read when a player opens.
+     */
+    var assFileStyle: Boolean
+        get() = sp.getBoolean("ass_file_style", true)
+        set(v) = put { putBoolean("ass_file_style", v) }
+
     /** Update the catalog about once a day in the background (Wi-Fi, battery not low). */
     var backgroundSync: Boolean
         get() = sp.getBoolean("background_sync", true)

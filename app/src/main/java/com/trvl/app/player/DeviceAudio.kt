@@ -35,7 +35,7 @@ data class AudioRoute(val input: Format, val bitstream: Boolean)
  * unless the hardware can send DTS-HD out as is, so DTS falls to FFmpeg.
  */
 @UnstableApi
-class TrvlRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+class TrvlRenderersFactory(context: Context, private val styled: StyledSubtitles? = null) : DefaultRenderersFactory(context) {
     /** Null until the sink first asks the hardware, on the playback thread (Media3 binds the output to it). */
     @Volatile var dts: DtsOutput? = null
         private set
@@ -60,6 +60,7 @@ class TrvlRenderersFactory(context: Context) : DefaultRenderersFactory(context) 
     ) {
         super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out)
         out.indices.filter { out[it] is androidx.media3.exoplayer.text.TextRenderer }.forEach { out[it] = DelayedTextRenderer(out[it]) { subtitleDelayMs } }
+        styled?.let { out += DelayedTextRenderer(it.renderer()) { subtitleDelayMs } }
     }
 
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink? {

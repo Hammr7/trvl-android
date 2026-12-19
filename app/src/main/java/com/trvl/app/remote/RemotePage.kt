@@ -147,6 +147,9 @@ object RemotePage {
             el('label', {}, 'Color del fondo'), select(named(o.colour, COLOURS), sb.background, sub('background')),
             el('label', {}, 'Opacidad del fondo'), select(pct(o.backgroundOpacity), sb.backgroundOpacity, sub('backgroundOpacity', true)),
             el('label', {}, 'Fuente'), select(named(o.font, FONTS), sb.font, sub('font')),
+            el('label', {}, 'Subtítulos ASS/SSA'),
+            check('Mantener el estilo del archivo (fuentes, posiciones, efectos); desactivado: usar el estilo de arriba',
+              sb.assFileStyle, v => save({subtitles: {assFileStyle: v}})),
           ));
         }
 

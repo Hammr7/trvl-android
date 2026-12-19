@@ -177,11 +177,17 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
             // Counts the bytes really received, for the info panel's speed.
             .setTransferListener(decoders)
     }
-    fun source(link: ResolvedLink) = ProgressiveMediaSource.Factory(ParallelHttpDataSource.Factory(http)).createMediaSource(
+    val userPrefs = com.trvl.app.ui.LocalPrefs.current
+    // SSA/ASS keep the file's styling through libass unless the user asked for their own style (read once per player).
+    val styled = remember { if (userPrefs.assFileStyle) StyledSubtitles.createOrNull() else null }
+    fun source(link: ResolvedLink) = (
+        styled?.let { ProgressiveMediaSource.Factory(ParallelHttpDataSource.Factory(http), it.extractors()) }
+            ?: ProgressiveMediaSource.Factory(ParallelHttpDataSource.Factory(http))
+        ).createMediaSource(
         MediaItem.Builder().setUri(link.url).setMediaMetadata(MediaMetadata.Builder().setTitle(req.title).build()).build(),
     )
     var recoveries by remember { mutableIntStateOf(0) }
-    val renderers = remember { TrvlRenderersFactory(context) }
+    val renderers = remember { TrvlRenderersFactory(context, styled) }
     var current by remember { mutableStateOf(first) }
     val savedTracks = remember { library.tracksFor(req.uri) }
     var subtitleDelayMs by remember { mutableIntStateOf(savedTracks?.subtitleDelayMs ?: 0) }
@@ -198,6 +204,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
             .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
         ExoPlayer.Builder(context, renderers).setTrackSelector(selector)
             .setAudioAttributes(attributes, true).setHandleAudioBecomingNoisy(true).build().apply {
+            styled?.bind(this)
             addAnalyticsListener(decoders)
             setMediaSource(source(first))
             if (startAtMs > 0) seekTo(startAtMs)
@@ -305,7 +312,6 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
         onDispose { player.removeListener(listener) }
     }
     var controlsVisible by remember { mutableStateOf(true) }
-    val userPrefs = com.trvl.app.ui.LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val prefsRev = userPrefs.revision.intValue
     val subtitleStyle = userPrefs.subtitleStyle
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -317,6 +323,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
                     isFocusable = false
                     descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                     keepScreenOn = true
+                    subtitleView?.let { styled?.attach(it) }
                 }
             },
             update = { view ->
@@ -326,6 +333,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
                     setFractionalTextSize(subtitleStyle.fraction)
                     setStyle(subtitleStyle.toCaptionStyle())
                 }
+                styled?.setSizePercent(subtitleStyle.size)
             },
             modifier = Modifier.fillMaxSize(),
         )

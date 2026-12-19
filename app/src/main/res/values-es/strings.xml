@@ -166,6 +166,8 @@
     <string name="quality_device">La que admita la TV</string>
     <string name="prefer">Preferir</string>
     <string name="subtitles_help">Cómo se ven al reproducir.</string>
+    <string name="subtitles_ass">Subtítulos ASS/SSA</string>
+    <string name="subtitles_ass_file_style">Mantener el estilo del archivo (fuentes, posiciones, efectos); desactivado: usar el estilo de arriba</string>
     <string name="subtitle_size">Tamaño</string>
     <string name="subtitle_style">Estilo</string>
     <string name="catalog">Catálogo</string>
