@@ -35,7 +35,8 @@
     <string name="resolving">Getting the link…</string>
     <string name="fit_fit">Fit</string>
     <string name="fit_zoom">Zoom</string>
-    <string name="fit_fill">Fill</string>
+    <string name="fit_cinema">Cinema</string>
+    <string name="fit_fill">Stretch</string>
     <string name="resolver_missing">No resolver configured</string>
     <string name="resolver_missing_detail">Set the Nebula resolver to play catalog files.</string>
     <string name="link_unavailable">This file is no longer available. Try another one.</string>

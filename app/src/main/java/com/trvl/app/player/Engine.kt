@@ -52,7 +52,7 @@ internal interface PlaybackEngine {
     fun bitstreams(f: Format): Boolean
     /** A line under an audio track in the menu. */
     fun audioNote(ctx: Context, f: Format, supported: Boolean, selected: Boolean): String?
-    @Composable fun Video(fit: Fit, controlsVisible: Boolean, style: SubtitleStyle, modifier: Modifier)
+    @Composable fun Video(fit: VideoFit, controlsVisible: Boolean, style: SubtitleStyle, modifier: Modifier)
     @Composable fun Info(link: ResolvedLink, modifier: Modifier)
     fun release()
 }
@@ -123,7 +123,7 @@ internal class ExoEngine(context: Context, private val title: String) : Playback
     }
 
     @Composable
-    override fun Video(fit: Fit, controlsVisible: Boolean, style: SubtitleStyle, modifier: Modifier) {
+    override fun Video(fit: VideoFit, controlsVisible: Boolean, style: SubtitleStyle, modifier: Modifier) {
         AndroidView(
             factory = {
                 PlayerView(it).apply {
@@ -132,10 +132,14 @@ internal class ExoEngine(context: Context, private val title: String) : Playback
                     isFocusable = false
                     descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                     keepScreenOn = true
+                    // The scale depends on the laid-out sizes, which change with the video size and rotation.
+                    findViewById<android.view.View>(androidx.media3.ui.R.id.exo_content_frame)
+                        ?.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.post { applyFit(this, currentFit) } }
                 }
             },
             update = { view ->
-                view.resizeMode = fit.mode
+                currentFit = fit
+                applyFit(view, fit)
                 view.subtitleView?.apply {
                     setBottomPaddingFraction(if (controlsVisible) SUBTITLE_BOTTOM_FRACTION_CONTROLS else SUBTITLE_BOTTOM_FRACTION)
                     setFractionalTextSize(style.fraction)
@@ -145,6 +149,9 @@ internal class ExoEngine(context: Context, private val title: String) : Playback
             modifier = modifier,
         )
     }
+
+    /** The mode last applied, for re-applying it after a layout change. */
+    private var currentFit = VideoFit.FIT
 
     @Composable
     override fun Info(link: ResolvedLink, modifier: Modifier) = InfoPanel(player, renderers, facts, link, modifier)
@@ -177,11 +184,11 @@ internal class MpvEngine(context: Context, private val title: String) : Playback
     }
 
     @Composable
-    override fun Video(fit: Fit, controlsVisible: Boolean, style: SubtitleStyle, modifier: Modifier) {
+    override fun Video(fit: VideoFit, controlsVisible: Boolean, style: SubtitleStyle, modifier: Modifier) {
         AndroidView(
             factory = { SurfaceView(it).apply { holder.addCallback(player); keepScreenOn = true } },
             update = {
-                player.setProperties(mpvFitProperties(fit.name) + mpvSubtitleProperties(style, controlsVisible, player.fontFamily(style.font)))
+                player.setProperties(mpvFitProperties(fit) + mpvSubtitleProperties(style, controlsVisible, player.fontFamily(style.font)))
             },
             modifier = modifier,
         )
@@ -193,10 +200,17 @@ internal class MpvEngine(context: Context, private val title: String) : Playback
     override fun release() = player.release()
 }
 
-/** Fit (whole picture), zoom (fill the screen, crop the edges), fill (stretch). */
+/**
+ * Media3's ZOOM resize mode makes its content frame larger than the screen, and the subtitles live inside that frame,
+ * so they were cut off. The frame stays on FIT; the mode becomes a scale of the frame and the subtitles get the
+ * inverse scale, which keeps them in the fitted box, on screen and undistorted.
+ */
 @OptIn(UnstableApi::class)
-enum class Fit(val mode: Int, val label: Int) {
-    FIT(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT, R.string.fit_fit),
-    ZOOM(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM, R.string.fit_zoom),
-    FILL(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL, R.string.fit_fill),
+private fun applyFit(view: PlayerView, fit: VideoFit) {
+    val frame = view.findViewById<androidx.media3.ui.AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame) ?: return
+    frame.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+    val (sx, sy) = videoScale(fit, frame.width, frame.height, view.width, view.height)
+    frame.scaleX = sx
+    frame.scaleY = sy
+    view.subtitleView?.apply { scaleX = 1f / sx; scaleY = 1f / sy }
 }

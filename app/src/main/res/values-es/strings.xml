@@ -35,7 +35,8 @@
     <string name="resolving">Obteniendo el enlace…</string>
     <string name="fit_fit">Ajustar</string>
     <string name="fit_zoom">Zoom</string>
-    <string name="fit_fill">Rellenar</string>
+    <string name="fit_cinema">Cine</string>
+    <string name="fit_fill">Estirar</string>
     <string name="resolver_missing">No hay resolvedor configurado</string>
     <string name="resolver_missing_detail">Configura el resolvedor de Nebula para reproducir ficheros del catálogo.</string>
     <string name="link_unavailable">Este fichero ya no está disponible. Prueba con otro.</string>

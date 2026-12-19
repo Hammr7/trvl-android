@@ -149,7 +149,7 @@ private fun EnginePlayer(
     val scope = rememberCoroutineScope()
     var showInfo by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<PlaybackException?>(null) }
-    var fit by remember { mutableStateOf(Fit.FIT) }
+    var fit by remember { mutableStateOf(VideoFit.FIT) }
     val nextNow by rememberUpdatedState(next)
     var autoplayCancelled by remember { mutableStateOf(false) }
     val cancelledNow by rememberUpdatedState(autoplayCancelled)
@@ -286,7 +286,7 @@ private fun EnginePlayer(
             onVisibleChange = { controlsVisible = it },
             onBack = onDone,
             resizeLabel = stringResource(fit.label),
-            onCycleResize = { fit = Fit.entries[(fit.ordinal + 1) % Fit.entries.size] },
+            onCycleResize = { fit = VideoFit.entries[(fit.ordinal + 1) % VideoFit.entries.size] },
             savedTracks = savedTracks,
             subtitleDelayMs = subtitleDelayMs,
             onSubtitleDelay = { subtitleDelayMs = it; library.saveTracks(req.uri, subtitleDelayMs = it) },

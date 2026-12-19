@@ -46,12 +46,22 @@ fun mpvSubtitleProperties(style: SubtitleStyle, controlsVisible: Boolean, fontFa
     )
 }
 
-/** Fit (whole picture), zoom (fill, crop the edges), fill (stretch), as mpv properties. */
-fun mpvFitProperties(fit: String): List<Pair<String, String>> = when (fit) {
-    "ZOOM" -> listOf("keepaspect" to "yes", "panscan" to "1.0")
-    "FILL" -> listOf("keepaspect" to "no", "panscan" to "0.0")
-    else -> listOf("keepaspect" to "yes", "panscan" to "0.0")
+/**
+ * [VideoFit] as mpv properties (one mode list for both engines). mpv has no laid-out frame to scale, so Cinema is a
+ * fixed zoom of the fitted picture: ×[MPV_CINEMA_SCALE] (2.39 / (16/9)), which on a 16:9 screen crops the bars of a
+ * scope film baked into a 16:9 file and fills the screen with a real 2.39:1 file, exactly as ExoPlayer does there.
+ * On wider phone screens it is close, not identical, to ExoPlayer's [videoScale].
+ */
+fun mpvFitProperties(fit: VideoFit): List<Pair<String, String>> = when (fit) {
+    VideoFit.FIT -> listOf("keepaspect" to "yes", "panscan" to "0.0", "video-zoom" to "0")
+    VideoFit.ZOOM -> listOf("keepaspect" to "yes", "panscan" to "1.0", "video-zoom" to "0")
+    VideoFit.CINEMA -> listOf("keepaspect" to "yes", "panscan" to "0.0",
+        "video-zoom" to "%.4f".format(java.util.Locale.ROOT, kotlin.math.log2(MPV_CINEMA_SCALE)))
+    VideoFit.STRETCH -> listOf("keepaspect" to "no", "panscan" to "0.0", "video-zoom" to "0")
 }
+
+/** Cinema on mpv: a 2.39:1 film inside a 16:9 picture, enlarged to fill a 16:9 screen. */
+const val MPV_CINEMA_SCALE = CINEMA_ASPECT / (16f / 9f)
 
 /** mpv codec name → the Media3 mime type the controls and info panel already know. */
 fun mpvCodecMime(type: String, codec: String?, profile: String? = null): String? = when (type) {

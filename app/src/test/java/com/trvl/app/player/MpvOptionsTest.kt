@@ -40,9 +40,11 @@ class MpvOptionsTest {
     }
 
     @Test fun fitModes() {
-        assertEquals(mapOf("keepaspect" to "yes", "panscan" to "0.0"), mpvFitProperties("FIT").toMap())
-        assertEquals("1.0", mpvFitProperties("ZOOM").toMap()["panscan"])
-        assertEquals("no", mpvFitProperties("FILL").toMap()["keepaspect"])
+        assertEquals(mapOf("keepaspect" to "yes", "panscan" to "0.0", "video-zoom" to "0"), mpvFitProperties(VideoFit.FIT).toMap())
+        assertEquals("1.0", mpvFitProperties(VideoFit.ZOOM).toMap()["panscan"])
+        assertEquals("no", mpvFitProperties(VideoFit.STRETCH).toMap()["keepaspect"])
+        // 2^0.4265 = 1.344: the same scale as ExoPlayer's Cinema on a 16:9 screen.
+        assertEquals("0.4265", mpvFitProperties(VideoFit.CINEMA).toMap()["video-zoom"])
     }
 
     @Test fun codecsMapToMedia3Mimes() {

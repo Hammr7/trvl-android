@@ -97,6 +97,13 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 - Button row: on a phone narrower than 600 dp (the same rule as the phone title page), speed, fit and info move into a
   ⋮ menu (`DropdownMenu`, as the Browse filters); landscape, tablet and TV keep the full row.
   The info panel turns into one scrolling column there too.
+- Picture (`player/VideoFit.kt`): Fit, Zoom, Cinema, Stretch, cycled by one button. Media3's content frame always lays
+  out with FIT and each mode is a centred scale of it (`videoScale`, unit-tested): Zoom fills the screen keeping
+  proportions, Cinema crops the black bars of a 2.39:1 film baked into a 16:9 file (×1.33 on a 16:9 screen), Stretch
+  distorts. Many files are 16:9 with the bars in the picture, so on a 16:9 TV only Cinema changes anything. The
+  subtitles sit inside that frame, so they get the inverse scale: they always stay in the fitted box, on screen.
+  On MPV (`mpvFitProperties`) the same four modes map to `keepaspect`/`panscan`/`video-zoom`; Cinema is a fixed
+  ×1.344 zoom (2.39 ÷ 16/9), identical to ExoPlayer's on a 16:9 screen and close on wider phone screens.
 - Audio: the player takes audio focus (Media3 `setAudioAttributes(…, true)`), pauses when headphones are unplugged,
   and pauses when the app stops (home, another app, screen off). Nothing plays in the background.
 - Controls are composed once and faded with `graphicsLayer` alpha, never added/removed on show: building them on
