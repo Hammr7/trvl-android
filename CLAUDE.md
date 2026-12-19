@@ -92,7 +92,8 @@ no extra headers or signature. Never hardcode another client's identity or secre
   app-wide and `net/Http.kt` refuses it everywhere except the player.
 - Expired link (403/404/410/429/5xx from the CDN): up to 2 silent re-resolves at the same position, then an error
   with Retry.
-- Extras: speed 0.25–4×, subtitle delay ±30 s, fit/zoom/fill. No volume boost.
+- Extras: speed 0.25–4×, subtitle delay ±30 s, fit/zoom/fill, volume boost 100/125/150 % (decoded audio only;
+  `player/VolumeBoost.kt`, rule in `docs/ui.md`).
 - Audio output: `auto` (default: Dolby/Atmos/DTS passed through untouched when the HDMI sink supports them, the
   rest decoded), `bitstream`, `pcm`, `stereo`, as a setting.
 - Design system: Replayer's, copied into `ui/` and rebranded. All UI rules (navigation, layout, fade bars, prefetch, focus): `docs/ui.md`.

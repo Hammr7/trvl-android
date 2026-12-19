@@ -94,7 +94,7 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 - Keys: the player takes only the D-pad, OK, Back and media keys (`PLAYER_KEYS`); volume and mute go to the system.
   Touch: the seek bar is dragged or tapped (44 dp tall hit area). The back gesture (predictive back, Android 16+, never
   a key event) closes an open player menu through a `BackHandler`.
-- Button row: on a phone narrower than 600 dp (the same rule as the phone title page), speed, fit and info move into a
+- Button row: on a phone narrower than 600 dp (the same rule as the phone title page), speed, fit, volume boost and info move into a
   ⋮ menu (`DropdownMenu`, as the Browse filters); landscape, tablet and TV keep the full row.
   The info panel turns into one scrolling column there too.
 - Audio: the player takes audio focus (Media3 `setAudioAttributes(…, true)`), pauses when headphones are unplugged,
@@ -104,6 +104,14 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   taps (show only) and focus is cleared so the next key starts from Play; the time/bar stop updating while hidden.
 - Remote, controls hidden: OK plays/pauses; every other D-pad key, Left/Right included, only shows them (no 10 s
   jump: a jump freezes the picture ~350 ms while it decodes). Media fast-forward/rewind keys still jump.
+
+- Volume boost: 100 / 125 / 150 % (`player/VolumeBoost.kt`), a "Vol." button in the row that cycles the levels,
+  also in Settings → Playback and on the phone page; one global preference (`UserPrefs.volumeBoost`, default 100 %),
+  so the player's button changes it too. A platform `LoudnessEnhancer` on the player's audio session (re-attached
+  when the session id changes, released with the player); gain = 10·log2(level/100) dB, its limiter keeps peaks.
+  It only acts on PCM the app outputs: when the audio sink is configured for an encoded format
+  (`AudioRoute.bitstream`, the same fact the audio menu shows) the button is disabled and reads "Vol. passthrough";
+  if the device refuses the effect it reads "Vol. unavailable". Never shown as active when it can't act.
 
 - Subtitle delay: a row at the bottom of the player's subtitles menu (label and value, −/+ buttons in 100 ms steps,
   Reset; ±30 s; `+0.3 s` = subtitles show later). Remembered per file with the track pick (`TrackPick`). Done by
