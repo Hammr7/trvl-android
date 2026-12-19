@@ -4,7 +4,6 @@ import com.trvl.app.ui.TitleBackdrop
 import com.trvl.app.data.LinkPrefetch
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
-import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,23 +36,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.HttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
-import com.trvl.app.BuildConfig
 import com.trvl.app.R
 import com.trvl.app.catalog.TitleCard
 import com.trvl.app.data.Playback
@@ -129,34 +116,33 @@ private fun resolveErrorText(e: Exception): String = when {
     else -> e.message ?: stringResource(R.string.unknown_error)
 }
 
-/** Expired links come back as these: worth asking the resolver for a fresh one. */
-@OptIn(UnstableApi::class)
-private fun isLinkFailure(e: PlaybackException): Boolean {
-    val code = (e.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
-    return code in setOf(401, 403, 404, 410, 429, 500, 502, 503) ||
-        e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
-        e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
-}
-
-/** Another process holding the hardware decoder (e.g. screen mirroring) can make init fail transiently: worth one retry. */
-private fun isDecoderInitFailure(e: PlaybackException): Boolean =
-    e.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
-
 private const val DECODER_RETRY_DELAY_MS = 1_500L
 
 private const val NEXT_LINK_AHEAD_MS = 120_000L
 
-/** Fit (whole picture), zoom (fill the screen, crop the edges), fill (stretch). */
-@OptIn(UnstableApi::class)
-private enum class Fit(val mode: Int, val label: Int) {
-    FIT(AspectRatioFrameLayout.RESIZE_MODE_FIT, R.string.fit_fit),
-    ZOOM(AspectRatioFrameLayout.RESIZE_MODE_ZOOM, R.string.fit_zoom),
-    FILL(AspectRatioFrameLayout.RESIZE_MODE_FILL, R.string.fit_fill),
-}
-
-@OptIn(UnstableApi::class)
+/** The engine chosen in Settings, falling back once to the other one if it can't start this file (see [fallbackEngine]). */
 @Composable
 private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit) {
+    val prefs = com.trvl.app.ui.LocalPrefs.current
+    var kind by remember { mutableStateOf(prefs.playerEngine) }
+    var fellBack by remember { mutableStateOf(false) }
+    var resumeAt by remember { mutableLongStateOf(startAtMs) }
+    var link by remember { mutableStateOf(first) }
+    androidx.compose.runtime.key(kind) {
+        EnginePlayer(req, link, resumeAt, kind, next, onDone, onNext, onStartFailed = { at, current, linkFailure ->
+            val other = fallbackEngine(kind, everReady = false, alreadyFellBack = fellBack, linkFailure = linkFailure)
+            if (other != null) { fellBack = true; resumeAt = at; link = current; kind = other }
+            other != null
+        })
+    }
+}
+
+@Composable
+private fun EnginePlayer(
+    req: PlayRequest, first: ResolvedLink, startAtMs: Long, kind: EngineKind, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit,
+    /** Before the first READY: whether the caller switched engine (then this one is going away). */
+    onStartFailed: (positionMs: Long, link: ResolvedLink, linkFailure: Boolean) -> Boolean,
+) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val library = LocalLibrary.current
@@ -167,44 +153,29 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
     val nextNow by rememberUpdatedState(next)
     var autoplayCancelled by remember { mutableStateOf(false) }
     val cancelledNow by rememberUpdatedState(autoplayCancelled)
-    // Plain http is allowed here only: some hosts serve video without TLS (net/Http.kt refuses it everywhere else).
-    val decoders = remember { PlaybackFacts() }
-    val http = remember {
-        DefaultHttpDataSource.Factory()
-            .setUserAgent("trvl-android/${BuildConfig.VERSION_NAME}")
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000).setReadTimeoutMs(30_000)
-            // Counts the bytes really received, for the info panel's speed.
-            .setTransferListener(decoders)
-    }
-    fun source(link: ResolvedLink) = ProgressiveMediaSource.Factory(ParallelHttpDataSource.Factory(http)).createMediaSource(
-        MediaItem.Builder().setUri(link.url).setMediaMetadata(MediaMetadata.Builder().setTitle(req.title).build()).build(),
-    )
     var recoveries by remember { mutableIntStateOf(0) }
-    val renderers = remember { TrvlRenderersFactory(context) }
+    var everReady by remember { mutableStateOf(false) }
     var current by remember { mutableStateOf(first) }
     val savedTracks = remember { library.tracksFor(req.uri) }
     var subtitleDelayMs by remember { mutableIntStateOf(savedTracks?.subtitleDelayMs ?: 0) }
-    renderers.subtitleDelayMs = subtitleDelayMs
-    val player = remember {
-        // No tunneling (as Replayer: brief freezes on the Streamer). Decoder fallback for odd streams. Never pick a
-        // track the device can't play (it would stall): with none playable for a type, that type stays off.
-        val selector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context).apply {
-            setParameters(buildUponParameters().setExceedRendererCapabilitiesIfNecessary(false))
-        }
-        // As any video app: take audio focus (pauses for a call, other media stops), and pause when headphones are
-        // unplugged instead of carrying on through the speaker.
-        val attributes = androidx.media3.common.AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
-        ExoPlayer.Builder(context, renderers).setTrackSelector(selector)
-            .setAudioAttributes(attributes, true).setHandleAudioBecomingNoisy(true).build().apply {
-            addAnalyticsListener(decoders)
-            setMediaSource(source(first))
-            if (startAtMs > 0) seekTo(startAtMs)
-            prepare()
-            playWhenReady = true
+    // libmpv can fail to start (native library, GL): that counts as a start failure too.
+    val created: Result<PlaybackEngine> = remember {
+        runCatching {
+            when (kind) {
+                EngineKind.EXO -> ExoEngine(context, req.title)
+                EngineKind.MPV -> MpvEngine(context, req.title)
+            }.apply { load(first, startAtMs) }
         }
     }
+    val engine = created.getOrNull()
+    if (engine == null) {
+        var switching by remember { mutableStateOf(true) }
+        LaunchedEffect(Unit) { switching = onStartFailed(startAtMs, first, false) }
+        if (!switching) ErrorView(stringResource(R.string.playback_failed), created.exceptionOrNull()?.message ?: stringResource(R.string.unknown_error), stringResource(R.string.back), onRetry = onDone)
+        return
+    }
+    engine.subtitleDelayMs = subtitleDelayMs
+    val player = engine.player
     // Leaving the app (home, another app, screen off) pauses: nothing plays in the background.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player, lifecycle) {
@@ -217,8 +188,9 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                val linkFailure = engine.isLinkFailure(error)
                 // Links expire: ask for a fresh one and carry on from the same place, silently, at most twice.
-                if (recoveries < MAX_RECOVERIES && isLinkFailure(error)) {
+                if (recoveries < MAX_RECOVERIES && linkFailure) {
                     recoveries++
                     val at = player.currentPosition
                     scope.launch {
@@ -226,25 +198,21 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
                         val fresh = runCatching { withContext(Dispatchers.IO) { Playback.resolveCached(req.uri) } }.getOrNull()
                         if (fresh == null) { failure = error; return@launch }
                         current = fresh
-                        player.setMediaSource(source(fresh))
-                        player.seekTo(at)
-                        player.prepare()
-                        player.play()
+                        engine.load(fresh, at)
                     }
-                } else if (recoveries < MAX_RECOVERIES && isDecoderInitFailure(error)) {
+                } else if (recoveries < MAX_RECOVERIES && engine.isDecoderInitFailure(error)) {
                     recoveries++
                     val at = player.currentPosition
                     scope.launch {
                         delay(DECODER_RETRY_DELAY_MS)
-                        player.setMediaSource(source(current))
-                        player.seekTo(at)
-                        player.prepare()
-                        player.play()
+                        engine.load(current, at)
                     }
+                } else if (!everReady && onStartFailed(player.currentPosition.coerceAtLeast(startAtMs), current, linkFailure)) {
+                    Unit // The other engine takes over.
                 } else failure = error
             }
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_READY) recoveries = 0
+                if (state == Player.STATE_READY) { recoveries = 0; everReady = true }
                 if (state != Player.STATE_ENDED) return
                 val n = nextNow
                 if (n != null && !cancelledNow) onNext(n) else onDone()
@@ -274,7 +242,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
         onDispose {
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             rememberPosition()
-            player.release()
+            engine.release()
         }
     }
     // The next episode's link, resolved in its last two minutes so autoplay starts without the wait.
@@ -309,26 +277,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
     @Suppress("UNUSED_VARIABLE") val prefsRev = userPrefs.revision.intValue
     val subtitleStyle = userPrefs.subtitleStyle
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        AndroidView(
-            factory = {
-                PlayerView(it).apply {
-                    this.player = player
-                    useController = false
-                    isFocusable = false
-                    descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                    keepScreenOn = true
-                }
-            },
-            update = { view ->
-                view.resizeMode = fit.mode
-                view.subtitleView?.apply {
-                    setBottomPaddingFraction(if (controlsVisible) 0.3f else 0.08f)
-                    setFractionalTextSize(subtitleStyle.fraction)
-                    setStyle(subtitleStyle.toCaptionStyle())
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
+        engine.Video(fit, controlsVisible, subtitleStyle, Modifier.fillMaxSize())
         if (!rendered) TitleBackdrop(req.card)
         if (buffering) LoadingView()
         PlayerControls(
@@ -342,27 +291,15 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
             subtitleDelayMs = subtitleDelayMs,
             onSubtitleDelay = { subtitleDelayMs = it; library.saveTracks(req.uri, subtitleDelayMs = it) },
             onTracksPicked = { a, s -> library.saveTracks(req.uri, a, s) },
-            bitstreams = { f -> f.sampleMimeType in renderers.bitstreamMimes },
-            audioNote = { f, supported, selected -> audioNote(context, f, supported, selected, renderers.dts, if (selected) renderers.route.value else null) },
+            bitstreams = engine::bitstreams,
+            audioNote = { f, supported, selected -> engine.audioNote(context, f, supported, selected) },
         )
         if (next != null && !autoplayCancelled) NextEpisodeCard(player, next, controlsVisible, onPlay = { onNext(next) }, onCancel = { autoplayCancelled = true })
-        if (showInfo) InfoPanel(player, renderers, decoders, current, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(Tokens.s4))
+        if (showInfo) engine.Info(current, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(Tokens.s4))
     }
 }
 
 private const val MAX_RECOVERIES = 2
-
-/** Under an audio track in the menu: how it leaves this device, or why it can't. */
-@OptIn(UnstableApi::class)
-private fun audioNote(ctx: android.content.Context, f: androidx.media3.common.Format, supported: Boolean, selected: Boolean, dts: DtsOutput?, route: AudioRoute?): String? {
-    val isDts = f.sampleMimeType?.startsWith("audio/vnd.dts") == true
-    return when {
-        !supported -> ctx.getString(R.string.track_unsupported)
-        isDts && dts == DtsOutput.DECODE -> ctx.getString(R.string.audio_dts_decoded)
-        route != null && selected -> ctx.getString(if (route.bitstream) R.string.audio_out_bitstream else R.string.audio_out_pcm)
-        else -> null
-    }
-}
 
 @Composable
 private fun ResumeDialog(resume: ResumePoint, onContinue: () -> Unit, onRestart: () -> Unit, onDismiss: () -> Unit) {
@@ -392,7 +329,7 @@ internal fun formatPosition(ms: Long): String {
 
 /** In the last [NEXT_CARD_MS] of an episode: what plays next and when, with Play now (focused) and Cancel. */
 @Composable
-private fun BoxScope.NextEpisodeCard(player: ExoPlayer, next: PlayRequest, controlsVisible: Boolean, onPlay: () -> Unit, onCancel: () -> Unit) {
+private fun BoxScope.NextEpisodeCard(player: Player, next: PlayRequest, controlsVisible: Boolean, onPlay: () -> Unit, onCancel: () -> Unit) {
     var remainingMs by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(player) {
         while (true) {

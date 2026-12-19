@@ -219,4 +219,14 @@
     <string name="colour_red">Rojo</string>
     <string name="colour_blue">Azul</string>
     <string name="colour_black">Negro</string>
+    <string name="licences">Licencias de código abierto</string>
+    <string name="licences_help">trvl es software libre bajo la GNU GPL, versión 3 o posterior; su código fuente es público. Incluye este software:</string>
+    <string name="player_engine">Motor del reproductor</string>
+    <string name="player_engine_help">ExoPlayer es el predeterminado. MPV muestra subtítulos SSA/ASS con su estilo y reproduce más formatos, pero no Dolby Vision. Si uno no puede empezar un archivo, lo intenta el otro una vez.</string>
+    <string name="info_engine">Motor</string>
+    <string name="info_transfer">Transferencia</string>
+    <string name="info_software">Software</string>
+    <string name="info_dropped">Fotogramas perdidos</string>
+    <string name="info_channels_label">Canales</string>
+    <string name="info_out_mpv">Decodificado por MPV a PCM</string>
 </resources>

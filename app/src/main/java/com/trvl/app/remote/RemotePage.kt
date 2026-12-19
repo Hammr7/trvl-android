@@ -134,6 +134,8 @@ object RemotePage {
             el('label', {}, ''),
             check('Preferir Atmos', pb.preferAtmos, v => save({playback: {preferAtmos: v}})),
             check('Preferir Remux', pb.preferRemux, v => save({playback: {preferRemux: v}})),
+            el('label', {}, 'Motor del reproductor'),
+            select([['EXO', 'ExoPlayer'], ['MPV', 'MPV']], pb.engine, v => save({playback: {engine: v}})),
           ));
 
           const sb = doc.subtitles, o = sb.options;

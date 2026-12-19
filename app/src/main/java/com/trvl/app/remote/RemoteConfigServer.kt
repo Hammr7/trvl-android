@@ -1,6 +1,7 @@
 package com.trvl.app.remote
 
 import com.trvl.app.data.Playback
+import com.trvl.app.player.EngineKind
 import com.trvl.app.data.ProviderField
 import android.app.LocaleManager
 import android.os.Build
@@ -160,7 +161,8 @@ class RemoteConfigServer private constructor(
             .put(
                 "playback",
                 JSONObject().put("audioLanguage", prefs.audioLanguage).put("maxQuality", prefs.maxQuality?.name ?: "")
-                    .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux),
+                    .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux)
+                    .put("engine", prefs.playerEngine.name),
             )
             .put(
                 "subtitles",
@@ -232,6 +234,12 @@ class RemoteConfigServer private constructor(
             }
             if (p.has("preferAtmos")) { val v = bool(p, "preferAtmos", "playback"); saves += { prefs.preferAtmos = v } }
             if (p.has("preferRemux")) { val v = bool(p, "preferRemux", "playback"); saves += { prefs.preferRemux = v } }
+            if (p.has("engine")) {
+                val v = p.optString("engine")
+                val e = EngineKind.entries.firstOrNull { it.name == v }
+                    ?: throw SettingsRejected("playback.engine must be one of ${EngineKind.entries.map { it.name }}")
+                saves += { prefs.playerEngine = e }
+            }
         }
         doc.optJSONObject("subtitles")?.let { s ->
             val c = prefs.subtitleStyle

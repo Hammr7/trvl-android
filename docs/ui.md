@@ -111,13 +111,29 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   text renderer handles (embedded and sideloaded text, SSA/ASS, bitmap PGS/DVB). Within a second of the end it is
   not shifted, or the player would never end.
 
+- Engines: ExoPlayer (default) or MPV, Settings → Playback → Player engine (also on the phone page). The controls,
+  menus, info panel layout and keys are the same on both; the info panel's Video section names the engine on MPV.
+  If the chosen engine fails before playback starts, for a reason other than the link, the other engine tries once
+  from the same position, silently.
+
 - Subtitle style: Replayer's options and defaults (size 50-200 %, font, text colour and opacity, box colour and
   opacity; 100 %, default font, white, black at 50 %), `data/SubtitleStyle.kt`, stored by `UserPrefs.subtitleStyle`.
   The editor (`ui/SubtitleStyleEditor.kt`: one step row per option, Left/Right or the arrows, Reset) is shown in
   Settings → Subtitles (`SubtitleStyleSettings()`, with a sample line) and in the player's subtitles menu under
   "Style" (compact, no sample: the video behind shows the change). `PlayScreen` applies it to the `SubtitleView`.
-  The user's colours win over those inside SSA/ASS files. No "system style" option: the app never read the
-  system CaptionManager.
+  No "system style" option: the app never read the system CaptionManager.
+- **Subtitle style rule, both engines** (one `SubtitleStyle`, no per-engine settings): plain-text subtitles (SRT,
+  WebVTT, unstyled text tracks) take every option: size, font, text colour and opacity, box colour and opacity, and
+  they rise above the controls while those are shown. **SSA/ASS keep the file's own styles** (fonts, colours,
+  positions, karaoke and effects) and take only the user's size, as a scale. Bitmap subtitles (PGS, VobSub) are
+  pictures and keep the file's look. On MPV this is `sub-ass-override=scale` (`player/MpvOptions.kt`, mapping
+  below); on ExoPlayer, styled ASS needs libass (branch `feat/libass-subtitles`), and until it lands ExoPlayer
+  flattens ASS to plain text with the user's style.
+  MPV mapping: size → `sub-scale` (size/100) over `sub-font-size` 38 (Media3's 0.0533 of a 720-px-high window);
+  font → `sub-font` with the matching system font linked for libass (`MpvFonts`; Roboto when the device lacks it);
+  text colour/opacity → `sub-color` `#AARRGGBB`; box → `sub-border-style=background-box` + `sub-back-color`, no
+  outline or shadow (ExoPlayer's `EDGE_TYPE_NONE`); position → `sub-margin-y` 8 % / 30 % of the height
+  (ExoPlayer's bottom padding fractions); delay → `sub-delay` (same sign: + shows later).
 
 ## Wide-screen grid tabs
 

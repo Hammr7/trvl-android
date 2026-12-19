@@ -50,6 +50,12 @@ class UserPrefs(private val sp: SharedPreferences) {
             putString("sub_bg", v.background).putInt("sub_bg_opacity", v.backgroundOpacity).putString("sub_font", v.font)
         }
 
+    /** Which library plays video (ExoPlayer by default); unknown values read as the default. */
+    var playerEngine: com.trvl.app.player.EngineKind
+        get() = sp.getString("player_engine", null)?.let { n -> com.trvl.app.player.EngineKind.entries.firstOrNull { it.name == n } }
+            ?: com.trvl.app.player.EngineKind.EXO
+        set(v) = put { putString("player_engine", v.name) }
+
     /** Update the catalog about once a day in the background (Wi-Fi, battery not low). */
     var backgroundSync: Boolean
         get() = sp.getBoolean("background_sync", true)

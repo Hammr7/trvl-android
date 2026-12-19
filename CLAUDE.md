@@ -4,6 +4,10 @@ Kotlin + Jetpack Compose (Media3 comes with the player). Package `com.trvl.app`,
 TV and phone, adaptive UI. Native rewrite of `pedrotrivi/trvl-android-tv` and `pedrotrivi/trvl-movil` (Tauri:
 Rust + React in a WebView), which are design references only: no WebView, and code is rewritten, not copied.
 Build setup and conventions follow `../replayer-android`.
+**License: GPL-3.0-or-later** (`LICENSE`), required by the MPV engine's libmpv build (FFmpeg with GPL parts). Every
+bundled library is listed with its licence and source in `ui/Notices.kt` (Settings → About): a new dependency is added
+there too. The licence change does not change the rule: code from the originals and from other apps (Nuvio included)
+is rewritten, never copied.
 
 ## Toolchain
 - macOS host: Android SDK at `~/Library/Android/sdk` (`local.properties`, git-ignored), JDK 21.
@@ -108,6 +112,21 @@ no extra headers or signature. Never hardcode another client's identity or secre
   where a "burst too large" error was misread as DTS-HD when the track was full-rate DTS core.
 - Info panel: label/value table in the app's language (Video, Audio, File and network, Device); shows the host only,
   never the full URL (debrid URLs may carry tokens).
+- **Two engines** (decided 2026-12: MPV added beside ExoPlayer; ExoPlayer stays the default). Setting
+  `UserPrefs.playerEngine` (Settings → Playback and the phone page). Boundary: `player/Engine.kt`. Both engines are a
+  Media3 `Player` (MPV through `MpvPlayer`, a `SimpleBasePlayer` over libmpv), so controls, next-episode card and a
+  future MediaSession only see `Player`; `PlaybackEngine` adds what differs (load a link, failure kinds, video view,
+  info panel). A start failure that isn't the link (`fallbackEngine`) retries once on the other engine.
+- MPV (`dev.jdtech.mpv:libmpv`, mpv + FFmpeg + libass): opens the URL itself through FFmpeg, so **not** through the
+  parallel-range `DataSource`: one connection, mpv's own RAM cache (64 MB ahead, 32 MB behind), no system proxy. Only
+  http(s) URLs reach it (`isPlayableUrl`). TLS verified against Android's system CAs (written as one PEM file; user CAs
+  excluded). No scripts, config files or youtube-dl hook. mpv's log messages are never requested (they would carry
+  the URL). Every open/read failure is reported as a network error, so the re-resolve rule applies; a stream ending
+  more than 30 s before its duration counts as a failure, not the end. Passthrough: `audio-spdif` lists only the
+  codecs `AudioTrack.isDirectPlaybackSupported` accepts; there is no audio-output setting yet, so only `auto` exists
+  on both engines. No Dolby Vision or HDR passthrough on MPV (`vo=gpu` tone-maps).
+- Subtitles on MPV are rendered by libass from the same `SubtitleStyle` (`mpvSubtitleProperties`); the rule is in
+  `docs/ui.md` → Player.
 - Language: ES/EN, automatic, overridable in Settings through Android's per-app language (13+).
 - Images: Coil with OkHttp (for its disk cache), only for TMDB CDN URLs built by `TmdbImages`; everything else uses `net/Http.kt`.
 

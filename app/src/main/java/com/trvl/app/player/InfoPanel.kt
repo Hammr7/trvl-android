@@ -83,7 +83,7 @@ class PlaybackFacts : AnalyticsListener, TransferListener {
     }
 }
 
-private data class InfoSection(val title: String, val rows: List<Pair<String, String>>)
+internal data class InfoSection(val title: String, val rows: List<Pair<String, String>>)
 
 /**
  * Everything about what is playing and how, in the app's language: a label/value table in four sections, refreshed
@@ -106,6 +106,12 @@ internal fun InfoPanel(player: ExoPlayer, renderers: TrvlRenderersFactory, decod
             delay(1000)
         }
     }
+    InfoFrame(sections, modifier)
+}
+
+/** The panel itself, for either engine: two columns of [Section]s, or one scrolling column on a narrow phone. */
+@Composable
+internal fun InfoFrame(sections: List<InfoSection>, modifier: Modifier) {
     val panel = modifier.widthIn(max = 1100.dp).background(Color(0xB8101114), RoundedCornerShape(Tokens.radius)).padding(Tokens.s3)
     // A phone held upright has no room for two columns: one column that scrolls.
     if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) {
@@ -212,7 +218,7 @@ private fun fileSection(ctx: Context, player: ExoPlayer, link: ResolvedLink, mbp
     return InfoSection(ctx.getString(R.string.info_file), rows)
 }
 
-private fun deviceSection(ctx: Context): InfoSection {
+internal fun deviceSection(ctx: Context): InfoSection {
     val rows = mutableListOf<Pair<String, String>>()
     val model = if (Build.MODEL.startsWith(Build.MANUFACTURER, ignoreCase = true)) Build.MODEL else "${Build.MANUFACTURER} ${Build.MODEL}"
     rows += ctx.getString(R.string.info_model) to "$model · Android ${Build.VERSION.RELEASE}"

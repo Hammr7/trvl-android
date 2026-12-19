@@ -19,6 +19,8 @@ your own configuration (see [Configuration](#configuration)).
 
 **Player**
 - Resume points, next-episode card, audio and subtitle track choice remembered per title.
+- Two engines, chosen in Settings: ExoPlayer (default) or MPV (libmpv: styled SSA/ASS subtitles with libass, more
+  formats). If one can't start a file, the other tries once.
 - Subtitle style editor and subtitle delay (±30 s), speed 0.25–4×, fit / zoom / fill.
 - Audio: surround (Dolby, Atmos, DTS) passed through untouched when the TV or receiver supports it, otherwise decoded
   (FFmpeg for DTS). The route is asked of the hardware it runs on, never assumed per device.
@@ -91,13 +93,18 @@ app/src/main/java/com/trvl/app/
   catalog is never written and an interrupted sync leaves the previous one intact.
 - **Network**: HTTPS everywhere. Plain HTTP is allowed only for the video stream itself, because some hosts serve it
   that way.
-- **Playback**: an in-process Media3 data source with parallel range requests; no local proxy and no open port.
-  Expired links are re-resolved silently, at most twice, at the same position.
+- **Playback**: ExoPlayer uses an in-process Media3 data source with parallel range requests; no local proxy and no open port.
+  Expired links are re-resolved silently, at most twice, at the same position. MPV opens the stream itself (FFmpeg,
+  one connection), so it does not get the parallel range requests.
 
 Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout, focus, player) and
 [docs/title-logos.md](docs/title-logos.md).
 
 ## Possible next steps
+
+- **MPV follow-ups.** MediaSession, volume boost and Dolby Vision work are ExoPlayer-first; MPV already is a Media3
+  `Player`, so a MediaSession can wrap it unchanged. Not on MPV yet: an audio-output setting (`audio-spdif` /
+  `audio-channels=stereo` are the mpv equivalents), HDR/Dolby Vision passthrough, frame-rate matching.
 
 - **System media integration (MediaSession).** Publish a Media3 `MediaSession` from the player, so Android knows what is
   playing and where: title, artwork and a progress bar in the phone's media notification and lock screen, the Google TV
@@ -113,3 +120,13 @@ Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout,
 - **Frame-rate matching on TV.** Switch the display to the video's rate (24, 25, 50 Hz…) during playback to remove the
   slight judder of 24 fps films on a 60 Hz output. Considered and left out for now: the TV blanks for 1–2 s on each
   switch.
+
+## License
+
+trvl is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as
+published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version
+(SPDX: `GPL-3.0-or-later`). See [LICENSE](LICENSE).
+
+The APK bundles third-party libraries under their own licences, listed in the app under Settings → About. The MPV
+engine's native libraries (mpv, FFmpeg built with GPL components, libass and others) come from
+[libmpv-android](https://github.com/jarnedemeulemeester/libmpv-android), GPL-3.0-or-later.
