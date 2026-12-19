@@ -89,7 +89,7 @@ import com.trvl.app.ui.Tokens
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-private const val SEEK_STEP_MS = 10_000L
+internal const val SEEK_STEP_MS = 10_000L
 private const val SCRUB_HELD_MS = 30_000L
 private const val HIDE_AFTER_MS = 5_000L
 private val SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.5f, 0.75f)
@@ -240,7 +240,8 @@ fun PlayerControls(
     fun onKey(e: android.view.KeyEvent): Boolean {
         // Only the keys the player acts on: volume, mute and the rest go on to the system.
         if (e.keyCode !in PLAYER_KEYS) return false
-        if (e.action != android.view.KeyEvent.ACTION_DOWN) return false
+        // A media key's release is taken too: left unhandled, the window would pass it on to the MediaSession.
+        if (e.action != android.view.KeyEvent.ACTION_DOWN) return e.keyCode in MEDIA_KEYS
         val repeat = e.repeatCount > 0
         touched++
         when (e.keyCode) {
@@ -690,14 +691,22 @@ private fun codecName(mime: String?): String? = when (mime) {
     else -> mime.substringAfter('/')
 }
 
+/**
+ * Media keys the app handles itself while the player is in front. Taken here, they never reach the MediaSession
+ * (`PlayerSession.kt`), so one press acts once; other media keys (headset hook, Bluetooth while the app is in
+ * the background) go to the session.
+ */
+private val MEDIA_KEYS = setOf(
+    android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE,
+    android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
+)
+
 /** Keys [PlayerControls] handles; any other (volume, mute…) is left to the system. */
 private val PLAYER_KEYS = setOf(
     android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_LEFT,
     android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
     android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_ESCAPE,
-    android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE,
-    android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
-)
+) + MEDIA_KEYS
 
 /** The current player's key handler; MainActivity offers it every key first. */
 object PlayerKeys {

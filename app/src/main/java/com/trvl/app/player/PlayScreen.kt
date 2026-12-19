@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -178,7 +177,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
             .setTransferListener(decoders)
     }
     fun source(link: ResolvedLink) = ProgressiveMediaSource.Factory(ParallelHttpDataSource.Factory(http)).createMediaSource(
-        MediaItem.Builder().setUri(link.url).setMediaMetadata(MediaMetadata.Builder().setTitle(req.title).build()).build(),
+        MediaItem.Builder().setUri(link.url).setMediaId(req.key).setMediaMetadata(sessionMetadata(sessionInfo(req))).build(),
     )
     var recoveries by remember { mutableIntStateOf(0) }
     val renderers = remember { TrvlRenderersFactory(context) }
@@ -197,7 +196,9 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
         val attributes = androidx.media3.common.AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
         ExoPlayer.Builder(context, renderers).setTrackSelector(selector)
-            .setAudioAttributes(attributes, true).setHandleAudioBecomingNoisy(true).build().apply {
+            .setAudioAttributes(attributes, true).setHandleAudioBecomingNoisy(true)
+            // Session "skip back/forward" (Assistant, system controls) jumps as far as the on-screen buttons.
+            .setSeekBackIncrementMs(SEEK_STEP_MS).setSeekForwardIncrementMs(SEEK_STEP_MS).build().apply {
             addAnalyticsListener(decoders)
             setMediaSource(source(first))
             if (startAtMs > 0) seekTo(startAtMs)
@@ -286,6 +287,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
             delay(10_000)
         }
     }
+    PlayerSession(player)
     val f = failure
     if (f != null) {
         ErrorView(stringResource(R.string.playback_stopped), f.cause?.message ?: f.message ?: stringResource(R.string.unknown_error)) {

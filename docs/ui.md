@@ -99,6 +99,13 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   The info panel turns into one scrolling column there too.
 - Audio: the player takes audio focus (Media3 `setAudioAttributes(…, true)`), pauses when headphones are unplugged,
   and pauses when the app stops (home, another app, screen off). Nothing plays in the background.
+- MediaSession (`player/PlayerSession.kt`): published while the player is on screen and released with it; no
+  `MediaSessionService`, no notification, nothing in the background. Metadata is catalog text only (title; `SxxEyy`
+  for an episode, else the year) and a TMDB backdrop (poster if none) loaded through Coil; never the file's URL
+  (`mediaId` is the library key). Controllers get transport commands only (play/pause, seek, ±10 s like the buttons):
+  no stop, no media item change, no volume. They act on the same player, so resume points and pause-on-stop hold.
+  Media keys in `MEDIA_KEYS` are taken by `PlayerControls` on press *and* release, so they never also reach the
+  session; other media keys (headset hook) go to the session.
 - Controls are composed once and faded with `graphicsLayer` alpha, never added/removed on show: building them on
   every show cost 20–33 ms frames on the Streamer, a visible hitch over the video. Hidden, a transparent layer takes
   taps (show only) and focus is cleared so the next key starts from Play; the time/bar stop updating while hidden.
