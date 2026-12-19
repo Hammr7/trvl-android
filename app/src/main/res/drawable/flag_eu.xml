@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikurriña (Basque): red field, green saltire, white cross. 18x12. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="18dp" android:height="12dp" android:viewportWidth="18" android:viewportHeight="12">
+    <path android:fillColor="#D52B1E" android:pathData="M0,0h18v12h-18z" />
+    <path android:strokeColor="#009B48" android:strokeWidth="1.6" android:pathData="M0,0L18,12M18,0L0,12" />
+    <path android:fillColor="#FFFFFF" android:pathData="M8.2,0h1.6v12h-1.6zM0,5.2h18v1.6h-18z" />
+</vector>

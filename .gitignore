@@ -1,0 +1,13 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.kotlin/
+*.keystore
+*.jks
+
+# Local APKs (the perf build carries the debug resolver values)
+/dist/

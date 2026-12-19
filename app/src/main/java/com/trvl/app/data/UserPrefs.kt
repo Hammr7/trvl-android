@@ -1,0 +1,73 @@
+package com.trvl.app.data
+
+import android.content.SharedPreferences
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.core.content.edit
+import com.trvl.app.catalog.PlaybackPrefs
+import com.trvl.app.catalog.Quality
+import com.trvl.app.nebula.Boot
+import org.json.JSONObject
+
+/**
+ * The user's Settings choices, on this device only (not secret: plain app-private preferences, like [Library]).
+ * [revision] is Compose state, so screens that read a value redraw when it changes.
+ */
+class UserPrefs(private val sp: SharedPreferences) {
+    val revision = mutableIntStateOf(0)
+
+    var audioLanguage: String
+        get() = sp.getString("audio_language", "es") ?: "es"
+        set(v) = put { putString("audio_language", v) }
+
+    /** Never pick a file above this; null = whatever the device supports. */
+    var maxQuality: Quality?
+        get() = sp.getString("max_quality", null)?.let { n -> Quality.entries.firstOrNull { it.name == n } }
+        set(v) = put { if (v == null) remove("max_quality") else putString("max_quality", v.name) }
+
+    var preferAtmos: Boolean
+        get() = sp.getBoolean("prefer_atmos", true)
+        set(v) = put { putBoolean("prefer_atmos", v) }
+
+    var preferRemux: Boolean
+        get() = sp.getBoolean("prefer_remux", true)
+        set(v) = put { putBoolean("prefer_remux", v) }
+
+    /** Subtitle look (Replayer's options and defaults); each field is validated against its presets on read. */
+    var subtitleStyle: SubtitleStyle
+        get() {
+            val d = SubtitleStyle()
+            return SubtitleStyle(
+                size = sp.getInt("sub_size", d.size).takeIf { it in SubtitleStyle.SIZES } ?: d.size,
+                text = sp.getString("sub_text", d.text)?.takeIf { it in SubtitleStyle.COLOURS } ?: d.text,
+                textOpacity = sp.getInt("sub_text_opacity", d.textOpacity).takeIf { it in SubtitleStyle.TEXT_OPACITIES } ?: d.textOpacity,
+                background = sp.getString("sub_bg", d.background)?.takeIf { it in SubtitleStyle.COLOURS } ?: d.background,
+                backgroundOpacity = sp.getInt("sub_bg_opacity", d.backgroundOpacity).takeIf { it in SubtitleStyle.BACKGROUND_OPACITIES } ?: d.backgroundOpacity,
+                font = sp.getString("sub_font", d.font)?.takeIf { it in SubtitleStyle.FONTS } ?: d.font,
+            )
+        }
+        set(v) = put {
+            putInt("sub_size", v.size).putString("sub_text", v.text).putInt("sub_text_opacity", v.textOpacity)
+            putString("sub_bg", v.background).putInt("sub_bg_opacity", v.backgroundOpacity).putString("sub_font", v.font)
+        }
+
+    /** Update the catalog about once a day in the background (Wi-Fi, battery not low). */
+    var backgroundSync: Boolean
+        get() = sp.getBoolean("background_sync", true)
+        set(v) = put { putBoolean("background_sync", v) }
+
+    /** Catalog location imported from the provider's addon package; null until one is imported (nothing is built in). */
+    var catalogBoot: Boot?
+        get() = sp.getString("catalog_boot", null)?.let { Boot.parse(JSONObject(it)) }
+        set(v) = put { if (v == null) remove("catalog_boot") else putString("catalog_boot", v.toJson().toString()) }
+
+    /** The chosen language first, then the other of Spanish and English; files that don't say come before both. */
+    fun playback() = PlaybackPrefs(
+        audioLanguages = listOf(audioLanguage) + listOf("es", "en").filter { it != audioLanguage },
+        maxQuality = maxQuality, preferAtmos = preferAtmos, preferRemux = preferRemux,
+    )
+
+    private fun put(change: SharedPreferences.Editor.() -> Unit) {
+        sp.edit(action = change)
+        revision.intValue++
+    }
+}

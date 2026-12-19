@@ -1,0 +1,150 @@
+# UI standard (phone, tablet, TV)
+
+Tokens live in `ui/Theme.kt` (`Tokens`), shared components in `ui/Components.kt`. Never hard-code a colour, size or
+duration in a screen: add a token or reuse one. Palette: graphite with one solid violet `accent` `#6D5DF6` (white on it
+4.62:1) and its light tint `accent2` `#B8B0FA` for text on the background (9.9:1). The wordmark is the plain word "trvl"
+in `accent2`, no gradient. The design system derives from Replayer's, rebranded.
+
+## Navigation: one design on every device
+Home, Movies, Series, My List, Search, Random and Settings are **tabs** (`Tab` in `App.kt`); Search and Random are
+`iconOnly`. Routes (title page, collection, player) are pushed over the tabs and are for things opened *from* content.
+- The rail's floating pill (`railPillBackground`, hairline `outline`): focused item = white circle with black icon,
+  selected = raised `surfaceHigh`, otherwise grey. TV and tablets (>= 600 dp wide) put it vertically on the left with
+  the content beside it (`contentStartTv`). Phones lay the same pill flat at the bottom with five tabs; Search and
+  Random are icons in Home's header. There is no top bar and no Collections tab.
+- Sagas are a "Sagas" chip in Movies: a group of movies is a view of Movies, not a destination.
+- Back is the system Back: `BackHandler` pops the in-app stack.
+
+## Layout
+- **The page never scrolls as a whole: the scrollable area (grid, list, form) fills the remaining space.** No fixed
+  heights computed from the screen size.
+- **Phones draw edge to edge.** System bars are not padded away; `LocalStatusInset` / `LocalNavInset` (`Device.kt`)
+  give their heights, and bars and lists pad themselves by them. Tablets and TV use `safeDrawingPadding()`.
+- **Fade bars.** A bar that content scrolls under (status bar, phone header, Movies/Series toolbar, Search box, bottom
+  pill) is translucent (`Tokens.FADE_BAR_ALPHA`) at its outer edge and fades to clear towards the content:
+  `Modifier.fadeBar()` / `fadeBarBottom()`. The scrolling area fills the screen and takes the bar's height as content
+  padding (`TitleGrid(topInset = ...)`), so nothing is cut by a hard edge. New bars use these modifiers, not their own colours.
+- Phone page margin `s2`. Poster grids use `GridCells.Adaptive(Tokens.posterMinWidth)` (`posterMinWidthTv` on TV).
+- Opened tabs stay composed (the others are transparent and closed to focus), so switching is instant; idle prewarming
+  opens the rest one by one (`PREWARM_DELAY_MS`). On TV a rail item opens when focus rests on it for
+  `Tokens.TAB_OPEN_DELAY_MS`; OK opens it at once.
+
+## Home
+Rows: Continue watching first (only when something is in progress), then Popular / Recent / New x Movies / Series.
+Rows that fail or are empty are hidden. Home is a scrolling `Column` of lazy rows, not a `LazyColumn` (building a row on
+a D-pad press cost 100+ ms on the Streamer). On TV the focused card is pinned at the row's left edge (`PinStart`),
+shows `ROW_PEEK` of the previous card and zooms by `ROW_FOCUS_SCALE`; every card reserves the zoomed height so rows
+never move vertically. Posters crossfade in over a static placeholder (surface gradient with the title); no shimmer.
+
+The TV hero (focused title, only on TV) uses `Tokens.heroTitleTv` (48 sp bold, max 2 lines, ellipsis) over a `titleMedium` info
+line; it fits `heroHeightTv` so the rows below never move. Phones and tablets have no hero. Title logo images (clearlogo)
+are not used: they need an API key; see `docs/title-logos.md`.
+
+## Random
+Tab (dice icon). Three buttons: **Random** (a film or series at 50/50, opens its page), **Random movie**, **Random
+episode of any series** (plays at once, autoplay next). Pool: the first 10 pages of Popular; watched films skipped,
+unwatched episodes preferred. Code: `ui/Random.kt`.
+
+## Prefetch
+- **Posters:** every poster grid (`TitleGrid`, Collections) calls `PrefetchPosters`: the next `Tokens.PREFETCH_ROWS`
+  rows below the visible ones, at the cell's size. Home prefetches its first `PREFETCH_HOME_CARDS` posters per row.
+  Change the counts in the tokens, nowhere else.
+- **Links:** the slow step before playing is resolving the link, so `LinkPrefetch` resolves ahead of Play into
+  `Playback.resolveCached` (10-minute cache): the title's best file as its page opens, a file/episode row or a
+  Continue-watching card after `Tokens.PREFETCH_FOCUS_MS` of focus, and the next episode in the last two minutes of
+  one. One at a time, newest request wins, nothing while the player is open.
+- The resolving screen, the resume dialog and the player before its first frame show the title's backdrop, never black.
+
+## Colour
+`background` < `surface` < `surfaceHigh`. `accent`: selection and primary actions. `accent2`: text on the dark
+background. `danger` only for errors and risky settings. Text: `textPrimary`, `textSecondary` (70 %), `textMuted` (50 %).
+
+## Focus (D-pad)
+- Everything is reachable with the arrow keys. Cards and rows use `Modifier.focusCard` / `focusRow` (white ring, slight
+  zoom, soft glow). Chips are always `SelectChip` (focused = white with black text, selected = accent fill, otherwise
+  outline), never Material `FilterChip`. TV buttons are `TvButton` / `TvOutlinedButton`. Error views focus Retry.
+- Left from the content's left edge returns to the rail, on every tab; entering the rail lands on the selected tab.
+- Coming back from a pushed screen, grids (`rememberFocusRestore()`) and Home restore the focused cell.
+- Title cards have one secondary action set, opened by long press (touch) or long OK (remote): `PosterCard(onLongClick)`
+  → `CardMenu`, drawn once by `App` (`ui/CardActions.kt`): mark watched / not watched (a series: every episode with
+  files) and add to / remove from My List. The title page has the same two toggles as buttons.
+
+## Watched and Continue watching
+- Watched = past 90 % of the runtime, or marked by hand. Marking takes the title (a series: all its resume points)
+  out of Continue watching. A finished episode leaves the next one there at its start (`Library.upNext`, position 0,
+  no resume question), and the series page's Play starts the episode Continue watching shows.
+
+## Text fields
+Use `TextInput` (Components.kt), never a bare Material text field: with a D-pad, focus rings the field and OK opens the
+keyboard, so moving through a form never pops it up; D-pad Up/Down always leave it.
+
+## States
+`LoadingView`, `ErrorView` (with Retry when it helps), `EmptyView`.
+
+## TV
+- The whole interface is drawn at `Tokens.TV_SCALE` (0.9) through `LocalDensity`; type is `TvTypography` (LG's scale / 2).
+- Overscan: `overscanH` 48 dp / `overscanV` 27 dp. One margin, `railMarginTv`, from the screen edge to the rail, from
+  the rail to the content and from the content to the right edge (`contentStartTv`, `Modifier.tvEndMargins()`); Home's
+  backdrop and rows run under the rail and to the right edge. Tabs in `backdropTabs` sit over `HomeBackdrop` (dim 0.5,
+  Home 0), the others over `screenGlow`.
+- Title page: a fixed details column on the left (`titleInfoWidthTv`), sources and season chips on the right.
+- Player controls mirror the LG app's (`player/PlayerControls.kt`); keys reach the player through `PlayerKeys`.
+
+## Player
+- Keys: the player takes only the D-pad, OK, Back and media keys (`PLAYER_KEYS`); volume and mute go to the system.
+  Touch: the seek bar is dragged or tapped (44 dp tall hit area). The back gesture (predictive back, Android 16+, never
+  a key event) closes an open player menu through a `BackHandler`.
+- Button row: on a phone narrower than 600 dp (the same rule as the phone title page), speed, fit and info move into a
+  ⋮ menu (`DropdownMenu`, as the Browse filters); landscape, tablet and TV keep the full row.
+  The info panel turns into one scrolling column there too.
+- Audio: the player takes audio focus (Media3 `setAudioAttributes(…, true)`), pauses when headphones are unplugged,
+  and pauses when the app stops (home, another app, screen off). Nothing plays in the background.
+- Controls are composed once and faded with `graphicsLayer` alpha, never added/removed on show: building them on
+  every show cost 20–33 ms frames on the Streamer, a visible hitch over the video. Hidden, a transparent layer takes
+  taps (show only) and focus is cleared so the next key starts from Play; the time/bar stop updating while hidden.
+- Remote, controls hidden: OK plays/pauses; every other D-pad key, Left/Right included, only shows them (no 10 s
+  jump: a jump freezes the picture ~350 ms while it decodes). Media fast-forward/rewind keys still jump.
+
+- Subtitle delay: a row at the bottom of the player's subtitles menu (label and value, −/+ buttons in 100 ms steps,
+  Reset; ±30 s; `+0.3 s` = subtitles show later). Remembered per file with the track pick (`TrackPick`). Done by
+  `player/SubtitleDelay.kt`, which renders Media3's text renderer at a shifted position: it covers every kind the
+  text renderer handles (embedded and sideloaded text, SSA/ASS, bitmap PGS/DVB). Within a second of the end it is
+  not shifted, or the player would never end.
+
+- Subtitle style: Replayer's options and defaults (size 50-200 %, font, text colour and opacity, box colour and
+  opacity; 100 %, default font, white, black at 50 %), `data/SubtitleStyle.kt`, stored by `UserPrefs.subtitleStyle`.
+  The editor (`ui/SubtitleStyleEditor.kt`: one step row per option, Left/Right or the arrows, Reset) is shown in
+  Settings → Subtitles (`SubtitleStyleSettings()`, with a sample line) and in the player's subtitles menu under
+  "Style" (compact, no sample: the video behind shows the change). `PlayScreen` applies it to the `SubtitleView`.
+  The user's colours win over those inside SSA/ASS files. No "system style" option: the app never read the
+  system CaptionManager.
+
+## Wide-screen grid tabs
+
+Movies, Series, My List and Search span the full width: the tab adds no side or bottom padding, and the grid and its
+bar apply `LocalContentStart` / `LocalContentEnd` themselves, so the fade bar bleeds to the screen edges instead of
+showing as a box.
+
+## Settings
+
+One titled section per topic (General/Language, Playback, Subtitles, Catalog, Catalog provider, one per debrid account,
+then the version line), each a title and help above a hairline card (`SettingsSection`) whose rows are
+`SettingRow`: label and help left, control right (`Chips` of `SelectChip`, a button), stacked when the row is narrower
+than 560 dp. Text fields sit full width in the card (they are `surface`, the card is outlined, not filled, so they
+stay visible). Content is capped at 720 dp and left-aligned beside the rail on tablets and TV; phones use the `s2`
+margin. The list fills the screen and takes the bars' heights as content padding (`LocalStatusInset` on top, pill +
+`LocalNavInset` at the bottom on phones), so it scrolls under the fade bars and the last row clears the pill.
+
+## Title page on wide screens
+
+Phones: full width, no poster, the whole synopsis (no truncation). Tablets (>= 600 dp, not TV): a text column capped at
+`Tokens.titleColumnMaxWide` (640 dp, a readable measure) with title, meta, synopsis and buttons, then the files or
+season chips and episodes below it, and the poster at the right as on TV. TV keeps its own two-column design and the
+4-line synopsis (D-pad, 10-foot). On phones and tablets the details block scrolls once it passes
+`Tokens.TITLE_HERO_MAX_SHARE` (60 %) of the height, so the file list always keeps the rest and Play stays reachable.
+
+## Random episode (series page)
+
+A "Random episode" button sits under Add to My List on a series page. The episode is drawn (unwatched first, specials
+left out; never shown, it stays a surprise) and its link resolved the moment the button gets focus, or as the page opens on touch screens, so pressing it
+starts playback at once with next-episode autoplay. Each time the button regains focus it draws again.

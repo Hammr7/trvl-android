@@ -1,0 +1,125 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.androidx.baselineprofile)
+}
+
+android {
+    namespace = "com.trvl.app"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+
+    defaultConfig {
+        applicationId = "com.trvl.app"
+        // Android 10: covers current phones and every Google TV device (same floor as Replayer).
+        minSdk = 29
+        targetSdk = 37
+        versionCode = 8
+        versionName = "0.1.7"
+    }
+
+    // Release key lives outside the repo: path and password come from ~/.gradle/gradle.properties
+    // (TRVL_KEYSTORE, TRVL_KEYSTORE_PASSWORD, TRVL_KEY_ALIAS).
+    val keystore = providers.gradleProperty("TRVL_KEYSTORE").orNull
+    signingConfigs {
+        if (keystore != null) create("release") {
+            storeFile = file(keystore)
+            storePassword = providers.gradleProperty("TRVL_KEYSTORE_PASSWORD").get()
+            keyAlias = providers.gradleProperty("TRVL_KEY_ALIAS").get()
+            keyPassword = storePassword
+        }
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    // Debug only: resolver values for testing on your own devices, from local.properties (gitignored), e.g.
+    //   trvl.resolver.url=…   trvl.resolver.userAgent=…   trvl.resolver.client=…
+    //   trvl.resolver.version=…   trvl.resolver.secret=…
+    // Never committed and never in a release build, which keeps the resolver unconfigured until set in the app.
+    val localProps = Properties().apply {
+        rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+    }
+    fun quoted(v: String) = "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    val resolverKeys = listOf("url" to "RESOLVER_URL", "userAgent" to "RESOLVER_USER_AGENT", "client" to "RESOLVER_CLIENT",
+        "version" to "RESOLVER_VERSION", "secret" to "RESOLVER_SECRET")
+
+    buildTypes {
+        debug {
+            for ((key, field) in resolverKeys) buildConfigField("String", field, quoted(localProps.getProperty("trvl.resolver.$key", "").trim()))
+            // trvl.alldebrid.key=…: sealed into the Keystore on first launch when none is saved (see TrvlApp).
+            buildConfigField("String", "DEBUG_ALLDEBRID_KEY", quoted(localProps.getProperty("trvl.alldebrid.key", "").trim()))
+            // trvl.tmdb.key=…: used only as a fallback when no key is set in the app; never written to the device's storage.
+            buildConfigField("String", "DEBUG_TMDB_KEY", quoted(localProps.getProperty("trvl.tmdb.key", "").trim()))
+        }
+        release {
+            // -Ptrvl.perf=true: a release-speed build (R8, not debuggable, Baseline Profile) for measuring on your own
+            // devices. It is signed with the debug key and carries the debug resolver values, so it installs over the
+            // debug build with the data kept and plays. Never distribute it.
+            val perf = providers.gradleProperty("trvl.perf").orNull == "true"
+            for ((key, field) in resolverKeys) buildConfigField("String", field, if (perf) quoted(localProps.getProperty("trvl.resolver.$key", "").trim()) else "\"\"")
+            buildConfigField("String", "DEBUG_ALLDEBRID_KEY", if (perf) quoted(localProps.getProperty("trvl.alldebrid.key", "").trim()) else "\"\"")
+            buildConfigField("String", "DEBUG_TMDB_KEY", if (perf) quoted(localProps.getProperty("trvl.tmdb.key", "").trim()) else "\"\"")
+            // Without the key the release APK comes out unsigned (not installable), never debug-signed (unless perf).
+            signingConfig = if (perf) signingConfigs.getByName("debug") else signingConfigs.findByName("release")
+            vcsInfo.include = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    testOptions.unitTests.isReturnDefaultValues = true
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    // The three BouncyCastle jars (bcprov/bcutil/bcpkix, added for remote-config's self-signed TLS) ship the
+    // same META-INF docs; none of it is needed at runtime.
+    packaging.resources.excludes += setOf("META-INF/LICENSE.md", "META-INF/LICENSE-notice.md", "META-INF/*.RSA", "META-INF/*.SF", "META-INF/*.DSA")
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons)
+    debugImplementation(libs.compose.ui.tooling)
+    implementation(libs.coroutines.android)
+    implementation(libs.androidx.work)
+    implementation(libs.sqlite.bundled)
+    implementation(libs.bouncycastle)
+    implementation(libs.bouncycastle.pkix)
+    implementation(libs.nanohttpd)
+    implementation(libs.zxing.core)
+    implementation(libs.jackson.core)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
+    implementation(libs.media3.ffmpeg)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network)
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
+
+    testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
+    // org.json is part of Android; plain JVM unit tests need it from Maven.
+    testImplementation(libs.org.json)
+    // Host build of the bundled SQLite (ships macOS/Linux/Windows natives), so the sync is tested on real SQLite.
+    testImplementation(libs.sqlite.bundled.jvm)
+}

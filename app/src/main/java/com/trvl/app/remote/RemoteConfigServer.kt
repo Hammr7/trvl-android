@@ -1,0 +1,300 @@
+package com.trvl.app.remote
+
+import com.trvl.app.data.Playback
+import com.trvl.app.data.ProviderField
+import android.app.LocaleManager
+import android.os.Build
+import android.os.LocaleList
+import com.trvl.app.catalog.Quality
+import com.trvl.app.data.SubtitleStyle
+import com.trvl.app.debrid.Debrid
+import com.trvl.app.nebula.ConfigImporter
+import com.trvl.app.work.CatalogWork
+import fi.iki.elonen.NanoHTTPD
+import org.json.JSONArray
+import org.json.JSONObject
+import java.math.BigInteger
+import java.net.NetworkInterface
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
+import java.util.Date
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.cert.X509v3CertificateBuilder
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+
+/**
+ * The phone-config server (docs/remote-config.md): open only while Settings shows its QR code, on a random
+ * port, answering only requests that carry [key] (fresh each start) as a Bearer token. Same model as Replayer:
+ * self-signed HTTPS, the key lives in the URL fragment (never sent to the server), the page reads/writes the
+ * same fields as every Settings section (catalog, provider, debrid, TMDB, language, playback, subtitles) through a
+ * small JSON API, so a TV never needs the remote's keyboard.
+ */
+class RemoteConfigServer private constructor(
+    private val app: com.trvl.app.TrvlApp,
+    private val key: String,
+    port: Int,
+    private val secure: Boolean,
+) : NanoHTTPD(port) {
+
+    /**
+     * One URL per non-loopback IPv4 address, key included; the first is the one the QR encodes.
+     * Built lazily, not at construction: [listeningPort] is only assigned once [start] has bound
+     * the socket, which [Companion.start] does after creating this instance.
+     */
+    val urls: List<String> by lazy {
+        val scheme = if (secure) "https" else "http"
+        NetworkInterface.getNetworkInterfaces().asSequence()
+            .flatMap { it.inetAddresses.asSequence() }
+            .filter { !it.isLoopbackAddress && it.hostAddress?.contains(':') == false }
+            .map { "$scheme://${it.hostAddress}:${this.listeningPort}/#$key" }
+            .toList()
+    }
+
+    companion object {
+        /** 128 random bits, hex-encoded. */
+        private fun randomKey(): String {
+            val bytes = ByteArray(16)
+            SecureRandom().nextBytes(bytes)
+            return bytes.joinToString("") { "%02x".format(it) }
+        }
+
+        fun start(app: com.trvl.app.TrvlApp, secure: Boolean): RemoteConfigServer {
+            val server = RemoteConfigServer(app, randomKey(), 0, secure)
+            if (secure) server.makeSecure(sslServerSocketFactory(), null)
+            server.start(SOCKET_READ_TIMEOUT, false)
+            return server
+        }
+
+        /** A fresh self-signed RSA certificate, one per server start (never persisted: the server is this short-lived). */
+        private fun sslServerSocketFactory(): javax.net.ssl.SSLServerSocketFactory {
+            val keyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+            val now = Date()
+            val notAfter = Date(now.time + 1000L * 60 * 60) // an hour is far more than this dialog is ever open
+            val name = X500Name("CN=trvl")
+            val builder: X509v3CertificateBuilder = JcaX509v3CertificateBuilder(
+                name, BigInteger.valueOf(SecureRandom().nextLong()), now, notAfter, name, keyPair.public,
+            )
+            val signer = JcaContentSignerBuilder("SHA256withRSA").build(keyPair.private)
+            val cert: X509Certificate = JcaX509CertificateConverter().getCertificate(builder.build(signer))
+            val keyStore = KeyStore.getInstance("PKCS12").apply {
+                load(null, null)
+                setKeyEntry("trvl", keyPair.private, CharArray(0), arrayOf(cert))
+            }
+            val kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(keyStore, CharArray(0)) }
+            val context = SSLContext.getInstance("TLS").apply { init(kmf.keyManagers, null, SecureRandom()) }
+            return context.serverSocketFactory
+        }
+    }
+
+    private fun authorized(session: IHTTPSession): Boolean {
+        val header = session.headers["authorization"] ?: return false
+        if (!header.startsWith("Bearer ")) return false
+        return constantTimeEquals(header.removePrefix("Bearer "), key)
+    }
+
+    /** The time taken doesn't reveal how much of a guess matched. */
+    private fun constantTimeEquals(a: String, b: String): Boolean {
+        if (a.length != b.length) return false
+        var diff = 0
+        for (i in a.indices) diff = diff or (a[i].code xor b[i].code)
+        return diff == 0
+    }
+
+    override fun serve(session: IHTTPSession): Response {
+        val path = session.uri
+        if (session.method == Method.GET && path == "/") {
+            return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", RemotePage.html)
+        }
+        if (path != "/api/settings") return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "")
+        if (!authorized(session)) return newFixedLengthResponse(Response.Status.UNAUTHORIZED, MIME_PLAINTEXT, "")
+        return try {
+            when (session.method) {
+                Method.GET -> newFixedLengthResponse(Response.Status.OK, "application/json", settingsDocument().toString())
+                Method.POST -> {
+                    val body = HashMap<String, String>()
+                    session.parseBody(body)
+                    val doc = JSONObject(body["postData"] ?: "{}")
+                    applySettings(doc)
+                    newFixedLengthResponse(Response.Status.OK, "application/json", settingsDocument().toString())
+                }
+                else -> newFixedLengthResponse(Response.Status.METHOD_NOT_ALLOWED, MIME_PLAINTEXT, "")
+            }
+        } catch (e: SettingsRejected) {
+            newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("error", e.message).toString())
+        }
+    }
+
+    private class SettingsRejected(message: String) : Exception(message)
+
+    /** Settings as the phone page sees them: secrets never leave the TV, only whether they're set. */
+    private fun settingsDocument(): JSONObject {
+        val secrets = Playback.secrets
+        val provider = Playback.resolverConfig()
+        val prefs = app.userPrefs
+        val sub = prefs.subtitleStyle
+        return JSONObject()
+            .put(
+                "catalog",
+                JSONObject().put("backgroundSync", prefs.backgroundSync).put("syncing", app.catalog.syncing.value != null),
+            )
+            .put(
+                "provider",
+                JSONObject()
+                    .put("url", provider.baseUrl).put("userAgent", provider.userAgent)
+                    .put("client", provider.client).put("version", provider.version)
+                    .put("hasSecret", provider.secret.isNotBlank()),
+            )
+            .put(
+                "debrid",
+                JSONArray(Debrid.entries.map { d ->
+                    JSONObject().put("id", d.name).put("label", d.label).put("keyPage", d.keyPage).put("hasKey", secrets.has(d))
+                }),
+            )
+            .put("tmdb", JSONObject().put("hasKey", secrets.hasTmdbKey()))
+            .put(
+                "playback",
+                JSONObject().put("audioLanguage", prefs.audioLanguage).put("maxQuality", prefs.maxQuality?.name ?: "")
+                    .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux),
+            )
+            .put(
+                "subtitles",
+                JSONObject().put("size", sub.size).put("text", sub.text).put("textOpacity", sub.textOpacity)
+                    .put("background", sub.background).put("backgroundOpacity", sub.backgroundOpacity).put("font", sub.font)
+                    .put(
+                        "options",
+                        JSONObject().put("size", JSONArray(SubtitleStyle.SIZES)).put("colour", JSONArray(SubtitleStyle.COLOURS.keys))
+                            .put("textOpacity", JSONArray(SubtitleStyle.TEXT_OPACITIES))
+                            .put("backgroundOpacity", JSONArray(SubtitleStyle.BACKGROUND_OPACITIES))
+                            .put("font", JSONArray(SubtitleStyle.FONTS.keys)),
+                    ),
+            )
+            .apply { languageTag()?.let { put("language", JSONObject().put("tag", it)) } }
+    }
+
+    /** The per-app language ("" = automatic), or null where Android has none (before 13). */
+    private fun languageTag(): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            app.getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags().substringBefore('-')
+        } else null
+
+    /**
+     * Validates the whole document first, collecting what to save; nothing is saved if any part is invalid.
+     * The addon import downloads first (it can fail on the network) and only then saves, with the rest.
+     */
+    private fun applySettings(doc: JSONObject) {
+        val secrets = Playback.secrets
+        val prefs = app.userPrefs
+        val saves = mutableListOf<() -> Unit>()
+        doc.optJSONObject("provider")?.let { p ->
+            val url = p.optString("url", "").trim()
+            if (url.isNotBlank() && !url.startsWith("https://")) throw SettingsRejected("provider.url must start with https://")
+            val agent = p.optString("userAgent", ""); val client = p.optString("client", ""); val version = p.optString("version", "")
+            val secret = if (p.has("secret")) p.optString("secret", "").takeIf { it.isNotBlank() } else null
+            saves += {
+                secrets.setProvider(ProviderField.URL, url)
+                secrets.setProvider(ProviderField.USER_AGENT, agent)
+                secrets.setProvider(ProviderField.CLIENT, client)
+                secrets.setProvider(ProviderField.VERSION, version)
+                if (p.has("secret")) secrets.setProvider(ProviderField.SECRET, secret)
+            }
+        }
+        doc.optJSONObject("debrid")?.let { d ->
+            for (entry in Debrid.entries) {
+                if (d.has(entry.name)) {
+                    val k = d.optString(entry.name, "").takeIf { it.isNotBlank() }
+                    saves += { secrets.setKey(entry, k) }
+                }
+            }
+        }
+        doc.optJSONObject("tmdb")?.let { t ->
+            if (t.has("key")) {
+                val k = t.optString("key", "").takeIf { it.isNotBlank() }
+                saves += { secrets.setTmdbKey(k) }
+            }
+        }
+        doc.optJSONObject("playback")?.let { p ->
+            if (p.has("audioLanguage")) {
+                val v = p.optString("audioLanguage")
+                if (v !in Options.AUDIO_LANGUAGES) throw SettingsRejected("playback.audioLanguage must be one of ${Options.AUDIO_LANGUAGES}")
+                saves += { prefs.audioLanguage = v }
+            }
+            if (p.has("maxQuality")) {
+                val v = p.optString("maxQuality")
+                val q = if (v.isEmpty()) null else Options.MAX_QUALITIES.firstOrNull { it.name == v }
+                    ?: throw SettingsRejected("playback.maxQuality must be \"\" or one of ${Options.MAX_QUALITIES.map { it.name }}")
+                saves += { prefs.maxQuality = q }
+            }
+            if (p.has("preferAtmos")) { val v = bool(p, "preferAtmos", "playback"); saves += { prefs.preferAtmos = v } }
+            if (p.has("preferRemux")) { val v = bool(p, "preferRemux", "playback"); saves += { prefs.preferRemux = v } }
+        }
+        doc.optJSONObject("subtitles")?.let { s ->
+            val c = prefs.subtitleStyle
+            fun int(name: String, allowed: List<Int>, current: Int): Int {
+                if (!s.has(name)) return current
+                val v = s.opt(name) as? Int ?: throw SettingsRejected("subtitles.$name must be a number")
+                if (v !in allowed) throw SettingsRejected("subtitles.$name must be one of $allowed")
+                return v
+            }
+            fun str(name: String, allowed: Collection<String>, current: String): String {
+                if (!s.has(name)) return current
+                val v = s.optString(name)
+                if (v !in allowed) throw SettingsRejected("subtitles.$name must be one of $allowed")
+                return v
+            }
+            val style = SubtitleStyle(
+                size = int("size", SubtitleStyle.SIZES, c.size),
+                text = str("text", SubtitleStyle.COLOURS.keys, c.text),
+                textOpacity = int("textOpacity", SubtitleStyle.TEXT_OPACITIES, c.textOpacity),
+                background = str("background", SubtitleStyle.COLOURS.keys, c.background),
+                backgroundOpacity = int("backgroundOpacity", SubtitleStyle.BACKGROUND_OPACITIES, c.backgroundOpacity),
+                font = str("font", SubtitleStyle.FONTS.keys, c.font),
+            )
+            saves += { prefs.subtitleStyle = style }
+        }
+        doc.optJSONObject("language")?.let { l ->
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) throw SettingsRejected("language needs Android 13 or newer")
+            val tag = l.optString("tag")
+            if (tag !in Options.APP_LANGUAGES) throw SettingsRejected("language.tag must be one of ${Options.APP_LANGUAGES}")
+            saves += { app.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(tag) }
+        }
+        var refresh = false
+        doc.optJSONObject("catalog")?.let { c ->
+            if (c.has("backgroundSync")) {
+                val v = bool(c, "backgroundSync", "catalog")
+                saves += { prefs.backgroundSync = v; CatalogWork.apply(app, v) }
+            }
+            val importUrl = c.optString("importUrl", "").trim()
+            refresh = importUrl.isNotEmpty() || c.optBoolean("refresh", false)
+            if (importUrl.isEmpty() && refresh && prefs.catalogBoot == null) throw SettingsRejected("no catalog imported yet: import the addon ZIP first")
+            if (refresh && app.catalog.syncing.value != null) throw SettingsRejected("the catalog is already updating; try again when it finishes")
+            if (importUrl.isNotEmpty()) {
+                // Last check, as it costs a download: everything else in the document is already known to be valid.
+                val imported = try {
+                    ConfigImporter.download(importUrl)
+                } catch (e: Exception) {
+                    throw SettingsRejected("import failed: ${e.message ?: e.javaClass.simpleName}")
+                }
+                saves += { ConfigImporter.install(imported, prefs) }
+            }
+        }
+        saves.forEach { it() }
+        // The sync runs on its own (it can take minutes); the page sees catalog.syncing until it ends.
+        if (refresh) prefs.catalogBoot?.let { app.catalog.refresh(it) }
+    }
+
+    private fun bool(o: JSONObject, name: String, section: String): Boolean =
+        o.opt(name) as? Boolean ?: throw SettingsRejected("$section.$name must be true or false")
+
+    private object Options {
+        /** Same choices as Settings → Playback and Language. */
+        val AUDIO_LANGUAGES = listOf("es", "en")
+        val MAX_QUALITIES = listOf(Quality.FHD, Quality.UHD)
+        val APP_LANGUAGES = listOf("", "es", "en")
+    }
+}

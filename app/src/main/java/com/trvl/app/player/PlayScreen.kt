@@ -1,0 +1,424 @@
+package com.trvl.app.player
+
+import com.trvl.app.ui.TitleBackdrop
+import com.trvl.app.data.LinkPrefetch
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
+import androidx.annotation.OptIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import com.trvl.app.BuildConfig
+import com.trvl.app.R
+import com.trvl.app.catalog.TitleCard
+import com.trvl.app.data.Playback
+import com.trvl.app.data.Playing
+import com.trvl.app.data.ResumePoint
+import com.trvl.app.data.episodeKey
+import com.trvl.app.data.movieKey
+import com.trvl.app.nebula.ResolveError
+import com.trvl.app.nebula.ResolveException
+import com.trvl.app.nebula.ResolvedLink
+import com.trvl.app.ui.ErrorView
+import com.trvl.app.debrid.DebridException
+import com.trvl.app.ui.LoadingView
+import com.trvl.app.ui.LocalLibrary
+import com.trvl.app.ui.Tokens
+import com.trvl.app.ui.TvButton
+import com.trvl.app.ui.TvOutlinedButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** What to play: a catalog file of [card] (an episode when [season] and [episode] are set). */
+data class PlayRequest(val card: TitleCard, val uri: String, val season: Int? = null, val episode: Int? = null) {
+    val key: String get() = if (season != null && episode != null) episodeKey(card.tmdbId, season, episode) else movieKey(card.tmdbId)
+    val title: String get() = if (season != null && episode != null) "%s · S%02dE%02d".format(card.title, season, episode) else card.title
+}
+
+/** Resolve the file, ask whether to resume, then play. [next]: the following episode, if any, for autoplay. */
+@Composable
+fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit) {
+    val library = LocalLibrary.current
+    val resume = remember { library.resumePoint(req.key) }
+    var startAt by remember { mutableStateOf(if (resume == null) 0L else if (resumeDirectly) resume.positionMs else null) }
+    // The player gets the whole connection: no prefetch while it is open.
+    DisposableEffect(Unit) { LinkPrefetch.paused = true; onDispose { LinkPrefetch.paused = false } }
+    LaunchedEffect(Unit) { library.notePlaying(req.key, Playing(req.card, req.uri, req.season, req.episode)) }
+    var link by remember { mutableStateOf<ResolvedLink?>(null) }
+    var error by remember { mutableStateOf<Exception?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(attempt) {
+        error = null
+        try {
+            link = withContext(Dispatchers.IO) { Playback.resolveCached(req.uri) }
+        } catch (e: ResolveException) {
+            error = e
+        } catch (e: DebridException) {
+            error = e
+        }
+    }
+    val l = link
+    val e = error
+    when {
+        startAt == null -> Box(Modifier.fillMaxSize()) {
+            TitleBackdrop(req.card)
+            ResumeDialog(resume!!, onContinue = { startAt = resume.positionMs }, onRestart = { startAt = 0L }, onDismiss = onDone)
+        }
+        (e as? ResolveException)?.error == ResolveError.NOT_CONFIGURED ->
+            ErrorView(stringResource(R.string.resolver_missing), stringResource(R.string.resolver_missing_detail), stringResource(R.string.back), onRetry = onDone)
+        (e as? DebridException)?.code == Playback.NO_DEBRID ->
+            ErrorView(stringResource(R.string.debrid_missing), stringResource(R.string.debrid_missing_detail), stringResource(R.string.back), onRetry = onDone)
+        e != null -> ErrorView(stringResource(R.string.playback_failed), resolveErrorText(e)) { attempt++ }
+        l == null -> Box(Modifier.fillMaxSize()) { TitleBackdrop(req.card); Box(Modifier.safeDrawingPadding()) { LoadingView(stringResource(R.string.resolving)) } }
+        else -> Player(req, l, startAt!!, next, onDone, onNext)
+    }
+}
+
+@Composable
+private fun resolveErrorText(e: Exception): String = when {
+    e is ResolveException && e.error == ResolveError.NOT_AVAILABLE -> stringResource(R.string.link_unavailable)
+    e is DebridException && e.code in setOf("LINK_DOWN", "LINK_OFFLINE") -> stringResource(R.string.link_unavailable)
+    e is DebridException && (e.code.startsWith("AUTH_") || e.code in setOf("BAD_TOKEN", "NO_AUTH")) -> stringResource(R.string.debrid_bad_key)
+    e is DebridException -> stringResource(R.string.debrid_failed, e.message ?: e.code)
+    else -> e.message ?: stringResource(R.string.unknown_error)
+}
+
+/** Expired links come back as these: worth asking the resolver for a fresh one. */
+@OptIn(UnstableApi::class)
+private fun isLinkFailure(e: PlaybackException): Boolean {
+    val code = (e.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+    return code in setOf(401, 403, 404, 410, 429, 500, 502, 503) ||
+        e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+}
+
+/** Another process holding the hardware decoder (e.g. screen mirroring) can make init fail transiently: worth one retry. */
+private fun isDecoderInitFailure(e: PlaybackException): Boolean =
+    e.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+
+private const val DECODER_RETRY_DELAY_MS = 1_500L
+
+private const val NEXT_LINK_AHEAD_MS = 120_000L
+
+/** Fit (whole picture), zoom (fill the screen, crop the edges), fill (stretch). */
+@OptIn(UnstableApi::class)
+private enum class Fit(val mode: Int, val label: Int) {
+    FIT(AspectRatioFrameLayout.RESIZE_MODE_FIT, R.string.fit_fit),
+    ZOOM(AspectRatioFrameLayout.RESIZE_MODE_ZOOM, R.string.fit_zoom),
+    FILL(AspectRatioFrameLayout.RESIZE_MODE_FILL, R.string.fit_fill),
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val library = LocalLibrary.current
+    val scope = rememberCoroutineScope()
+    var showInfo by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<PlaybackException?>(null) }
+    var fit by remember { mutableStateOf(Fit.FIT) }
+    val nextNow by rememberUpdatedState(next)
+    var autoplayCancelled by remember { mutableStateOf(false) }
+    val cancelledNow by rememberUpdatedState(autoplayCancelled)
+    // Plain http is allowed here only: some hosts serve video without TLS (net/Http.kt refuses it everywhere else).
+    val decoders = remember { PlaybackFacts() }
+    val http = remember {
+        DefaultHttpDataSource.Factory()
+            .setUserAgent("trvl-android/${BuildConfig.VERSION_NAME}")
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15_000).setReadTimeoutMs(30_000)
+            // Counts the bytes really received, for the info panel's speed.
+            .setTransferListener(decoders)
+    }
+    fun source(link: ResolvedLink) = ProgressiveMediaSource.Factory(ParallelHttpDataSource.Factory(http)).createMediaSource(
+        MediaItem.Builder().setUri(link.url).setMediaMetadata(MediaMetadata.Builder().setTitle(req.title).build()).build(),
+    )
+    var recoveries by remember { mutableIntStateOf(0) }
+    val renderers = remember { TrvlRenderersFactory(context) }
+    var current by remember { mutableStateOf(first) }
+    val savedTracks = remember { library.tracksFor(req.uri) }
+    var subtitleDelayMs by remember { mutableIntStateOf(savedTracks?.subtitleDelayMs ?: 0) }
+    renderers.subtitleDelayMs = subtitleDelayMs
+    val player = remember {
+        // No tunneling (as Replayer: brief freezes on the Streamer). Decoder fallback for odd streams. Never pick a
+        // track the device can't play (it would stall): with none playable for a type, that type stays off.
+        val selector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context).apply {
+            setParameters(buildUponParameters().setExceedRendererCapabilitiesIfNecessary(false))
+        }
+        // As any video app: take audio focus (pauses for a call, other media stops), and pause when headphones are
+        // unplugged instead of carrying on through the speaker.
+        val attributes = androidx.media3.common.AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+        ExoPlayer.Builder(context, renderers).setTrackSelector(selector)
+            .setAudioAttributes(attributes, true).setHandleAudioBecomingNoisy(true).build().apply {
+            addAnalyticsListener(decoders)
+            setMediaSource(source(first))
+            if (startAtMs > 0) seekTo(startAtMs)
+            prepare()
+            playWhenReady = true
+        }
+    }
+    // Leaving the app (home, another app, screen off) pauses: nothing plays in the background.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(player, lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) player.pause()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                // Links expire: ask for a fresh one and carry on from the same place, silently, at most twice.
+                if (recoveries < MAX_RECOVERIES && isLinkFailure(error)) {
+                    recoveries++
+                    val at = player.currentPosition
+                    scope.launch {
+                        Playback.forget(req.uri)
+                        val fresh = runCatching { withContext(Dispatchers.IO) { Playback.resolveCached(req.uri) } }.getOrNull()
+                        if (fresh == null) { failure = error; return@launch }
+                        current = fresh
+                        player.setMediaSource(source(fresh))
+                        player.seekTo(at)
+                        player.prepare()
+                        player.play()
+                    }
+                } else if (recoveries < MAX_RECOVERIES && isDecoderInitFailure(error)) {
+                    recoveries++
+                    val at = player.currentPosition
+                    scope.launch {
+                        delay(DECODER_RETRY_DELAY_MS)
+                        player.setMediaSource(source(current))
+                        player.seekTo(at)
+                        player.prepare()
+                        player.play()
+                    }
+                } else failure = error
+            }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) recoveries = 0
+                if (state != Player.STATE_ENDED) return
+                val n = nextNow
+                if (n != null && !cancelledNow) onNext(n) else onDone()
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    fun rememberPosition() {
+        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        if (player.currentPosition > 0) library.savePosition(req.key, player.currentPosition, duration)
+        // Finished here (not just marked watched earlier): the next episode takes its place in Continue watching.
+        val n = nextNow
+        if (n != null && duration > 0 && player.currentPosition >= duration * com.trvl.app.data.Library.WATCHED_AT) {
+            library.upNext(n.key, Playing(n.card, n.uri, n.season, n.episode))
+        }
+    }
+    // Every 30 s, so a crash or a killed app loses little; and on leaving.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            rememberPosition()
+        }
+    }
+    DisposableEffect(Unit) {
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            rememberPosition()
+            player.release()
+        }
+    }
+    // The next episode's link, resolved in its last two minutes so autoplay starts without the wait.
+    LaunchedEffect(player, next) {
+        val n = next ?: return@LaunchedEffect
+        while (true) {
+            val left = player.duration - player.currentPosition
+            if (player.duration > 0 && left < NEXT_LINK_AHEAD_MS) { LinkPrefetch.now(n.uri); break }
+            delay(10_000)
+        }
+    }
+    val f = failure
+    if (f != null) {
+        ErrorView(stringResource(R.string.playback_stopped), f.cause?.message ?: f.message ?: stringResource(R.string.unknown_error)) {
+            failure = null; recoveries = 0; player.prepare(); player.play()
+        }
+        return
+    }
+    var buffering by remember { mutableStateOf(true) }
+    // Until the first frame: the title's backdrop instead of black.
+    var rendered by remember { mutableStateOf(false) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() { rendered = true }
+            override fun onPlaybackStateChanged(state: Int) { buffering = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    var controlsVisible by remember { mutableStateOf(true) }
+    val userPrefs = com.trvl.app.ui.LocalPrefs.current
+    @Suppress("UNUSED_VARIABLE") val prefsRev = userPrefs.revision.intValue
+    val subtitleStyle = userPrefs.subtitleStyle
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            factory = {
+                PlayerView(it).apply {
+                    this.player = player
+                    useController = false
+                    isFocusable = false
+                    descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                    keepScreenOn = true
+                }
+            },
+            update = { view ->
+                view.resizeMode = fit.mode
+                view.subtitleView?.apply {
+                    setBottomPaddingFraction(if (controlsVisible) 0.3f else 0.08f)
+                    setFractionalTextSize(subtitleStyle.fraction)
+                    setStyle(subtitleStyle.toCaptionStyle())
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (!rendered) TitleBackdrop(req.card)
+        if (buffering) LoadingView()
+        PlayerControls(
+            player, req.title, showInfo,
+            onToggleInfo = { showInfo = !showInfo },
+            onVisibleChange = { controlsVisible = it },
+            onBack = onDone,
+            resizeLabel = stringResource(fit.label),
+            onCycleResize = { fit = Fit.entries[(fit.ordinal + 1) % Fit.entries.size] },
+            savedTracks = savedTracks,
+            subtitleDelayMs = subtitleDelayMs,
+            onSubtitleDelay = { subtitleDelayMs = it; library.saveTracks(req.uri, subtitleDelayMs = it) },
+            onTracksPicked = { a, s -> library.saveTracks(req.uri, a, s) },
+            bitstreams = { f -> f.sampleMimeType in renderers.bitstreamMimes },
+            audioNote = { f, supported, selected -> audioNote(context, f, supported, selected, renderers.dts, if (selected) renderers.route.value else null) },
+        )
+        if (next != null && !autoplayCancelled) NextEpisodeCard(player, next, controlsVisible, onPlay = { onNext(next) }, onCancel = { autoplayCancelled = true })
+        if (showInfo) InfoPanel(player, renderers, decoders, current, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(Tokens.s4))
+    }
+}
+
+private const val MAX_RECOVERIES = 2
+
+/** Under an audio track in the menu: how it leaves this device, or why it can't. */
+@OptIn(UnstableApi::class)
+private fun audioNote(ctx: android.content.Context, f: androidx.media3.common.Format, supported: Boolean, selected: Boolean, dts: DtsOutput?, route: AudioRoute?): String? {
+    val isDts = f.sampleMimeType?.startsWith("audio/vnd.dts") == true
+    return when {
+        !supported -> ctx.getString(R.string.track_unsupported)
+        isDts && dts == DtsOutput.DECODE -> ctx.getString(R.string.audio_dts_decoded)
+        route != null && selected -> ctx.getString(if (route.bitstream) R.string.audio_out_bitstream else R.string.audio_out_pcm)
+        else -> null
+    }
+}
+
+@Composable
+private fun ResumeDialog(resume: ResumePoint, onContinue: () -> Unit, onRestart: () -> Unit, onDismiss: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.resume_title)) },
+        text = {
+            Text(
+                if (resume.durationMs > 0) stringResource(R.string.resume_stopped_at_of, formatPosition(resume.positionMs), formatPosition(resume.durationMs))
+                else stringResource(R.string.resume_stopped_at, formatPosition(resume.positionMs)),
+            )
+        },
+        confirmButton = {
+            TvButton(onClick = onContinue, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.continue_from, formatPosition(resume.positionMs))) }
+        },
+        dismissButton = { TvOutlinedButton(onClick = onRestart) { Text(stringResource(R.string.from_beginning)) } },
+        containerColor = Tokens.surface,
+    )
+}
+
+internal fun formatPosition(ms: Long): String {
+    val s = ms / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(s / 60, s % 60)
+}
+
+/** In the last [NEXT_CARD_MS] of an episode: what plays next and when, with Play now (focused) and Cancel. */
+@Composable
+private fun BoxScope.NextEpisodeCard(player: ExoPlayer, next: PlayRequest, controlsVisible: Boolean, onPlay: () -> Unit, onCancel: () -> Unit) {
+    var remainingMs by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(player) {
+        while (true) {
+            val duration = player.duration
+            val settled = player.playbackState == Player.STATE_READY && duration != C.TIME_UNSET && duration > NEXT_CARD_MS * 2 && player.currentPosition > 0
+            remainingMs = if (!settled) null else (duration - player.currentPosition).coerceAtLeast(0)
+            delay(250)
+        }
+    }
+    val left = remainingMs ?: return
+    if (left > NEXT_CARD_MS) return
+    val play = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { play.requestFocus() } }
+    val episode = if (next.season != null && next.episode != null) "S%02dE%02d".format(next.season, next.episode) else next.title
+    Column(
+        Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(Tokens.s4)
+            .padding(bottom = if (controlsVisible) 120.dp else 0.dp)
+            .background(Color(0xE6000000), RoundedCornerShape(Tokens.radius)).padding(Tokens.s3),
+    ) {
+        Text(stringResource(R.string.next_episode), color = Color.White, style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.next_in, episode, ((left + 999) / 1000).toInt()), color = Tokens.textSecondary)
+        Row(Modifier.padding(top = Tokens.s2), horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+            TvButton(onClick = onPlay, modifier = Modifier.focusRequester(play)) { Text(stringResource(R.string.play_now)) }
+            TvOutlinedButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        }
+    }
+}
+
+private const val NEXT_CARD_MS = 15_000L

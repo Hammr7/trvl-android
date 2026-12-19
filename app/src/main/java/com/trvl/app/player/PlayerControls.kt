@@ -1,0 +1,705 @@
+package com.trvl.app.player
+
+import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ClosedCaption
+import androidx.compose.material.icons.rounded.ClosedCaptionOff
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+import com.trvl.app.R
+import com.trvl.app.ui.Tokens
+import kotlinx.coroutines.delay
+import java.util.Locale
+
+private const val SEEK_STEP_MS = 10_000L
+private const val SCRUB_HELD_MS = 30_000L
+private const val HIDE_AFTER_MS = 5_000L
+private val SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.5f, 0.75f)
+
+/** One entry of the audio or subtitle menu; a null group means "Off". */
+private class TrackChoice(val label: String, val group: Tracks.Group?, val index: Int, val selected: Boolean, val supported: Boolean = true, val note: String? = null) {
+    /** The id saved per release: for MKV the file's TrackNumber, as the LG app reads it. */
+    fun trackId(): String? = group?.getTrackFormat(index)?.id
+}
+
+private enum class Menu { AUDIO, SUBTITLES, STYLE }
+
+/**
+ * Player controls, the same layout and remote behaviour as the LG app's: title on a top scrim; seek
+ * bar and one button row on a bottom scrim. Hidden: OK plays/pauses, Left/Right open the bar (no jump), any
+ * other D-pad key shows the bar. Shown: Up goes to the seek bar, where Left/Right scrub (10 s a press,
+ * 30 s held) and OK or a pause seeks. Back closes a menu, then hides the bar, then leaves.
+ * Touch: tap shows or hides; the bar is dragged or tapped to seek; the back gesture closes an open menu.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+fun PlayerControls(
+    player: Player,
+    title: String,
+    showInfo: Boolean,
+    onToggleInfo: () -> Unit,
+    onVisibleChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    /** Fit / zoom / fill: the button cycles them. */
+    resizeLabel: String,
+    onCycleResize: () -> Unit,
+    /** The audio and subtitles last picked for this release, restored once tracks are known. */
+    savedTracks: com.trvl.app.data.TrackPick? = null,
+    onTracksPicked: (audio: String?, subtitle: String?) -> Unit = { _, _ -> },
+    /** Subtitle delay in ms (> 0 shows them later), set from the subtitles menu. */
+    subtitleDelayMs: Int = 0,
+    onSubtitleDelay: (Int) -> Unit = {},
+    /** A line under an audio track: how this device outputs it, or why it can't. */
+    audioNote: (format: androidx.media3.common.Format, supported: Boolean, selected: Boolean) -> String? = { _, _, _ -> null },
+    /** Whether a track would go out untouched (bitstream) rather than be decoded on this device. */
+    bitstreams: (androidx.media3.common.Format) -> Boolean = { false },
+) {
+    var visible by remember { mutableStateOf(true) }
+    var touched by remember { mutableIntStateOf(0) } // bumped on each key: restarts the hide timer
+    var playing by remember { mutableStateOf(player.isPlaying) }
+    var tracks by remember { mutableStateOf(player.currentTracks) }
+    var speed by remember { mutableStateOf(player.playbackParameters.speed) }
+    var position by remember { mutableLongStateOf(player.currentPosition) }
+    var buffered by remember { mutableLongStateOf(player.bufferedPosition) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var scrubTo by remember { mutableStateOf<Long?>(null) }
+    var menu by remember { mutableStateOf<Menu?>(null) }
+    // A phone held upright has no room for the whole row: speed, fit and info go into a ⋮ menu.
+    val narrow = !com.trvl.app.ui.isTv() && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    var more by remember { mutableStateOf(false) }
+    val playFocus = remember { FocusRequester() }
+    val barFocus = remember { FocusRequester() }
+    var barFocused by remember { mutableStateOf(false) }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onTracksChanged(t: Tracks) { tracks = t }
+            override fun onPlaybackParametersChanged(p: androidx.media3.common.PlaybackParameters) { speed = p.speed }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    var restored by remember { mutableStateOf(false) }
+    LaunchedEffect(tracks) {
+        if (restored || tracks.groups.isEmpty()) return@LaunchedEffect
+        restored = true
+        val savedAudio = savedTracks?.let { saved -> audioChoices(tracks).firstOrNull { it.trackId() == saved.audio } }
+        if (savedAudio != null) select(player, C.TRACK_TYPE_AUDIO, savedAudio)
+        else preferBitstream(audioChoices(tracks), bitstreams)?.let { select(player, C.TRACK_TYPE_AUDIO, it) }
+        val saved = savedTracks ?: return@LaunchedEffect
+        val subs = subtitleChoices(tracks, offLabel = "", forced = "")
+        (if (saved.subtitle == "off") subs.firstOrNull { it.group == null } else subs.firstOrNull { it.trackId() == saved.subtitle })
+            ?.let { select(player, C.TRACK_TYPE_TEXT, it) }
+    }
+    // Only while shown: hidden, the time and bar would recompose four times a second for nothing.
+    LaunchedEffect(player, visible) {
+        while (true) {
+            if (!visible) { duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L; delay(250); continue }
+            position = player.currentPosition
+            buffered = player.bufferedPosition
+            duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+            delay(250)
+        }
+    }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(visible) {
+        onVisibleChange(visible)
+        // Hidden buttons stay composed: drop focus so the next key starts again from Play.
+        if (!visible) focusManager.clearFocus()
+    }
+    // Hide after a while without keys, unless paused or a menu is open.
+    LaunchedEffect(visible, touched, playing, menu, more) {
+        if (visible && playing && menu == null && !more) {
+            delay(HIDE_AFTER_MS)
+            visible = false
+        }
+    }
+    // Scrubbing seeks once the presses stop.
+    LaunchedEffect(scrubTo) {
+        val target = scrubTo ?: return@LaunchedEffect
+        delay(700)
+        player.seekTo(target)
+        scrubTo = null
+    }
+    // After a frame, so the shown buttons are attached before they take focus.
+    LaunchedEffect(visible) {
+        androidx.compose.runtime.withFrameNanos { }
+        if (visible) runCatching { playFocus.requestFocus() }
+    }
+    val subtitlesFocus = remember { FocusRequester() }
+    val audioFocus = remember { FocusRequester() }
+    // A closed menu hands focus back to the button that opened it.
+    var lastMenu by remember { mutableStateOf<Menu?>(null) }
+    LaunchedEffect(menu) {
+        if (menu != null) { lastMenu = menu; return@LaunchedEffect }
+        val opener = lastMenu ?: return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { (if (opener == Menu.AUDIO) audioFocus else subtitlesFocus).requestFocus() }
+    }
+
+    fun show() { visible = true; touched++ }
+    fun togglePlay() { if (player.isPlaying) player.pause() else player.play() }
+    fun seekBy(ms: Long) {
+        val end = duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+        player.seekTo((player.currentPosition + ms).coerceIn(0, end))
+    }
+    fun scrub(ms: Long) {
+        if (duration <= 0) return
+        scrubTo = ((scrubTo ?: position) + ms).coerceIn(0, duration)
+    }
+
+    val audio = audioChoices(tracks, audioNote)
+    val forced = stringResource(R.string.forced)
+    val subtitles = remember(tracks, forced) { subtitleChoices(tracks, offLabel = null, forced = forced) }
+    val subtitlesOn = subtitles.any { it.selected }
+
+    var anyFocused by remember { mutableStateOf(false) }
+
+    // Keys come from the activity before the focus system sees them (PlayerKeys), so the remote
+    // works even when focus is lost, e.g. right after the resume dialog closes. Only keys meant
+    // for the focused button (Left/Right between buttons, OK) are left to Compose.
+    fun onKey(e: android.view.KeyEvent): Boolean {
+        // Only the keys the player acts on: volume, mute and the rest go on to the system.
+        if (e.keyCode !in PLAYER_KEYS) return false
+        if (e.action != android.view.KeyEvent.ACTION_DOWN) return false
+        val repeat = e.repeatCount > 0
+        touched++
+        when (e.keyCode) {
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { togglePlay(); show(); return true }
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> { player.play(); show(); return true }
+            android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> { player.pause(); show(); return true }
+            android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seekBy(SEEK_STEP_MS); show(); return true }
+            android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> { seekBy(-SEEK_STEP_MS); show(); return true }
+            android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_ESCAPE -> {
+                when {
+                    menu != null -> menu = null
+                    visible -> visible = false
+                    else -> onBack()
+                }
+                return true
+            }
+        }
+        val ok = e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || e.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+            e.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+        if (menu != null) return false
+        if (!visible) {
+            if (ok) togglePlay()
+            show()
+            // Left/Right only open the bar, without jumping: a jump freezes the picture while it decodes
+            // (~350 ms on the Streamer).
+            return true
+        }
+        if (!anyFocused) {
+            runCatching { playFocus.requestFocus() }
+            return true
+        }
+        if (barFocused) {
+            when {
+                e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT -> scrub(-(if (repeat) SCRUB_HELD_MS else SEEK_STEP_MS))
+                e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> scrub(if (repeat) SCRUB_HELD_MS else SEEK_STEP_MS)
+                ok -> scrubTo?.let { player.seekTo(it); scrubTo = null }
+                e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN -> runCatching { playFocus.requestFocus() }
+            }
+            return e.keyCode != android.view.KeyEvent.KEYCODE_UNKNOWN
+        }
+        return when (e.keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_UP -> { if (duration > 0) runCatching { barFocus.requestFocus() }; true }
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> true
+            else -> false
+        }
+    }
+    DisposableEffect(Unit) {
+        PlayerKeys.handler = ::onKey
+        onDispose { PlayerKeys.handler = null }
+    }
+    // The back gesture (predictive back, Android 16+) never reaches onKey as a key: an open menu closes first.
+    androidx.activity.compose.BackHandler(enabled = menu != null) { menu = null }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            // Touch: tap to show or hide. Not a focus target, so the remote never lands here.
+            .focusProperties { canFocus = false }
+            .clickable(remember { MutableInteractionSource() }, indication = null) { if (visible) visible = false else show() },
+    ) {
+        // Built once and faded, never removed: composing the whole bar on every show cost the first frames
+        // 20-33 ms on the Streamer, a visible hitch over the moving picture.
+        val shownAlpha by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f, label = "controls")
+        Column(Modifier.fillMaxSize().graphicsLayer { alpha = shownAlpha }.onFocusChanged { anyFocused = it.hasFocus }) {
+            Scrim(top = true) {
+                Text(
+                    title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White,
+                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = Tokens.overscanH, end = Tokens.overscanH, top = Tokens.overscanV, bottom = Tokens.s4),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Scrim(top = false) {
+                Column(Modifier.padding(start = Tokens.overscanH, end = Tokens.overscanH, top = Tokens.s4 * 2, bottom = Tokens.overscanV)) {
+                    val shown = scrubTo ?: position
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            formatPosition(shown), style = MaterialTheme.typography.titleLarge,
+                            color = if (scrubTo != null) Tokens.accent2 else Color.White,
+                        )
+                        SeekBar(
+                            progress = if (duration > 0) shown.toFloat() / duration else 0f,
+                            buffered = if (duration > 0) buffered.toFloat() / duration else 0f,
+                            focused = barFocused,
+                            onSeek = if (duration > 0) { fraction, done ->
+                                touched++
+                                val to = (fraction * duration).toLong().coerceIn(0, duration)
+                                if (done) { player.seekTo(to); scrubTo = null } else scrubTo = to
+                            } else null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = Tokens.s2)
+                                .focusRequester(barFocus)
+                                .onFocusChanged { barFocused = it.isFocused }
+                                .focusable(enabled = duration > 0),
+                        )
+                        Text(
+                            if (duration > 0) "-" + formatPosition(duration - shown) else "",
+                            style = MaterialTheme.typography.titleLarge, color = Color.White,
+                        )
+                    }
+                    Row(Modifier.padding(top = Tokens.s2), verticalAlignment = Alignment.CenterVertically) {
+                        ControlButton(Icons.Rounded.ArrowBack, stringResource(R.string.back), onClick = onBack)
+                        Spacer(Modifier.weight(1f))
+                        ControlButton(Icons.Rounded.Replay10, null) { seekBy(-SEEK_STEP_MS); touched++ }
+                        Spacer(Modifier.width(Tokens.s2))
+                        ControlButton(
+                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            stringResource(if (playing) R.string.pause else R.string.play),
+                            large = true, modifier = Modifier.focusRequester(playFocus),
+                        ) { togglePlay(); touched++ }
+                        Spacer(Modifier.width(Tokens.s2))
+                        ControlButton(Icons.Rounded.Forward10, null) { seekBy(SEEK_STEP_MS); touched++ }
+                        Spacer(Modifier.weight(1f))
+                        ControlButton(
+                            if (subtitlesOn) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionOff,
+                            stringResource(if (subtitles.isEmpty()) R.string.no_subtitles else R.string.subtitles),
+                            enabled = subtitles.isNotEmpty(),
+                            modifier = Modifier.focusRequester(subtitlesFocus),
+                        ) { menu = Menu.SUBTITLES }
+                        Spacer(Modifier.width(Tokens.s1))
+                        ControlButton(
+                            Icons.Rounded.Audiotrack,
+                            stringResource(if (audio.size > 1) R.string.audio_track else R.string.single_audio),
+                            enabled = audio.isNotEmpty(),
+                            modifier = Modifier.focusRequester(audioFocus),
+                        ) { menu = Menu.AUDIO }
+                        val speedLabel = "%s×".format(Locale.ROOT, "%.2f".format(Locale.ROOT, speed).trimEnd('0').trimEnd('.'))
+                        fun nextSpeed() { player.setPlaybackSpeed(SPEEDS[(SPEEDS.indexOf(speed).coerceAtLeast(0) + 1) % SPEEDS.size]); touched++ }
+                        if (narrow) {
+                            Spacer(Modifier.width(Tokens.s1))
+                            Box {
+                                ControlButton(Icons.Rounded.MoreVert, stringResource(R.string.more_options)) { more = true }
+                                DropdownMenu(more, { more = false }, containerColor = Tokens.surface) {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.speed) + " · " + speedLabel) }, onClick = { nextSpeed() })
+                                    DropdownMenuItem(text = { Text(resizeLabel) }, onClick = { onCycleResize(); touched++ })
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.info_panel)) },
+                                        leadingIcon = { Icon(Icons.Rounded.Info, null, tint = if (showInfo) Tokens.accent2 else LocalContentColor.current) },
+                                        onClick = { more = false; onToggleInfo() },
+                                    )
+                                }
+                            }
+                        } else {
+                            Spacer(Modifier.width(Tokens.s1))
+                            ControlButton(null, null, text = speedLabel) { nextSpeed() }
+                            Spacer(Modifier.width(Tokens.s1))
+                            ControlButton(null, null, text = resizeLabel) { onCycleResize(); touched++ }
+                            Spacer(Modifier.width(Tokens.s1))
+                            ControlButton(Icons.Rounded.Info, stringResource(R.string.info_panel), active = showInfo, onClick = onToggleInfo)
+                        }
+                    }
+                }
+            }
+        }
+        // Hidden controls still sit there at alpha 0: a tap must show them, not press what is under it.
+        if (!visible) Box(
+            Modifier.fillMaxSize().focusProperties { canFocus = false }
+                .clickable(remember { MutableInteractionSource() }, indication = null) { show() },
+        )
+        val current = menu
+        AnimatedVisibility(
+            current != null, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.CenterEnd),
+        ) {
+            val m = current ?: Menu.AUDIO
+            if (m == Menu.STYLE) StyleSheet() else run {
+                val choices = if (m == Menu.AUDIO) audio else subtitleChoices(tracks, offLabel = stringResource(R.string.subtitles_off), forced = forced)
+                TrackMenu(
+                    stringResource(if (m == Menu.AUDIO) R.string.audio_track else R.string.subtitles), choices,
+                    extra = if (m == Menu.SUBTITLES) stringResource(R.string.subtitle_style) to { menu = Menu.STYLE } else null,
+                    delay = if (m == Menu.SUBTITLES && choices.any { it.group != null }) subtitleDelayMs else null, onDelay = onSubtitleDelay,
+                ) { c ->
+                    select(player, if (m == Menu.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT, c)
+                    val id = if (c.group == null) "off" else c.trackId()
+                    if (m == Menu.AUDIO) onTracksPicked(id, null) else onTracksPicked(null, id)
+                    menu = null
+                }
+            }
+        }
+    }
+}
+
+/** Gradient behind the title or the controls, as on LG. */
+@Composable
+private fun Scrim(top: Boolean, content: @Composable () -> Unit) {
+    val colors = listOf(Color(0xE6000000), Color.Transparent)
+    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(if (top) colors else colors.reversed()))) { content() }
+}
+
+@Composable
+private fun SeekBar(
+    progress: Float, buffered: Float, focused: Boolean, modifier: Modifier,
+    /** Touch: drag or tap to a point (0–1); [done] on release, when the player seeks. */
+    onSeek: ((fraction: Float, done: Boolean) -> Unit)? = null,
+) {
+    val p = progress.coerceIn(0f, 1f)
+    val knob = if (focused) 20.dp else 12.dp
+    val touch = onSeek != null && !com.trvl.app.ui.isTv()
+    val seek by androidx.compose.runtime.rememberUpdatedState(onSeek)
+    BoxWithConstraints(
+        modifier
+            // A finger needs more than the 20 dp the remote's bar takes.
+            .height(if (touch) 44.dp else 20.dp)
+            .then(
+                if (!touch) Modifier else Modifier
+                    .pointerInput(Unit) {
+                        detectTapGestures { o -> seek?.invoke(o.x / size.width, true) }
+                    }
+                    .pointerInput(Unit) {
+                        var last = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { o -> last = o.x / size.width; seek?.invoke(last, false) },
+                            onDragEnd = { seek?.invoke(last, true) },
+                            onDragCancel = { seek?.invoke(last, true) },
+                        ) { change, _ -> last = (change.position.x / size.width).coerceIn(0f, 1f); seek?.invoke(last, false) }
+                    },
+            ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val track = Modifier.height(4.dp).clip(RoundedCornerShape(2.dp))
+        Box(track.fillMaxWidth().background(Color.White.copy(alpha = 0.24f)))
+        Box(track.width(maxWidth * buffered.coerceIn(0f, 1f)).background(Color.White.copy(alpha = 0.38f)))
+        Box(track.width(maxWidth * p).background(Tokens.accent))
+        Box(
+            Modifier
+                .offset(x = (maxWidth * p - knob / 2).coerceIn(0.dp, maxWidth - knob))
+                .size(knob)
+                .background(if (focused) Tokens.accent2 else Color.White, CircleShape)
+                .then(if (focused) Modifier.border(2.dp, Tokens.focusRing, CircleShape) else Modifier),
+        )
+    }
+}
+
+/** Round icon (or short text) button: white fill and dark icon while focused, as on LG. */
+@Composable
+private fun ControlButton(
+    icon: ImageVector?,
+    description: String?,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+    enabled: Boolean = true,
+    active: Boolean = false,
+    text: String? = null,
+    onClick: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val fg = when {
+        focused -> Color.Black
+        !enabled -> Color.White.copy(alpha = 0.38f)
+        active -> Tokens.accent2
+        else -> Color.White
+    }
+    Box(
+        modifier
+            .then(if (text == null) Modifier.size(if (large) 64.dp else 44.dp) else Modifier.height(44.dp))
+            .clip(CircleShape)
+            .background(if (focused) Tokens.focusRing else Color.Transparent)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
+            .then(if (text != null) Modifier.padding(horizontal = Tokens.s2) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (icon != null) Icon(icon, description, tint = fg, modifier = Modifier.size(if (large) 40.dp else 26.dp))
+        if (text != null) Text(text, color = fg, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Side sheet with the subtitle style; changes show on the video behind it as they are made. */
+@Composable
+private fun StyleSheet() {
+    val prefs = com.trvl.app.ui.LocalPrefs.current
+    @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { first.requestFocus() }
+    }
+    Column(
+        Modifier.fillMaxHeight().width(380.dp).background(Tokens.surface)
+            .padding(start = Tokens.s3, end = Tokens.overscanH, top = Tokens.overscanV, bottom = Tokens.overscanV)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+    ) {
+        Text(stringResource(R.string.subtitle_style), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = Tokens.s2))
+        com.trvl.app.ui.SubtitleStyleEditor(prefs.subtitleStyle, { prefs.subtitleStyle = it }, firstFocus = first, compact = true)
+    }
+}
+
+/** Side sheet of tracks, like LG's: the current one checked and focused. */
+@Composable
+private fun TrackMenu(
+    title: String, choices: List<TrackChoice>, extra: Pair<String, () -> Unit>? = null,
+    /** Subtitle delay row under the tracks (null: none). */
+    delay: Int? = null, onDelay: (Int) -> Unit = {},
+    onPick: (TrackChoice) -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { first.requestFocus() }
+    }
+    val focusIndex = choices.indexOfFirst { it.selected }.coerceAtLeast(0)
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(380.dp)
+            .background(Tokens.surface)
+            .padding(start = Tokens.s3, end = Tokens.overscanH, top = Tokens.overscanV, bottom = Tokens.overscanV),
+    ) {
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = Tokens.s2))
+        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+            choices.forEachIndexed { i, c ->
+                val source = remember { MutableInteractionSource() }
+                val focused by source.collectIsFocusedAsState()
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(if (i == focusIndex) Modifier.focusRequester(first) else Modifier)
+                        .clip(RoundedCornerShape(Tokens.radius))
+                        .background(if (focused) Tokens.focusRing else Tokens.surfaceHigh)
+                        .clickable(interactionSource = source, indication = null, enabled = c.supported) { onPick(c) }
+                        .padding(horizontal = Tokens.s2, vertical = Tokens.s1 + Tokens.s1 / 2),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(c.label, color = if (focused) Color.Black else if (c.supported) Color.White else Tokens.textSecondary, style = MaterialTheme.typography.titleSmall)
+                        (c.note ?: if (!c.supported) stringResource(R.string.track_unsupported) else null)?.let {
+                            Text(it, color = if (focused) Color.Black else Tokens.textSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (c.selected) Icon(Icons.Rounded.Check, null, tint = if (focused) Color.Black else Tokens.accent, modifier = Modifier.size(20.dp))
+                }
+            }
+            if (delay != null) DelayRow(delay, onDelay)
+            if (extra != null) {
+                val source = remember { MutableInteractionSource() }
+                val focused by source.collectIsFocusedAsState()
+                Row(
+                    Modifier
+                        .padding(top = Tokens.s1)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Tokens.radius))
+                        .background(if (focused) Tokens.focusRing else Color.Transparent)
+                        .border(1.dp, if (focused) Color.Transparent else Tokens.outline, RoundedCornerShape(Tokens.radius))
+                        .clickable(interactionSource = source, indication = null, onClick = extra.second)
+                        .padding(horizontal = Tokens.s2, vertical = Tokens.s1 + Tokens.s1 / 2),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(extra.first, color = if (focused) Color.Black else Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = if (focused) Color.Black else Tokens.textSecondary, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Subtitle delay: label and value, then earlier / later / reset buttons (Left/Right moves between them). */
+@Composable
+private fun DelayRow(delayMs: Int, onChange: (Int) -> Unit) {
+    Column(Modifier.padding(top = Tokens.s1).fillMaxWidth().clip(RoundedCornerShape(Tokens.radius)).background(Tokens.surfaceHigh).padding(Tokens.s2)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.subtitle_delay), color = Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(formatSubtitleDelay(delayMs), color = if (delayMs == 0) Tokens.textSecondary else Tokens.accent2, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+        Row(Modifier.padding(top = Tokens.s1), horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+            ControlButton(null, null, text = "−") { onChange(stepSubtitleDelay(delayMs, -1)) }
+            ControlButton(null, null, text = "+") { onChange(stepSubtitleDelay(delayMs, 1)) }
+            ControlButton(null, null, text = stringResource(R.string.subtitle_delay_reset), enabled = delayMs != 0) { onChange(0) }
+        }
+    }
+}
+
+/**
+ * Decided: when the picked track would be decoded on this device (TrueHD, DTS on the Streamer), prefer one in the
+ * same language that goes out untouched, Atmos (E-AC-3 JOC) first, so the receiver gets Atmos. Null: keep the pick.
+ */
+private fun preferBitstream(choices: List<TrackChoice>, bitstreams: (androidx.media3.common.Format) -> Boolean): TrackChoice? {
+    val picked = choices.firstOrNull { it.selected } ?: return null
+    val pf = picked.group!!.getTrackFormat(picked.index)
+    if (bitstreams(pf)) return null
+    return choices
+        .filter { it.supported && it.group != null }
+        .map { it to it.group!!.getTrackFormat(it.index) }
+        .filter { (_, f) -> f.language == pf.language && bitstreams(f) }
+        .maxByOrNull { (_, f) -> (if (f.sampleMimeType == androidx.media3.common.MimeTypes.AUDIO_E_AC3_JOC) 100 else 0) + f.channelCount }
+        ?.first
+}
+
+private fun audioChoices(tracks: Tracks, note: (androidx.media3.common.Format, Boolean, Boolean) -> String? = { _, _, _ -> null }): List<TrackChoice> = tracks.groups
+    .filter { it.type == C.TRACK_TYPE_AUDIO }
+    // Unplayable ones too, greyed out, so it's clear the file has them.
+    .flatMap { g ->
+        (0 until g.length).map { i ->
+            val f = g.getTrackFormat(i)
+            TrackChoice(audioLabel(f), g, i, g.isTrackSelected(i), g.isTrackSupported(i), note(f, g.isTrackSupported(i), g.isTrackSelected(i)))
+        }
+    }
+    .sortedBy { !it.supported }
+
+/** Subtitle tracks; with [offLabel], an "Off" entry first (selected when none is). */
+private fun subtitleChoices(tracks: Tracks, offLabel: String?, forced: String): List<TrackChoice> {
+    val list = tracks.groups
+        .filter { it.type == C.TRACK_TYPE_TEXT }
+        .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { i -> TrackChoice(subtitleLabel(g.getTrackFormat(i), forced), g, i, g.isTrackSelected(i)) } }
+    if (offLabel == null || list.isEmpty()) return list
+    return listOf(TrackChoice(offLabel, null, 0, list.none { it.selected })) + list
+}
+
+private fun select(player: Player, type: Int, choice: TrackChoice) {
+    val params = player.trackSelectionParameters.buildUpon()
+    val group = choice.group
+    player.trackSelectionParameters = if (group == null) {
+        params.setTrackTypeDisabled(type, true).build()
+    } else {
+        params.setTrackTypeDisabled(type, false).setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, choice.index)).build()
+    }
+}
+
+private fun languageName(code: String?): String? {
+    if (code.isNullOrBlank() || code == C.LANGUAGE_UNDETERMINED) return null
+    val name = Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault())
+    return name.takeIf { it.isNotBlank() && it != code }?.replaceFirstChar { it.titlecase(Locale.getDefault()) } ?: code
+}
+
+/** "Español · 7.1 · E-AC-3 · Director's commentary". */
+private fun audioLabel(f: Format): String = listOfNotNull(
+    languageName(f.language),
+    when (f.channelCount) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; Format.NO_VALUE -> null; else -> "${f.channelCount} ch" },
+    codecName(f.sampleMimeType),
+    f.label?.takeIf { it.isNotBlank() },
+).ifEmpty { listOf("#${f.id}") }.joinToString(" · ")
+
+private fun subtitleLabel(f: Format, forced: String): String = listOfNotNull(
+    languageName(f.language),
+    f.label?.takeIf { it.isNotBlank() },
+    forced.takeIf { f.selectionFlags and C.SELECTION_FLAG_FORCED != 0 },
+).ifEmpty { listOf("#${f.id}") }.joinToString(" · ")
+
+private fun codecName(mime: String?): String? = when (mime) {
+    "audio/eac3", "audio/eac3-joc" -> "E-AC-3"
+    "audio/ac3" -> "AC-3"
+    "audio/true-hd" -> "TrueHD"
+    "audio/vnd.dts", "audio/vnd.dts.hd" -> "DTS"
+    "audio/mp4a-latm" -> "AAC"
+    "audio/opus" -> "Opus"
+    "audio/flac" -> "FLAC"
+    null -> null
+    else -> mime.substringAfter('/')
+}
+
+/** Keys [PlayerControls] handles; any other (volume, mute…) is left to the system. */
+private val PLAYER_KEYS = setOf(
+    android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_LEFT,
+    android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
+    android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_ESCAPE,
+    android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE,
+    android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
+)
+
+/** The current player's key handler; MainActivity offers it every key first. */
+object PlayerKeys {
+    var handler: ((android.view.KeyEvent) -> Boolean)? = null
+}

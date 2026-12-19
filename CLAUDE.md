@@ -1,0 +1,124 @@
+# trvl (Android: phones, tablets, Google TV)
+
+Kotlin + Jetpack Compose (Media3 comes with the player). Package `com.trvl.app`, shown as **trvl**. One APK for
+TV and phone, adaptive UI. Native rewrite of `pedrotrivi/trvl-android-tv` and `pedrotrivi/trvl-movil` (Tauri:
+Rust + React in a WebView), which are design references only: no WebView, and code is rewritten, not copied.
+Build setup and conventions follow `../replayer-android`.
+
+## Toolchain
+- macOS host: Android SDK at `~/Library/Android/sdk` (`local.properties`, git-ignored), JDK 21.
+- Versions in `gradle/libs.versions.toml`: latest stable (no alpha/beta/rc) that is **at least two weeks old**,
+  checked against the registries, with the check date in the file's header. Lint's "newer version available"
+  warnings for releases younger than that are expected.
+- Debug builds only on devices unless asked for release.
+- Rust only if a core piece genuinely needs to be shared across platforms; so far nothing does.
+
+## Commands
+- Build: `./gradlew :app:assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`
+- Check: `./gradlew :app:testDebugUnitTest :app:lintDebug`
+- Performance build for your own devices: `./gradlew :app:assembleRelease -Ptrvl.perf=true` → `app/build/outputs/apk/release/app-release.apk`.
+  Release speed (R8, not debuggable, Baseline Profile) but signed with the debug key and carrying the debug resolver values
+  from `local.properties`, so `adb install -r` over a debug build keeps the data and playback works. Never distribute it;
+  without `-Ptrvl.perf=true` the release build stays unsigned and unconfigured.
+- Baseline Profile: `ANDROID_SERIAL=<phone emulator> ./gradlew :app:generateBaselineProfile` (about 10 min). The
+  `:baselineprofile` module's `BaselineProfileGenerator` runs on the connected device (Android 13+ emulator or
+  phone, catalog already synced, so launch the app once first) against a non-debuggable `nonMinifiedRelease`
+  build used only by the generator, and writes `app/src/release/generated/baselineProfiles/` (committed). The nav
+  bar is icon-only, so the generator taps tabs by screen fraction: re-check them if the layout changes. Packages
+  `androidx.profileinstaller`, so release builds compile the profile on install. Never install those builds on the TV.
+- Tests are JVM unit tests, offline. The catalog tests run on real SQLite (`sqlite-bundled-jvm` ships host natives).
+
+## Layout (`app/src/main/java/com/trvl/app/`)
+- `net/Http.kt`: **the only HTTP code path** (`httpRequest`/`httpGet`): https only, size caps, timeouts, cancellation by
+  thread interrupt, no CR/LF in headers. Plain http only with `allowHttp`, which only the video player sets.
+- `nebula/`: the Nebula catalog. `Boot` (where it lives), `NbxCrypto` (signatures and boxes), `CatalogArchive`
+  (safe tar reader), `Transport`/`HttpsTransport`, `Fetcher` (mirrors, cache), `CatalogDb` (SQLite), `NebulaSync`,
+  `NebulaResolver` (`nebula://` → playable URL).
+
+## Nebula catalog (NBX)
+Same format as the Kodi addon. Boot document (`f` fingerprint, `m` mirrors, `ku` key-document URLs, optional `c`
+day code). **Nothing is built in**: no catalog location, provider, key or addon URL ships in the app; a fresh install
+shows "no catalog yet" until the user imports. Settings (or the phone page) can import a Kodi addon ZIP over HTTPS
+(`ConfigImporter`, one code path for both): it reads only
+`plugin.video.nebula/resources/sync.json`, persists `f`/`m`/`ku` and configures resolver URL `r` (optional HMAC
+secret `rs`) without installing or running the addon. Requests identify as trvl. The saved boot config is used for
+startup, manual, and background syncs. A sync:
+1. Today's code: from the signed key document (`ku`), or typed by hand. Normalised: no dashes, upper case, `0/1/8` → `O/I/B`.
+2. Manifest `<mirror>/<fingerprint>` from every mirror: `{p, s, k}`, where `sha256(k)[:8]` must equal the fingerprint
+   and `s` must be k's Ed25519 signature of `p` (BouncyCastle). The newest valid one (`t`, then `q`) wins; an older
+   one than the local catalog is ignored.
+3. `w[HMAC(code,"nbx/slot-id")[:6]]` opened with `HMAC(code,"nbx/slot-key")` gives the data key; `b` (inside the
+   manifest) opened with it gives the index: `schema` (3 tables), `seg`, `dl`, `c`, `g`, `v`, `q`.
+4. Boxes: `IV(16) | AES-128-CTR | HMAC-SHA256(IV+ct)[:16]`, keys `HMAC(K,"nbx/enc")[:16]` / `HMAC(K,"nbx/mac")`;
+   inside, `u32 BE length | zlib(JSON) | padding`. Objects `o/<n>` must hash to `h` (`sha256(box)[:16]`).
+5. Segments replace id ranges `[k*seg, (k+1)*seg)`; deltas (by `q`) upsert `u` and delete `d`, marking segments dirty;
+   a new compaction counter `c` re-downloads dirty segments. Unchanged segments are never downloaded again.
+
+Rules, beyond the original:
+- **The live database is never written.** Each sync builds `nebula.sqlite.tmp` (fresh, or a copy for an incremental
+  update) and swaps it in with an atomic rename; journal/fsync are off only on that scratch file.
+- **Archive (first big sync, ≥5 objects):** GitLab's `.tar.gz` is streamed to disk and only regular entries named
+  exactly `<top>/o/<[A-Za-z0-9_-]{1,128}>` are written. The original's check (`starts_with("o/")`) allowed path
+  traversal; that bug is in pedrotrivi's code, reported to the user, not fixed there.
+- Size caps on every download and on inflated boxes; https only; table/column names from the catalog pass `quote()`.
+- Own User-Agent: the original pretended to be Chrome.
+- Errors are `NebulaException(NebulaError)`; the UI maps each `NebulaError` to a localised message.
+
+### Background sync
+`work/CatalogWork`: WorkManager periodic job `catalog-sync` (24 h, unique, KEEP, so re-asserting it at every start is
+idempotent; Wi-Fi/unmetered + battery not low, charging not required). Setting: Settings → Catalog → background
+update (`UserPrefs.backgroundSync`, default on; off cancels the job). The worker runs the app's own
+`CatalogStore.refresh()`, which returns the sync already running if there is one, so the app opening and the worker
+never run two syncs; it first waits for the launch-time `TrvlApp.startup`. Failure or a thrown error means
+`Result.retry()` (WorkManager backoff); nothing is logged beyond the phase timings. The live database is only ever
+replaced by atomic rename, so a killed worker leaves the previous catalog.
+
+## Nebula resolver
+`nebula://<id>` → `GET <base>/api/v1/public/resolve/<id>` (no system proxy) → `{url, filename}` or `{error|status}`.
+The original posed as the official Kodi addon (its User-Agent, `X-Nebula-Client: kodi`, `X-Nebula-Version`, and an
+HMAC secret taken from the addon). trvl does **not** ship that identity: `ResolverConfig` (URL, User-Agent, client and
+version headers, HMAC secret) is user configuration, **empty by default**; blank fields send trvl's own User-Agent and
+no extra headers or signature. Never hardcode another client's identity or secret.
+- Signature when a secret is set: `X-Nebula-Ts` (epoch seconds), `X-Nebula-Sig` = hex(HMAC-SHA256(secret, "<ts>:<id>")).
+- The id must be `[A-Za-z0-9._~-]` (it goes into the path). Errors: `ResolveError` (404 not available, 429 rate
+  limited, 401/403 rejected…) plus the server's own message for the UI.
+- The resolved URL may be http: only the player accepts it.
+- Settings UI and the Keystore-sealed secret come with the Settings screen.
+
+## Player (decided, built after the UI round)
+- Starts from Replayer's player (PlayScreen, controls, info panel, tracks, subtitle style, resume points), with an
+  in-process Media3 `DataSource` (parallel Range requests, RAM window) instead of Usenet. No local proxy, no open port.
+- Plain http allowed for video only. Android cannot allow cleartext per unknown host, so the platform allows it
+  app-wide and `net/Http.kt` refuses it everywhere except the player.
+- Expired link (403/404/410/429/5xx from the CDN): up to 2 silent re-resolves at the same position, then an error
+  with Retry.
+- Extras: speed 0.25–4×, subtitle delay ±30 s, fit/zoom/fill. No volume boost.
+- Audio output: `auto` (default: Dolby/Atmos/DTS passed through untouched when the HDMI sink supports them, the
+  rest decoded), `bitstream`, `pcm`, `stereo`, as a setting.
+- Design system: Replayer's, copied into `ui/` and rebranded. All UI rules (navigation, layout, fade bars, prefetch, focus): `docs/ui.md`.
+- Audio route (`player/DeviceAudio.kt`): every decision is asked of the hardware it runs on, on the playback
+  thread (the sink's direct support, `AudioTrack.isDirectPlaybackSupported`), never assumed per device. A
+  surround track the device can't bitstream is decoded: by Android, or in the app by FFmpeg (Jellyfin's prebuilt
+  `media3-ffmpeg-decoder`) for DTS. Among same-language tracks a bitstreamable one is preferred (E-AC-3 JOC first).
+  TrueHD → MAT and DTS-HD passthrough need an IEC 61937 packer (planned, Rust).
+- **Diagnose formats from the stream, never from an error message.** Playback logs every track's Format
+  (`adb logcat -s trvl.tracks`) and the first bytes of each encoded frame reaching the output (`trvl.audio`); the
+  info panel shows the same. Read those before naming a codec. MKV reports every DTS flavour as `audio/vnd.dts`: only
+  the frame header tells core (`7ffe8001`) from DTS-HD (an ExSS `64582025` after the core). Lesson from Spider-Man,
+  where a "burst too large" error was misread as DTS-HD when the track was full-rate DTS core.
+- Info panel: label/value table in the app's language (Video, Audio, File and network, Device); shows the host only,
+  never the full URL (debrid URLs may carry tokens).
+- Language: ES/EN, automatic, overridable in Settings through Android's per-app language (13+).
+- Images: Coil with OkHttp (for its disk cache), only for TMDB CDN URLs built by `TmdbImages`; everything else uses `net/Http.kt`.
+
+## Security (same as Replayer)
+- Secrets (debrid keys, TMDB, Trakt, resolver secret) sealed with an Android Keystore AES-GCM key; never logged.
+- Configure from phone over HTTPS (Keystore self-signed cert, one-time key in the QR's `#fragment`), passwords write-only.
+  **Every Settings field must also be settable from the phone page** (`remote/`): a TV never needs the remote's
+  keyboard. A new setting is added to both. The API validates the whole request before saving any of it.
+- Untrusted input: https only, size caps, validated before use.
+
+## Working agreement for this project
+Every component of the originals is reviewed before it is ported, and the user decides how each is done: the
+originals were written quickly and are not a spec. Done so far: the Nebula catalog core (checked once against the real catalog on 2026-12-15: 29,059 movies, 871
+series, 74,725 links, 13 s), the resolver. The UI round and the player are built; remaining UI decisions are tracked in the session notes.

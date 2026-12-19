@@ -1,0 +1,182 @@
+package com.trvl.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.trvl.app.R
+import com.trvl.app.data.SubtitleStyle
+
+/** Settings → Subtitles: the style editor with its live preview, on the app's [LocalPrefs]. */
+@Composable
+fun SubtitleStyleSettings() {
+    val prefs = LocalPrefs.current
+    @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
+    SubtitleStyleEditor(prefs.subtitleStyle, { prefs.subtitleStyle = it }, Modifier.widthIn(max = 640.dp))
+}
+
+/**
+ * Size, font, and text and box colour and opacity, one row each: Left/Right (or the arrows, by touch) step
+ * through the presets and the change applies at once. [compact] (the player's narrow sheet) drops the sample
+ * line, since the video behind shows the result.
+ */
+@Composable
+fun SubtitleStyleEditor(
+    style: SubtitleStyle, onChange: (SubtitleStyle) -> Unit, modifier: Modifier = Modifier,
+    firstFocus: FocusRequester? = null, compact: Boolean = false,
+) {
+    val colours = SubtitleStyle.COLOURS.keys.toList()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+        if (!compact) SubtitlePreview(style)
+        StepRow(stringResource(R.string.subtitle_size), "${style.size} %", SubtitleStyle.SIZES, style.size, { onChange(style.copy(size = it)) }, compact, focusRequester = firstFocus)
+        StepRow(stringResource(R.string.subtitle_font), fontName(style.font), SubtitleStyle.FONTS.keys.toList(), style.font, { onChange(style.copy(font = it)) }, compact)
+        StepRow(stringResource(R.string.subtitle_text_colour), colourName(style.text), colours, style.text, { onChange(style.copy(text = it)) }, compact, swatch = style.text)
+        StepRow(stringResource(R.string.subtitle_text_opacity), "${style.textOpacity} %", SubtitleStyle.TEXT_OPACITIES, style.textOpacity, { onChange(style.copy(textOpacity = it)) }, compact)
+        StepRow(stringResource(R.string.subtitle_background_colour), colourName(style.background), colours, style.background, { onChange(style.copy(background = it)) }, compact, swatch = style.background)
+        StepRow(stringResource(R.string.subtitle_background_opacity), "${style.backgroundOpacity} %", SubtitleStyle.BACKGROUND_OPACITIES, style.backgroundOpacity, { onChange(style.copy(backgroundOpacity = it)) }, compact)
+        ResetRow(enabled = style != SubtitleStyle()) { onChange(SubtitleStyle()) }
+    }
+}
+
+/** A sample line at the size the player would draw it (its default is 5.33 % of the screen height). */
+@Composable
+private fun SubtitlePreview(style: SubtitleStyle) {
+    // The picture is landscape: on a portrait phone it is as tall as a 16:9 frame the width of the screen.
+    val config = LocalConfiguration.current
+    val height = minOf(config.screenHeightDp, config.screenWidthDp * 9 / 16)
+    // dp and sp match at the default font scale; the player ignores the font scale too.
+    val size = (height * SubtitleStyle.DEFAULT_FRACTION * style.size / 100f).sp
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = (height * SubtitleStyle.DEFAULT_FRACTION * 2.2f).dp)
+            .background(Color(0xFF3A3F46), RoundedCornerShape(Tokens.radius)).padding(Tokens.s1),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(R.string.subtitle_sample),
+            color = Color(style.textArgb), fontFamily = fontFamily(style.font), fontSize = size, lineHeight = size * 1.15f, textAlign = TextAlign.Center,
+            modifier = Modifier.background(Color(style.backgroundArgb)).padding(horizontal = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun ResetRow(enabled: Boolean, onReset: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    Text(
+        stringResource(R.string.subtitle_reset),
+        color = if (focused) Color.Black else if (enabled) Color.White else Tokens.textMuted,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.fillMaxWidth()
+            .background(if (focused) Tokens.focusRing else Color.Transparent, RoundedCornerShape(Tokens.radius))
+            .border(1.dp, if (focused) Color.Transparent else Tokens.outline, RoundedCornerShape(Tokens.radius))
+            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onReset)
+            .padding(horizontal = Tokens.s2, vertical = Tokens.s1 + Tokens.s1 / 2),
+    )
+}
+
+@Composable
+private fun <T> StepRow(
+    label: String, value: String, options: List<T>, current: T, onPick: (T) -> Unit, compact: Boolean,
+    swatch: String? = null, focusRequester: FocusRequester? = null,
+) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val i = options.indexOf(current).coerceAtLeast(0)
+    fun step(by: Int) = onPick(options[(i + by).mod(options.size)])
+    val fg = if (focused) Color.Black else Color.White
+    val selector: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = fg, modifier = Modifier.size(28.dp).clickable { step(-1) })
+            if (swatch != null) Box(
+                Modifier.padding(end = Tokens.s1 / 2).size(16.dp)
+                    .background(Color(0xFF000000.toInt() or (SubtitleStyle.COLOURS[swatch] ?: 0)), CircleShape)
+                    .border(1.dp, if (focused) Color.Black else Tokens.outline, CircleShape),
+            )
+            Text(value, color = fg, style = MaterialTheme.typography.titleSmall)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = fg, modifier = Modifier.size(28.dp).clickable { step(1) })
+        }
+    }
+    val box = Modifier
+        .fillMaxWidth()
+        .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+        .onPreviewKeyEvent { e ->
+            val by = when (e.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
+            if (by == 0) false else { if (e.type == KeyEventType.KeyDown) step(by); true }
+        }
+        .background(if (focused) Tokens.focusRing else Tokens.surfaceHigh, RoundedCornerShape(Tokens.radius))
+        .clickable(interactionSource = source, indication = null) { step(1) }
+    // Compact (the player's narrow sheet): label above the selector.
+    if (compact) Column(box.padding(horizontal = Tokens.s2, vertical = Tokens.s1)) {
+        Text(label, color = fg, style = MaterialTheme.typography.titleSmall)
+        selector()
+    } else Row(box.padding(start = Tokens.s2, end = Tokens.s1, top = Tokens.s1, bottom = Tokens.s1), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = fg, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        selector()
+    }
+}
+
+@Composable
+private fun fontName(id: String): String = stringResource(
+    when (id) {
+        "condensed" -> R.string.font_condensed
+        "serif" -> R.string.font_serif
+        "mono" -> R.string.font_mono
+        "casual" -> R.string.font_casual
+        else -> R.string.font_default
+    },
+)
+
+private fun fontFamily(id: String): FontFamily =
+    FontFamily(android.graphics.Typeface.create(SubtitleStyle.FONTS[id] ?: "sans-serif", android.graphics.Typeface.NORMAL))
+
+@Composable
+private fun colourName(id: String): String = stringResource(
+    when (id) {
+        "yellow" -> R.string.colour_yellow
+        "cyan" -> R.string.colour_cyan
+        "green" -> R.string.colour_green
+        "magenta" -> R.string.colour_magenta
+        "red" -> R.string.colour_red
+        "blue" -> R.string.colour_blue
+        "black" -> R.string.colour_black
+        else -> R.string.colour_white
+    },
+)

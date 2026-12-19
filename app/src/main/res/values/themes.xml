@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark from the first frame, before Compose draws (no grey flash on launch). -->
+    <style name="Theme.Trvl" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/logo_background</item>
+    </style>
+</resources>

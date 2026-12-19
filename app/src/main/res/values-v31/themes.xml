@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The system launch screen stays plain dark: the app draws its own start screen. -->
+    <style name="Theme.Trvl" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/logo_background</item>
+        <item name="android:windowSplashScreenBackground">@color/logo_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

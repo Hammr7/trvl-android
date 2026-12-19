@@ -1,0 +1,45 @@
+package com.trvl.app.catalog
+
+/** What the screen and decoder can show. Filled from the Android display's modes and HDR capabilities. */
+data class DeviceCaps(val maxQuality: Quality = Quality.UHD, val hdr: Boolean = false)
+
+/** The user's choices for "best source" (Settings). */
+data class PlaybackPrefs(
+    /** ISO 639-1, most wanted first. Default: the device language. */
+    val audioLanguages: List<String> = listOf("es"),
+    /** Never pick above this, even if the device could; null = what the device supports. */
+    val maxQuality: Quality? = null,
+    val preferAtmos: Boolean = true,
+    val preferRemux: Boolean = true,
+)
+
+/**
+ * Orders a title's files, best first, for the Play button. In order of importance:
+ * 1. Audio language: the first preferred language beats the second; a file that does not say comes next (the
+ *    catalog is Spanish, so it is often Spanish); other languages last.
+ * 2. Resolution: the highest that does not exceed the device (and the user's cap); above-cap files go last.
+ * 3. HDR when the screen supports it, SDR when it does not.
+ * 4. Atmos, then remux (if preferred), then the bigger file.
+ */
+object SourcePicker {
+    fun rank(sources: List<Source>, prefs: PlaybackPrefs, caps: DeviceCaps): List<Source> {
+        val cap = minOf(caps.maxQuality.rank, prefs.maxQuality?.rank ?: Int.MAX_VALUE)
+        val wanted = prefs.audioLanguages
+        fun language(s: Source): Int {
+            if (s.languages.isEmpty()) return wanted.size
+            val i = wanted.indexOfFirst { it in s.languages }
+            return if (i >= 0) i else wanted.size + 1
+        }
+        return sources.sortedWith(
+            compareBy<Source> { language(it) }
+                .thenBy { if (it.quality.rank > cap) 1 else 0 }
+                .thenByDescending { it.quality.rank }
+                .thenByDescending { it.hdr == caps.hdr }
+                .thenByDescending { prefs.preferAtmos && it.atmos }
+                .thenByDescending { prefs.preferRemux && it.remux }
+                .thenByDescending { it.sizeBytes },
+        )
+    }
+
+    fun best(sources: List<Source>, prefs: PlaybackPrefs, caps: DeviceCaps): Source? = rank(sources, prefs, caps).firstOrNull()
+}

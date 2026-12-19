@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android TV banner (320x180): the "trvl" wordmark in the accent's light tint, drawn as strokes, on the app background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#FF0B0C0E" android:pathData="M0,0h320v180h-320z" />
+    <group android:translateX="23" android:translateY="-2">
+        <path
+            android:strokeColor="@color/logo_text" android:strokeWidth="11" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M82,46 L82,96 Q82,110 96,110 M68,68 L96,68 M116,68 L116,110 M116,84 Q116,68 136,68 M150,68 L168,110 L186,68 M206,44 L206,110" />
+    </group>
+</vector>

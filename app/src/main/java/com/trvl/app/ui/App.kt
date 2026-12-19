@@ -1,0 +1,474 @@
+package com.trvl.app.ui
+
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.trvl.app.R
+import com.trvl.app.catalog.CatalogRepository
+import com.trvl.app.catalog.CollectionInfo
+import com.trvl.app.catalog.MediaType
+import com.trvl.app.catalog.TitleCard
+import com.trvl.app.data.CatalogState
+import com.trvl.app.data.CatalogStore
+import com.trvl.app.data.Library
+import com.trvl.app.nebula.NebulaError
+import com.trvl.app.nebula.NebulaException
+import com.trvl.app.nebula.SyncProgress
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Pushed screens, over the tabs. */
+sealed interface Route {
+    data object Home : Route
+    data class Title(val card: TitleCard) : Route
+    data class Collection(val name: String) : Route
+    data class Play(val req: com.trvl.app.player.PlayRequest, val resume: Boolean = false, val next: com.trvl.app.player.PlayRequest? = null) : Route
+}
+
+/** Opens a pushed screen. */
+fun interface Navigator {
+    fun open(route: Route)
+}
+
+/** After this long idle, tabs not yet opened are composed one by one in the background. */
+private const val PREWARM_DELAY_MS = 2500L
+
+/** Tabs whose scrolling content runs under the status bar itself (the others are padded below it). */
+/** Grid tabs: on wide screens they run to the top edge and their bars pad themselves by [LocalStatusInset]. */
+private val gridTabs = setOf(Tab.MOVIES, Tab.SERIES, Tab.MY_LIST, Tab.SEARCH)
+private val selfInset = setOf(Tab.SETTINGS, Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.MY_LIST, Tab.SEARCH)
+
+/** Tabs that show the focused title's backdrop behind them on TV (grids dimmed, so the posters and chips stay readable). */
+private val backdropTabs = setOf(Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.MY_LIST, Tab.SEARCH)
+
+/** [iconOnly]: left off the phone's bottom pill (Home's header opens Search and Random). */
+private enum class Tab(@androidx.annotation.StringRes val label: Int, val icon: ImageVector, val iconOnly: Boolean = false) {
+    HOME(R.string.nav_home, Icons.Rounded.Home),
+    MOVIES(R.string.nav_movies, Icons.Rounded.Movie),
+    SERIES(R.string.nav_series, Icons.Rounded.Tv),
+    MY_LIST(R.string.nav_my_list, Icons.Rounded.Bookmark),
+    SEARCH(R.string.nav_search, Icons.Rounded.Search, true),
+    RANDOM(R.string.nav_random, Icons.Rounded.Casino, true),
+    SETTINGS(R.string.nav_settings, Icons.Rounded.Settings),
+}
+
+/** Resume points, watched marks, My List. */
+val LocalLibrary = staticCompositionLocalOf<Library> { error("no library") }
+/** False while a screen pushed above the tabs (title page, player…) covers them. */
+val LocalScreenShown = staticCompositionLocalOf { true }
+val LocalPrefs = staticCompositionLocalOf<com.trvl.app.data.UserPrefs> { error("no prefs") }
+
+/**
+ * The app shell, from Replayer's: tabs under a pinned top bar on TV and wide screens (a floating pill of icons on
+ * TV), a bottom bar on phones; pushed screens over them on a stack. Rules: docs/ui.md.
+ */
+@Composable
+fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogStore) {
+    val stack = remember { mutableStateListOf<Route>(Route.Home) }
+    val nav = Navigator { stack += it }
+    val back: () -> Unit = { stack.removeAt(stack.lastIndex) }
+    BackHandler(enabled = stack.size > 1) { back() }
+    CompositionLocalProvider(LocalLibrary provides library, LocalPrefs provides prefs) {
+        Surface(Modifier.fillMaxSize(), color = Tokens.background, contentColor = Tokens.textPrimary) {
+            val route = stack.last()
+            // The tabs stay composed under pushed screens, hidden and unfocusable, so coming back keeps every
+            // scroll position (Replayer measured this as the cheapest way back on the Streamer).
+            val onHome = route == Route.Home
+            Box(if (onHome) Modifier else Modifier.hidden()) { Tabs(nav, catalog, shown = onHome) }
+            when (route) {
+                Route.Home -> Unit
+                is Route.Title -> Box(Modifier.fillMaxSize()) {
+                    TitleBackdrop(route.card)
+                    // Tablet has no overscan to push it down like TV does, so give it a similar top margin here.
+                    val tablet = !isTv() && LocalConfiguration.current.screenWidthDp >= 600
+                    Box(Modifier.safeDrawingPadding().tvOverscan().padding(top = if (tablet) Tokens.overscanV else 0.dp).padding(horizontal = if (isTv()) 0.dp else Tokens.s2)) { when (val c = catalog.state.value) {
+                        is CatalogState.Ready -> TitleScreen(c.repo, route.card, nav)
+                        is CatalogState.Failed -> c.repo?.let { TitleScreen(it, route.card, nav) } ?: Pending(route.card.title)
+                        else -> Pending(route.card.title)
+                    } }
+                }
+                is Route.Collection -> Box(Modifier.safeDrawingPadding().tvOverscan().padding(horizontal = if (isTv()) 0.dp else Tokens.s2)) { catalog.repo()?.let { CollectionScreen(it, route.name, nav) } ?: NoCatalogYet() }
+                is Route.Play -> androidx.compose.runtime.key(route.req) {
+                    com.trvl.app.player.PlayScreen(route.req, route.resume, route.next, onDone = back) { n ->
+                        // Autoplay replaces this episode, so Back still returns to the title page.
+                        val repo = (catalog.state.value as? CatalogState.Ready)?.repo
+                        stack[stack.lastIndex] = Route.Play(n, next = repo?.let { nextEpisode(it, n, prefs.playback()) })
+                    }
+                }
+            }
+            catalog.repo()?.let { CardMenuDialog(it) }
+        }
+    }
+}
+
+/** Transparent (its layers are skipped), unfocusable and silent, but still composed and laid out. */
+private fun Modifier.hidden(): Modifier = graphicsLayer { alpha = 0f }
+    .focusProperties { onEnter = { cancelFocusChange() } }
+    .focusGroup()
+    .clearAndSetSemantics { }
+
+/** Stand-in for a screen not built yet. */
+/** No catalog to show: still downloading one, or none imported yet (nothing is built in), which says where to import it. */
+@Composable
+private fun NoCatalogYet(loading: String? = null) {
+    val prefs = LocalPrefs.current
+    @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
+    if (prefs.catalogBoot == null) EmptyView(stringResource(if (isTv()) R.string.catalog_not_configured_tv else R.string.catalog_not_configured))
+    else if (loading != null) LoadingView(loading) else LoadingView()
+}
+
+/** The catalog to read, once there is one (also while a later sync runs or after one failed). */
+private fun CatalogStore.repo(): CatalogRepository? = when (val c = state.value) {
+    is CatalogState.Ready -> c.repo
+    is CatalogState.Failed -> c.repo
+    else -> null
+}
+
+@Composable
+private fun Pending(name: String) = EmptyView(stringResource(R.string.coming_soon, name))
+
+@Composable
+private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
+    val prefs = LocalPrefs.current
+    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    val tv = isTv()
+    // Opened tabs stay composed; the others are hidden below the shown one.
+    val opened = remember { mutableStateListOf(Tab.HOME) }
+    if (tab !in opened) opened += tab
+    // Once Home is up and the user is idle, build the other tabs one by one so a first visit is only a switch:
+    // composing a poster grid takes over a second on the Streamer and froze the click. Only while the app is shown.
+    val ready = catalog.state.value is CatalogState.Ready
+    LaunchedEffect(shown, ready) {
+        if (!shown || !ready) return@LaunchedEffect
+        for (t in Tab.entries) {
+            if (t.iconOnly || t in opened) continue
+            delay(PREWARM_DELAY_MS)
+            if (t !in opened) opened += t
+        }
+    }
+    val homeFocus = remember { FocusRequester() }
+    // Back never leaves the app from inside it: from the content it goes up to the bar's current tab, from
+    // another tab back to Home; only from Home's bar does it close the app, as Android TV apps do.
+    val currentTab = remember { FocusRequester() }
+    // Where Right from the rail goes in the open tab: the rail is centred, so a short screen (My List with a few posters
+    // at the top) has nothing in the directional beam.
+    val tabEntry = remember { FocusRequester() }
+    var barFocused by remember { mutableStateOf(false) }
+    val wide = tv || LocalConfiguration.current.screenWidthDp >= 600
+    // The rail (floating pill) is the navigation wherever the screen is wide, not only on TV.
+    val rail = wide
+    // Phones draw under the system bars (the bars fade over the content); wide screens keep the safe area.
+    val phone = !wide
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val statusTop = if (phone) with(density) { WindowInsets.statusBars.getTop(density).toDp() } else 0.dp
+    val navBottom = if (phone) with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } else 0.dp
+    val scope = rememberCoroutineScope()
+    BackHandler(enabled = shown && (tab != Tab.HOME || (wide && !barFocused))) {
+        if (wide && !barFocused) runCatching { currentTab.requestFocus() }
+        else {
+            tab = Tab.HOME
+            if (wide) scope.launch { withFrameNanos { }; runCatching { currentTab.requestFocus() } }
+        }
+    }
+    val tabScreen: @Composable (Tab, Dp, Dp) -> Unit = { t, top, bottom ->
+        val bleed = rail && t in gridTabs
+        Box(
+            if (t == Tab.HOME || bleed) Modifier
+            else Modifier.padding(start = if (rail) Tokens.contentStartTv else 0.dp, top = if (rail) (if (t in gridTabs) 0.dp else top) else top + (if (t in selfInset) 0.dp else LocalStatusInset.current), bottom = if (phone && (t in gridTabs || t == Tab.SETTINGS)) 0.dp else bottom).tvEndMargins(),
+        ) {
+          CompositionLocalProvider(
+            LocalContentStart provides (if (bleed) Tokens.contentStartTv else 0.dp),
+            LocalContentEnd provides (if (bleed && isTv()) Tokens.railMarginTv - Tokens.s1 else 0.dp),
+            LocalBottomInset provides (if (phone && t in gridTabs) bottom else 0.dp),
+          ) {
+            when (t) {
+                Tab.HOME -> {
+                    val inset = if (rail) Tokens.contentStartTv else 0.dp
+                    // Home spans the screen so rows scroll under the rail column; its own messages stay in the content column.
+                    CompositionLocalProvider(LocalHomeInset provides inset) {
+                        when (val c = catalog.state.value) {
+                            is CatalogState.Ready -> HomeScreen(c.repo, nav, shown && tab == Tab.HOME, top, bottom, homeFocus)
+                            is CatalogState.Failed -> if (c.repo != null) HomeScreen(c.repo, nav, shown && tab == Tab.HOME, top, bottom, homeFocus)
+                                else Box(Modifier.padding(start = inset)) {
+                                    ErrorView(stringResource(R.string.sync_failed), syncErrorText(c.error)) {
+                                        prefs.catalogBoot?.let { catalog.refresh(it) }
+                                    }
+                                }
+                            is CatalogState.Syncing -> Box(Modifier.padding(start = inset)) { LoadingView(syncText(c.progress)) }
+                            CatalogState.Empty -> Box(Modifier.padding(start = inset)) { NoCatalogYet(stringResource(R.string.sync_first)) }
+                        }
+                    }
+                }
+                Tab.SETTINGS -> SettingsScreen(nav, catalog)
+                Tab.MOVIES -> catalog.repo()?.let { BrowseScreen(it, MediaType.MOVIE, nav) } ?: NoCatalogYet()
+                Tab.SERIES -> catalog.repo()?.let { BrowseScreen(it, MediaType.SERIES, nav) } ?: NoCatalogYet()
+                Tab.MY_LIST -> MyListScreen(nav)
+                Tab.RANDOM -> catalog.repo()?.let { RandomScreen(it, nav) } ?: NoCatalogYet()
+                Tab.SEARCH -> catalog.repo()?.let { SearchScreen(it, nav) } ?: NoCatalogYet()
+                else -> Pending(stringResource(t.label))
+            }
+          }
+        }
+    }
+    val screen: @Composable (Dp, Dp) -> Unit = { top, bottom ->
+        opened.forEach { t ->
+            androidx.compose.runtime.key(t) {
+                Box(if (t == tab) Modifier.zIndex(1f).focusRequester(tabEntry).focusGroup() else Modifier.hidden()) { tabScreen(t, top, bottom) }
+            }
+        }
+    }
+    // Safety net for the D-pad: with nothing focused (right after launch, or when the focused item left the screen)
+    // Compose's own search can land on a hidden tab, which refuses, and every key then does nothing. Park focus on the rail.
+    var anyFocus by remember { mutableStateOf(true) }
+    LaunchedEffect(anyFocus, shown, wide) {
+        if (wide && shown && !anyFocus) {
+            kotlinx.coroutines.delay(Tokens.FOCUS_RESCUE_MS)
+            runCatching { currentTab.requestFocus() }
+        }
+    }
+    CompositionLocalProvider(LocalScreenShown provides shown, LocalStatusInset provides (if (phone) statusTop else if (rail) Tokens.overscanV else 0.dp), LocalNavInset provides navBottom) {
+    Box(
+        Modifier.fillMaxSize().onFocusChanged { anyFocus = it.hasFocus }.then(
+            if (phone) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            else Modifier.safeDrawingPadding(),
+        ),
+    ) {
+        if (rail) {
+            // Two columns: the rail column, a hairline, then the content (docs/ui.md). The content runs on under the
+            // rail column, whose translucent tint lets scrolled-away posters show through; behind everything, Home's
+            // backdrop or a faint glow, so no screen is flat black.
+            if (tab in backdropTabs && (if (tab == Tab.HOME) wide else tv) && catalog.state.value.let { it is CatalogState.Ready || (it is CatalogState.Failed && it.repo != null) } && shown) HomeBackdrop(dim = if (tab == Tab.HOME) 0f else 0.5f)
+            else Box(Modifier.fillMaxSize().background(Tokens.screenGlow))
+            Box(Modifier.fillMaxSize()) { screen(Tokens.overscanV, 0.dp) }
+            Row(Modifier.fillMaxHeight()) {
+                NavRail(
+                    tab, onSelect = { tab = it },
+                    right = if (tab == Tab.HOME) homeFocus else tabEntry, current = currentTab, onFocused = { barFocused = it },
+                    modifier = Modifier.padding(start = Tokens.railMarginTv).width(Tokens.railColumnTv - Tokens.railMarginTv),
+                )
+            }
+            catalog.syncing.value?.let { p ->
+                Box(Modifier.align(Alignment.TopEnd).padding(top = Tokens.overscanV, end = Tokens.overscanH)) { SyncBadge(p) }
+            }
+        } else {
+            // Content fills the screen; the header, the status bar and the pill fade over it. The same faint
+            // glow as tablet/TV behind it, so the phone isn't flat black either.
+            Box(Modifier.fillMaxSize().background(Tokens.screenGlow))
+            Box(Modifier.fillMaxSize()) { screen(if (tab == Tab.HOME) statusTop + Tokens.toolbarHeight else 0.dp, Tokens.bottomBarHeight + Tokens.s1 + navBottom) }
+            if (tab == Tab.HOME) PhoneHeader(catalog.syncing.value, statusTop, onRandom = { tab = Tab.RANDOM }) { tab = Tab.SEARCH }
+            else Box(Modifier.fillMaxWidth().height(statusTop + Tokens.s2).fadeBar())
+            BottomBar(tab, navBottom, Modifier.align(Alignment.BottomCenter)) { tab = it }
+        }
+    }
+    }
+}
+
+/**
+ * TV: a vertical pill of icons down the left edge, no labels (the screen names itself). Left from the content lands
+ * on the open tab; Right from the rail goes to Home's remembered card ([right]) or the content's nearest item.
+ */
+@Composable
+private fun NavRail(
+    selected: Tab, onSelect: (Tab) -> Unit,
+    right: FocusRequester?, current: FocusRequester, onFocused: (Boolean) -> Unit, modifier: Modifier = Modifier,
+) {
+    Box(modifier.fillMaxHeight().padding(vertical = Tokens.overscanV), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .onFocusChanged { onFocused(it.hasFocus) }
+                .focusProperties { onEnter = { current.requestFocus() } }
+                .onPreviewKeyEvent { e ->
+                    if (right != null && e.key == Key.DirectionRight && e.type == KeyEventType.KeyDown) runCatching { right.requestFocus() }.isSuccess
+                    else false
+                }
+                .focusGroup()
+                .background(Tokens.railPillBackground, RoundedCornerShape(50))
+                .border(1.dp, Tokens.outline, RoundedCornerShape(50))
+                .padding(Tokens.s1 / 2),
+            verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2),
+        ) {
+            Tab.entries.forEach { t ->
+                // Tabs open as focus rests on them (no OK), search included.
+                RailItem(
+                    stringResource(t.label), t.icon, t == selected,
+                    if (t == selected) Modifier.focusRequester(current) else Modifier,
+                    onRest = { onSelect(t) }, onClick = { onSelect(t) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RailItem(label: String, icon: ImageVector, selected: Boolean, modifier: Modifier, onRest: () -> Unit, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    // Opens when focus rests on it, not as it passes by.
+    LaunchedEffect(focused) {
+        if (focused && !selected) { kotlinx.coroutines.delay(Tokens.TAB_OPEN_DELAY_MS); onRest() }
+    }
+    val tint = when {
+        focused -> Color.Black
+        selected -> Tokens.textPrimary
+        else -> Tokens.textSecondary
+    }
+    Box(
+        modifier
+            .size(if (isTv()) Tokens.pillItem else Tokens.pillItemTouch)
+            .background(when { focused -> Tokens.focusRing; selected -> Tokens.surfaceHigh; else -> Color.Transparent }, RoundedCornerShape(50))
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, tint = tint, modifier = Modifier.size(if (isTv()) Tokens.pillIcon else Tokens.pillIconTouch)) }
+}
+
+/** Phones, Home only: wordmark on the left, search on the right. */
+@Composable
+private fun PhoneHeader(syncing: SyncProgress?, statusTop: Dp, onRandom: () -> Unit, onSearch: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().fadeBar().padding(top = statusTop).height(Tokens.toolbarHeight + Tokens.s2).padding(start = Tokens.s2, end = Tokens.s1),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Wordmark(style = MaterialTheme.typography.titleLarge)
+        if (syncing != null) Box(Modifier.padding(start = Tokens.s2)) { SyncBadge(syncing) }
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.size(Tokens.toolbarHeight - Tokens.s1).focusCard(onRandom, zoom = false), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Casino, stringResource(R.string.nav_random))
+        }
+        Box(Modifier.size(Tokens.toolbarHeight - Tokens.s1).focusCard(onSearch, zoom = false), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Search, stringResource(R.string.nav_search))
+        }
+    }
+}
+
+/** Phones: the rail's pill laid flat, floating over the content at the bottom (same icons, same states). */
+@Composable
+private fun BottomBar(selected: Tab, navBottom: Dp, modifier: Modifier, onSelect: (Tab) -> Unit) {
+    Box(modifier.fillMaxWidth().fadeBarBottom().padding(top = Tokens.s3, bottom = Tokens.s1 + navBottom), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier
+                .background(Tokens.railPillBackground, RoundedCornerShape(50))
+                .border(1.dp, Tokens.outline, RoundedCornerShape(50))
+                .padding(Tokens.s1 / 2),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.s1),
+        ) {
+            Tab.entries.filter { !it.iconOnly }.forEach { t ->
+                RailItem(stringResource(t.label), t.icon, t == selected, Modifier, onRest = { onSelect(t) }, onClick = { onSelect(t) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun syncText(p: SyncProgress?): String = when (p) {
+    null -> stringResource(R.string.sync_first)
+    SyncProgress.Checking -> stringResource(R.string.sync_checking)
+    SyncProgress.FetchingCode -> stringResource(R.string.sync_code)
+    SyncProgress.DownloadingPack -> stringResource(R.string.sync_pack)
+    is SyncProgress.Downloading -> stringResource(R.string.sync_downloading, p.percent)
+    is SyncProgress.ApplyingChanges -> stringResource(R.string.sync_applying, p.percent)
+    SyncProgress.Saving -> stringResource(R.string.sync_saving)
+}
+
+/** The network case gets a plain sentence; anything else shows the error itself (it says what to report). */
+@Composable
+private fun syncErrorText(e: NebulaException): String =
+    if (e.error == NebulaError.NETWORK) stringResource(R.string.sync_network) else "${e.error}: ${e.message.orEmpty()}"
+
+/** While the catalog syncs: a small spinner and what it's doing, top-left (on phones next to the wordmark). */
+@Composable
+private fun SyncBadge(p: SyncProgress) {
+    Row(
+        Modifier.background(Tokens.pillBackground, RoundedCornerShape(50)).border(1.dp, Tokens.outline, RoundedCornerShape(50))
+            .padding(horizontal = Tokens.s2, vertical = Tokens.s1),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.CircularProgressIndicator(Modifier.size(Tokens.s2), color = Tokens.accent2, strokeWidth = 2.dp)
+        Spacer(Modifier.width(Tokens.s1))
+        Text(syncBadgeText(p), style = MaterialTheme.typography.labelLarge, color = Tokens.textSecondary, maxLines = 1)
+    }
+}
+
+@Composable
+private fun syncBadgeText(p: SyncProgress): String = when (p) {
+    is SyncProgress.Downloading -> stringResource(R.string.sync_badge_percent, p.percent)
+    is SyncProgress.ApplyingChanges -> stringResource(R.string.sync_badge_percent, p.percent)
+    else -> stringResource(R.string.sync_badge)
+}

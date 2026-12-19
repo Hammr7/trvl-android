@@ -1,0 +1,99 @@
+package com.trvl.app.data
+
+import android.content.SharedPreferences
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import androidx.compose.runtime.mutableStateOf
+import androidx.core.content.edit
+import com.trvl.app.debrid.Debrid
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Account secrets (debrid API keys, one per [Debrid] provider), stored encrypted with an AES-GCM key that never leaves the Android
+ * Keystore. Write-only from the UI: it can tell whether a key is set, never show it. Same scheme as Replayer.
+ */
+/** What the Nebula resolver needs to know. [SECRET] is write-only in the UI; the rest can be shown. */
+enum class ProviderField(val pref: String) {
+    URL("provider_url"), USER_AGENT("provider_user_agent"), CLIENT("provider_client"), VERSION("provider_version"), SECRET("provider_secret"),
+}
+
+class Secrets(private val prefs: SharedPreferences) {
+    private val configured = Debrid.entries.associateWith { mutableStateOf(prefs.contains(it.pref)) }
+    private val tmdbConfigured = mutableStateOf(prefs.contains(TMDB_PREF))
+
+    /** Observable: whether [d] has a key stored. */
+    fun has(d: Debrid): Boolean = configured.getValue(d).value
+
+    /** The key, or null. A key the Keystore can no longer open (cleared app data, restored backup) counts as none. */
+    fun key(d: Debrid): String? = prefs.getString(d.pref, null)?.let { runCatching { decrypt(it) }.getOrNull() }
+
+    /** Observable: whether the user has set their own TMDB API key. */
+    fun hasTmdbKey(): Boolean = tmdbConfigured.value
+
+    /**
+     * The user's TMDB key (v3 API key or v4 Bearer token), else the debug key from local.properties (empty in release
+     * builds), else null. Write-only in the UI; the debug key is read from BuildConfig, never stored.
+     */
+    fun tmdbKey(): String? = prefs.getString(TMDB_PREF, null)?.let { runCatching { decrypt(it) }.getOrNull() }
+        ?: com.trvl.app.BuildConfig.DEBUG_TMDB_KEY.ifEmpty { null }
+
+    fun setTmdbKey(key: String?) {
+        val k = key?.trim().orEmpty()
+        prefs.edit { if (k.isEmpty()) remove(TMDB_PREF) else putString(TMDB_PREF, encrypt(k)) }
+        tmdbConfigured.value = k.isNotEmpty()
+    }
+
+    /** The catalog provider's settings, sealed like the keys. Observable through [providerRevision]. */
+    val providerRevision = androidx.compose.runtime.mutableIntStateOf(0)
+
+    fun provider(f: ProviderField): String? = prefs.getString(f.pref, null)?.let { runCatching { decrypt(it) }.getOrNull() }?.takeIf { it.isNotBlank() }
+
+    fun setProvider(f: ProviderField, value: String?) {
+        val v = value?.trim().orEmpty()
+        prefs.edit { if (v.isEmpty()) remove(f.pref) else putString(f.pref, encrypt(v)) }
+        providerRevision.intValue++
+    }
+
+    /** Saves [key]; null or blank removes it. */
+    fun setKey(d: Debrid, key: String?) {
+        val k = key?.trim().orEmpty()
+        prefs.edit { if (k.isEmpty()) remove(d.pref) else putString(d.pref, encrypt(k)) }
+        configured.getValue(d).value = k.isNotEmpty()
+    }
+
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build(),
+        )
+        return generator.generateKey()
+    }
+
+    private fun encrypt(plain: String): String {
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
+        return Base64.encodeToString(cipher.iv + cipher.doFinal(plain.toByteArray()), Base64.NO_WRAP)
+    }
+
+    private fun decrypt(stored: String): String {
+        val sealed = Base64.decode(stored, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, 12))
+        return String(cipher.doFinal(sealed, 12, sealed.size - 12))
+    }
+
+    private companion object {
+        const val KEY_ALIAS = "trvl-secrets"
+        const val TRANSFORMATION = "AES/GCM/NoPadding"
+        const val TMDB_PREF = "tmdb_api_key"
+    }
+}

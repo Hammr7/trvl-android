@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same as Tokens.background. -->
+    <color name="logo_background">#FF0B0C0E</color>
+    <!-- Same as Tokens.accent: the app icon's background. -->
+    <color name="ic_launcher_background">#FF6D5DF6</color>
+    <!-- Same as Tokens.logo (accent2): the banner's wordmark. -->
+    <color name="logo_text">#FFB8B0FA</color>
+</resources>
