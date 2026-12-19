@@ -168,7 +168,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
     var autoplayCancelled by remember { mutableStateOf(false) }
     val cancelledNow by rememberUpdatedState(autoplayCancelled)
     // Plain http is allowed here only: some hosts serve video without TLS (net/Http.kt refuses it everywhere else).
-    val decoders = remember { PlaybackFacts() }
+    val decoders = remember { PlaybackFacts().apply { dolbyVision = DolbyVisionDevice.query(context) } }
     val http = remember {
         DefaultHttpDataSource.Factory()
             .setUserAgent("trvl-android/${BuildConfig.VERSION_NAME}")
