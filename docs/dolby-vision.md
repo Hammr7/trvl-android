@@ -1,10 +1,10 @@
 # Dolby Vision profile 7 → 8.1
 
-Status: design plus the pure-Kotlin half. The RPU conversion needs libdovi, which is not built yet (see "Toolchain"),
-so the conversion is **off**: nothing wires `DolbyVisionExtractorsFactory` into the player. What runs today is the
-diagnosis in `trvl.tracks`.
+Status: implemented, not yet tried on a device. A profile 7 track is converted to 8.1 when the setting is on
+(default), libdovi loaded for the device's ABI, and the hardware has a profile 8 decoder and a Dolby Vision display
+but no profile 7 decoder. Everything else plays exactly as before.
 
-## What happens today with a profile 7 file (Media3 1.11.1)
+## What Media3 1.11.1 does with a profile 7 file on its own
 - MKV: `MatroskaExtractor` reads the `dvcC`/`dvvC` block-addition mapping, sets `sampleMimeType = video/dolby-vision`
   and `codecs = dvhe.07.06` (`DolbyVisionConfig`). One track; the enhancement layer (EL) travels inside it as NAL
   units of type 63 (UNSPEC63) and the RPU as type 62 (UNSPEC62). Samples reach the decoder in Annex-B (start codes).
@@ -31,7 +31,7 @@ diagnosis in `trvl.tracks`.
 | profile 7 | has P7 decoder | `NOT_NEEDED` (plays natively) |
 | profile 7 | no P8 decoder or no DV display | `UNSUPPORTED` |
 | profile 7 | P8 + DV display, converter present | `CONVERT` |
-| profile 7 | P8 + DV display, no converter | `UNAVAILABLE` (today) |
+| profile 7 | P8 + DV display, setting off or no libdovi | `UNAVAILABLE` |
 
 ## Where the conversion hooks in
 `DolbyVisionExtractorsFactory` wraps the `ExtractorsFactory` given to `ProgressiveMediaSource.Factory`, and wraps
@@ -43,16 +43,20 @@ each video `TrackOutput` (`Profile7TrackOutput`), so it works for MKV and MP4 al
    (type 62) is passed to an `RpuConverter`; an RPU it refuses is dropped, so that frame plays as HDR10 instead of
    carrying a profile 7 RPU into a profile 8 decoder. `sampleMetadata` gets the new size. Encrypted samples turn the
    wrapper off for that track.
-3. `RpuConverter` is the JNI boundary: libdovi's `dovi_parse_unspec62_nalu` → `dovi_convert_rpu_with_mode(mode 2:
-   to 8.1, drops the EL mapping)` → `dovi_write_unspec62_nalu`. Per-frame cost is one small native call.
+3. `RpuConverter` is `Dovi` (`player/Dovi.kt`) → `native/dovi` (Rust, JNI by hand through `jni-sys`):
+   `DoviRpu::parse_unspec62_nalu` → profile 7 only → `convert_with_mode(ConversionMode::To81)` →
+   `write_hevc_unspec62_nalu`. It uses libdovi's Rust API directly, so the crate's `capi` feature (C headers, serde) is
+   not needed. Inputs over 64 KiB are refused; a Rust panic is caught and becomes "refused". One small native call per
+   frame.
 
 Logging: `trvl.tracks` prints, for a DV track, the device's P7/P8/display answers and the decision; `trvl.dv`
 (the wrapper, once active) prints the codecs seen, the decision, and for the first sample the EL NALs dropped and
 RPUs converted/failed. A device test reads those, never an error message.
 
 ## Turning it on / off
-Planned: a `UserPrefs` toggle (default on once libdovi ships, settable from Settings and the phone page as every
-setting must be). Off means the factory is not used at all; with no converter the decision is never `CONVERT`.
+Settings → Playback → "Dolby Vision profile 7: Convert to 8.1 when needed" (`UserPrefs.dolbyVisionConvert`, default
+on), also on the phone page (`playback.dolbyVisionConvert`). Off means the default extractors are used untouched. It
+applies to the next playback.
 
 ## Risks
 - Full-enhancement-layer (FEL) discs: dropping the EL loses the 12-bit detail; mode 2 is the accepted trade-off
@@ -62,13 +66,15 @@ setting must be). Off means the factory is not used at all; with no converter th
 - Whole-sample buffering costs one copy per frame (4K remux: up to a few MB per keyframe) on the loading thread.
 - Media3 updates may change how DV codecs/decoders are chosen: the table above is from 1.11.1 sources.
 
-## Toolchain (checked 2026-12-19 on the build Mac)
-- libdovi: crate `dolby_vision` 3.4.0 (crates.io, published 2026-08-12, MIT, repository quietvoid/dovi_tool). Built
-  from source, pinned exactly, with its `capi` feature; never a prebuilt binary or someone else's AAR.
-- Present: `cargo`/`rustup` (Homebrew), only the `aarch64-apple-darwin` target.
-- Missing: an Android NDK (`$ANDROID_HOME/ndk` absent), `cargo-ndk`, and the Rust targets `aarch64-linux-android`,
-  `armv7-linux-androideabi`, `x86_64-linux-android`. Installing them (NDK via `sdkmanager "ndk;<version>"`, targets
-  via `rustup target add`, `cargo install cargo-ndk --locked`) is the user's decision; then a Gradle task builds
-  `libdovi.so` per ABI into `jniLibs` and a small JNI shim implements `RpuConverter`.
-- CLAUDE.md allows Rust only when a core piece needs it; libdovi is the reference implementation of the RPU format
-  and rewriting it in Kotlin would be a large, risky port.
+## Build
+- `native/dovi/Cargo.toml` pins `dolby_vision = "=3.4.0"` (crates.io, 2026-08-12, MIT, quietvoid/dovi_tool) and
+  `jni-sys = "=0.4.1"` (2026-01-09, MIT OR Apache-2.0; the newest release at least two weeks old). Versions and
+  licences checked on crates.io on 2026-12-19. `Cargo.lock` is committed and the build uses `--locked`.
+- Gradle task `cargoNdk` (`app/build.gradle.kts`) runs `cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P <minSdk>
+  build --release --locked` with the NDK pinned by `ndkVersion` (30.0.16248370) and feeds the output to the APK's
+  jniLibs. Built from source on every build rather than committed binaries: a cold build takes about 20 s, after that
+  Gradle skips it, and nobody has to trust a committed `.so`. NDK r28+ aligns to 16 KB pages by default.
+- Size: about 1.2 MB of `.so` in the APK (arm64 418 KB, armv7 317 KB, x86_64 439 KB); debug APK 98.2 → 99.3 MB.
+- Rust tests (`cd native/dovi && cargo test`) convert dovi_tool's own test RPUs (`tests/assets`, from tag
+  libdovi-3.4.0): MEL → 8.1 byte-identical to dovi_tool's reference, FEL → a valid profile 8 RPU.
+- No 32-bit x86 binding (`i686-linux-android` is not built): there `Dovi.converter` is null and nothing changes.
