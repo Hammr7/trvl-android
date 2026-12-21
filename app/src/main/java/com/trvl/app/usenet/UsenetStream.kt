@@ -11,7 +11,15 @@ class UsenetMemoryLow : IOException("Insufficient Usenet buffer")
 class NoUsenetAccount : IOException("No enabled Usenet account")
 
 /** One playback session. Each worker owns a TLS connection, opened only when it gets work. */
-class UsenetStream(private val file: NzbFile, accounts: List<UsenetAccount>, private val budget: Int, limit: Int) : AutoCloseable {
+class UsenetStream internal constructor(
+    private val file: NzbFile,
+    accounts: List<UsenetAccount>,
+    private val budget: Int,
+    limit: Int,
+    private val newClient: (UsenetAccount) -> NntpClient,
+) : AutoCloseable {
+    constructor(file: NzbFile, accounts: List<UsenetAccount>, budget: Int, limit: Int) : this(file, accounts, budget, limit, ::NntpClient)
+
     private val tiers = serverTiers(accounts)
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
@@ -19,9 +27,14 @@ class UsenetStream(private val file: NzbFile, accounts: List<UsenetAccount>, pri
     private val recycled = ArrayDeque<ByteArray>()
     private val busy = HashSet<Int>()
     private val tried = HashMap<Int, MutableSet<String>>()
+    /** Accounts whose failure on an article was a broken connection, not a missing article, and the rounds they were given. */
+    private val broken = HashMap<Int, MutableSet<String>>()
+    private val rounds = HashMap<Int, Int>()
     private val errors = HashMap<Int, IOException>()
     private val clients = HashSet<NntpClient>()
     private val connections = HashMap<String, Int>()
+    /** An account that refused one more connection keeps to those it has, until the time given. */
+    private val refused = HashMap<String, Pair<Int, Long>>()
     val playerBytes = budget / 2
     private val ceiling = minOf(limit.coerceIn(1, UsenetAccount.MAX_CONNECTIONS),
         tiers.flatten().sumOf { it.connections }, file.segments.size)
@@ -51,6 +64,11 @@ class UsenetStream(private val file: NzbFile, accounts: List<UsenetAccount>, pri
         }
     }
 
+    private fun allowed(account: UsenetAccount): Int {
+        val (cap, until) = refused[account.id] ?: return account.connections
+        return if (System.nanoTime() - until < 0) minOf(cap, account.connections) else account.connections
+    }
+
     private fun wanted(index: Int) = index == tail || index in cursor until cursor + window
 
     // One slot can visit several servers. A low-memory device can still reach every backup.
@@ -66,7 +84,7 @@ class UsenetStream(private val file: NzbFile, accounts: List<UsenetAccount>, pri
                 val attempted = tried[i].orEmpty()
                 val tier = tiers.firstOrNull { servers -> servers.any { it.id !in attempted } } ?: continue
                 val account = current?.takeIf { it in tier && it.id !in attempted }
-                    ?: tier.filter { it.id !in attempted && connections.getOrDefault(it.id, 0) < it.connections }
+                    ?: tier.filter { it.id !in attempted && connections.getOrDefault(it.id, 0) < allowed(it) }
                         .minByOrNull { connections.getOrDefault(it.id, 0) } ?: continue
                 if (current != account) {
                     if (current != null) connections[current.id] = connections.getValue(current.id) - 1
@@ -101,15 +119,17 @@ class UsenetStream(private val file: NzbFile, accounts: List<UsenetAccount>, pri
                     continue
                 }
                 val (index, account) = job
+                var connected = client != null && account == current
                 if (account != current) {
                     disconnect()
                     current = account
                 }
                 try {
-                    val connection = client ?: NntpClient(account).also { c ->
+                    val connection = client ?: newClient(account).also { c ->
                         client = c
                         lock.withLock { if (closed) return; clients += c }
                         c.connect()
+                        connected = true
                     }
                     val bytes = lock.withLock {
                         if (closed || !wanted(index)) null
@@ -138,18 +158,20 @@ class UsenetStream(private val file: NzbFile, accounts: List<UsenetAccount>, pri
                         if (!closed && wanted(index)) {
                             cache[index] = if (size == bytes.size) bytes else bytes.copyOf(size)
                         }
-                        tried.remove(index)
+                        forget { it == index }
                         if (wanted(index)) target = demand(target, cache.size, window, slots)
                     }
                 } catch (e: Exception) {
                     if (e !is ArticleMissing) disconnect()
                     lock.withLock {
-                        if (wanted(index)) {
-                            val attempted = tried.getOrPut(index) { HashSet() }
-                            attempted += account.id
-                            if (tiers.all { tier -> tier.all { it.id in attempted } }) {
-                                errors[index] = if (e is ArticleMissing) e else NntpException("Usenet download failed")
-                            }
+                        val others = connections.getValue(account.id) - 1
+                        if (!connected && others > 0) {
+                            // Over the server's own limit, or a passing fault: the article is not to blame.
+                            refused[account.id] = others to System.nanoTime() + REFUSED_NANOS
+                            connections[account.id] = others
+                            current = null
+                        } else if (wanted(index)) {
+                            failed(index, account, e)
                         }
                     }
                 } finally {
@@ -159,6 +181,33 @@ class UsenetStream(private val file: NzbFile, accounts: List<UsenetAccount>, pri
         } finally {
             disconnect()
         }
+    }
+
+    /** Every account gets its turn; those that only lost the connection get a few more. Called with the lock held. */
+    private fun failed(index: Int, account: UsenetAccount, e: Exception) {
+        val attempted = tried.getOrPut(index) { HashSet() }
+        attempted += account.id
+        if (e is IOException && e !is ArticleMissing) broken.getOrPut(index) { HashSet() } += account.id
+        if (tiers.any { tier -> tier.any { it.id !in attempted } }) return
+        val again = broken.remove(index)
+        val round = rounds.getOrDefault(index, 0)
+        if (again == null || round == RETRY_MS.size) {
+            errors[index] = if (e is ArticleMissing) e else NntpException("Usenet download failed")
+            return
+        }
+        rounds[index] = round + 1
+        // The article stays busy meanwhile, so no other worker picks it up early.
+        val until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(RETRY_MS[round])
+        while (!closed) {
+            val left = until - System.nanoTime()
+            if (left <= 0) break
+            changed.awaitNanos(left)
+        }
+        attempted -= again
+    }
+
+    private fun forget(which: (Int) -> Boolean) {
+        for (keys in listOf(errors.keys, tried.keys, broken.keys, rounds.keys)) keys.removeAll(which)
     }
 
     private fun awaitPart(index: Int, cancelled: () -> Boolean): ByteArray {
@@ -191,8 +240,7 @@ class UsenetStream(private val file: NzbFile, accounts: List<UsenetAccount>, pri
                 }
             }
             target = demand(target, cache.size, window, slots)
-            errors.keys.removeAll { !wanted(it) }
-            tried.keys.removeAll { !wanted(it) }
+            forget { !wanted(it) }
             changed.signalAll()
         }
         val bytes = cache[index] ?: awaitPart(index, cancelled)
@@ -213,6 +261,12 @@ class UsenetStream(private val file: NzbFile, accounts: List<UsenetAccount>, pri
             clients.toList().also { clients.clear() }
         }
         active.forEach { it.close() }
+    }
+
+    private companion object {
+        /** Waits before trying a broken connection again. */
+        val RETRY_MS = longArrayOf(250, 1_000, 3_000)
+        val REFUSED_NANOS = TimeUnit.SECONDS.toNanos(30)
     }
 }
 

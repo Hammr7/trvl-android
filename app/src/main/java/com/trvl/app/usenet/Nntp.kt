@@ -12,7 +12,7 @@ class ArticleMissing : IOException("Article unavailable")
 class NntpException(message: String) : IOException(message)
 
 /** One worker owns the connection. Closing the transport also interrupts an outstanding TLS read. */
-internal class NntpClient(private val server: UsenetAccount) : AutoCloseable {
+internal open class NntpClient(private val server: UsenetAccount) : AutoCloseable {
     private val transport = Socket()
     private lateinit var secure: SSLSocket
     private lateinit var input: InputStream
@@ -21,7 +21,7 @@ internal class NntpClient(private val server: UsenetAccount) : AutoCloseable {
     private var offset = 0
     private var limit = 0
 
-    fun connect() {
+    open fun connect() {
         require(server.isComplete)
         transport.soTimeout = 45_000
         transport.connect(InetSocketAddress(server.host, server.port), 15_000)
@@ -53,7 +53,7 @@ internal class NntpClient(private val server: UsenetAccount) : AutoCloseable {
     }
 
     // BODY by message ID does not require selecting a newsgroup.
-    fun fetch(segment: NzbSegment, output: ByteArray): DecodedPart {
+    open fun fetch(segment: NzbSegment, output: ByteArray): DecodedPart {
         require(validArticleId(segment.messageId))
         when (request("BODY", segment.messageId)) {
             222 -> Unit

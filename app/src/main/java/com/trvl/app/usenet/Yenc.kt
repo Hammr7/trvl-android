@@ -43,7 +43,8 @@ internal class YencDecoder(private val output: ByteArray) {
                     if (checksum != null) {
                         val crc = CRC32()
                         crc.update(output, 0, written)
-                        require(checksum.length == 8 && checksum.toLong(16) == crc.value)
+                        // Some posters drop the leading zeros.
+                        require(checksum.length in 1..8 && checksum.toLong(16) == crc.value)
                     }
                     complete = true
                 }
