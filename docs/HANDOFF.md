@@ -10,10 +10,10 @@ This temporary checklist covers the work since 0.1.7.
 - Use the phone and TV emulators for debug and performance builds. Only install production-signed releases on the
   physical Streamer with the user's approval. Never uninstall to resolve a signing mismatch.
 
-## Repository snapshot at e69345d
+## Repository snapshot (2026-12-21)
 
-Last release: 0.1.7 (`v0.1.7`, versionCode 8). Everything since then is on `main`, unreleased, untagged and **not
-pushed**. The version is 0.2.1 (versionCode 10), without Trakt.
+Last release: 0.2.0 (`v0.2.0`, versionCode 9). `main` is at 0.2.1 (versionCode 10), without Trakt: **not tagged, not
+pushed**, installed on the user's TV to try.
 
 | Branch | Worktree | State |
 |---|---|---|
