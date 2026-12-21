@@ -373,7 +373,8 @@ fun PlayerControls(
                         )
                     }
                     Row(Modifier.padding(top = Tokens.s2), verticalAlignment = Alignment.CenterVertically) {
-                        ControlButton(Icons.Rounded.ArrowBack, stringResource(R.string.back), onClick = onBack)
+                        // Touch only: a TV remote has its own Back key.
+                        if (!com.trvl.app.ui.isTv()) ControlButton(Icons.Rounded.ArrowBack, stringResource(R.string.back), onClick = onBack)
                         Spacer(Modifier.weight(1f))
                         ControlButton(Icons.Rounded.Replay10, null) { seekBy(-SEEK_STEP_MS); touched++ }
                         Spacer(Modifier.width(Tokens.s2))
