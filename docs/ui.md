@@ -158,6 +158,26 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   handover also stays paused if it was. The new engine gets its own MediaSession and MPV's stream is closed.
   The Engine row says why: "ExoPlayer 1.x (HDR: always ExoPlayer)", "MPV … (the other engine could not start this file)".
 
+- **Screen refresh rate** (`player/FrameRate.kt`, `UserPrefs.matchFrameRate`, Settings → Playback and the phone page,
+  TVs only, **off by default**: the TV goes black 1–2 s per switch). On, the screen runs at the video's rate:
+  - Which mode: same resolution always; the current one if the video already fits it (30 fps at 60 Hz stays), else the
+    exact rate, else its lowest whole multiple (25 → 50, 23.976 → 47.952/119.88). 23.976 and 24 are different rates
+    (tolerance 0.05 %). Nothing fits: no switch. The rule is `modeFor`, unit-tested.
+  - Which rate: the catalog's `mediainfo` `video.fps` (`PlayRequest.fps`); otherwise `player/FrameRateProbe.kt` opens
+    the link before the player and reads MKV's DefaultDuration or MP4's average, else measures the first ~4 s of frames
+    (at most 8 s or 32 MB). Only standard rates count; anything else plays without switching.
+  - When: `ScreenRateGate` in `PlayScreen.kt`, **before any engine is created**, over the title's backdrop. The engine
+    starts once Android reports the new mode plus 2 s (Android's advice; HDMI audio may be away until then), or after
+    5 s without a switch, and then the request is withdrawn. So the rule is the same for both engines and an engine
+    handover keeps the mode. OK or a media key pauses meanwhile and leaving the app too: the video starts paused.
+  - Back to the original: when the player route closes (Back, the end of autoplay, leaving an error screen) and while
+    the app is in the background (asked again on return, paused). The next episode replaces the route without closing
+    it, so the same rate doesn't switch again; an unknown or unmatched one goes back to the original first.
+  - `preferredDisplayModeId`, not `Surface.setFrameRate`: Android recommends it when a heavy (HDMI) switch is wanted;
+    `setFrameRate` only does those if the user also turned on the system's "Match content frame rate", and needs an
+    engine's surface. With the setting on, Media3's own `setFrameRate` is turned off so they can't disagree.
+  - Log: `adb logcat -s trvl.display`; the info panel's Display row shows the mode in use.
+
 - Subtitle style: Replayer's options and defaults (size 50-200 %, font, text colour and opacity, box colour and
   opacity; 100 %, default font, white, black at 50 %), `data/SubtitleStyle.kt`, stored by `UserPrefs.subtitleStyle`.
   The editor (`ui/SubtitleStyleEditor.kt`: one step row per option, Left/Right or the arrows, Reset) is shown in

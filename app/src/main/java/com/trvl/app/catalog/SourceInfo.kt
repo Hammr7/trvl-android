@@ -61,7 +61,7 @@ object SourceInfo {
         return if (atmos) "$name Atmos" else name
     }
 
-    class Probe(val audioLanguages: List<String>, val channels: Int?, val videoCodec: String?)
+    class Probe(val audioLanguages: List<String>, val channels: Int?, val videoCodec: String?, val fps: Double?)
 
     /** The catalog's ffprobe summary, or null for `{}` / anything unreadable. */
     fun probe(mediainfo: String): Probe? {
@@ -72,7 +72,8 @@ object SourceInfo {
             .distinct()
         val channels = audio?.optJSONObject(0)?.optInt("channels", 0)?.takeIf { it > 0 }
         val video = o.optJSONObject("video")?.optString("codec").orEmpty().lowercase().ifEmpty { null }
-        if (langs.isEmpty() && channels == null && video == null) return null
-        return Probe(langs, channels, video)
+        val fps = o.optJSONObject("video")?.optDouble("fps")?.takeIf { it > 0 }
+        if (langs.isEmpty() && channels == null && video == null && fps == null) return null
+        return Probe(langs, channels, video, fps)
     }
 }

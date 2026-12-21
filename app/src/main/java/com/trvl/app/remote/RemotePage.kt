@@ -140,6 +140,10 @@ object RemotePage {
             select(pb.volumeBoostOptions.map(v => [v, v + ' %']), pb.volumeBoost, v => save({playback: {volumeBoost: Number(v)}})),
             el('label', {}, 'Dolby Vision perfil 7'),
             check('Convertir a 8.1 si hace falta', pb.dolbyVisionConvert, v => save({playback: {dolbyVisionConvert: v}})),
+            ...(pb.matchFrameRate === undefined ? [] : [
+              el('label', {}, 'Frecuencia de la pantalla (la TV se queda en negro 1–2 s en cada cambio)'),
+              check('Igualar a la del vídeo', pb.matchFrameRate, v => save({playback: {matchFrameRate: v}})),
+            ]),
           ));
 
           const sb = doc.subtitles, o = sb.options;

@@ -77,6 +77,11 @@ class UserPrefs(private val sp: SharedPreferences) {
         get() = sp.getBoolean("dv_convert", true)
         set(v) = put { putBoolean("dv_convert", v) }
 
+    /** TVs only: switch the screen to the video's refresh rate while it plays (player/FrameRate.kt). */
+    var matchFrameRate: Boolean
+        get() = sp.getBoolean("match_frame_rate", false)
+        set(v) = put { putBoolean("match_frame_rate", v) }
+
     /** Update the catalog about once a day in the background (Wi-Fi, battery not low). */
     var backgroundSync: Boolean
         get() = sp.getBoolean("background_sync", true)

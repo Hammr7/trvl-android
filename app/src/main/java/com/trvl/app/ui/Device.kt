@@ -15,12 +15,12 @@ val LocalStatusInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
 val LocalNavInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 @Composable
-fun isTv(): Boolean {
-    val context = androidx.compose.ui.platform.LocalContext.current
+fun isTv(): Boolean = isTv(androidx.compose.ui.platform.LocalContext.current)
+
+fun isTv(context: android.content.Context): Boolean =
     // Once per process: it's a system-service call, and every card asks.
-    return tvDevice ?: ((context.getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType ==
+    tvDevice ?: ((context.getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType ==
         android.content.res.Configuration.UI_MODE_TYPE_TELEVISION).also { tvDevice = it }
-}
 
 private var tvDevice: Boolean? = null
 

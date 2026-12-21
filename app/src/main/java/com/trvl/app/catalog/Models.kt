@@ -109,6 +109,8 @@ data class Source(
     val channels: Int? = null,
     /** "hevc", "h264", "av1"… when known. */
     val videoCodec: String? = null,
+    /** Frames per second as the catalog has it (not checked), when known. */
+    val fps: Double? = null,
     val season: Int? = null,
     val episode: Int? = null,
 )
