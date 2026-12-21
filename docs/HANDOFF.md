@@ -1,31 +1,27 @@
 # Handoff: work in progress towards 0.2.0
 
 State on 2026-12-21, for an AI agent continuing this work. Temporary: delete it once 0.2.0 is out. Lasting rules live in
-`CLAUDE.md` (authoritative; an untracked `AGENTS.md` in the checkout is an older copy) and `docs/ui.md`. The versions on
-`feat/player-integration` are newer than the ones on `main`: read those for anything about the player.
+`CLAUDE.md` (authoritative; an untracked `AGENTS.md` in the checkout is an older copy) and `docs/ui.md`.
 
 ## Where things are
 
-Last release: 0.1.7 (`v0.1.7`, versionCode 8). Everything below is unreleased and **not pushed**; `main` is 4 commits
-ahead of `origin/main`, plus the one adding this file.
+Last release: 0.1.7 (`v0.1.7`, versionCode 8). Everything since then is on `main`, unreleased, untagged and **not
+pushed**. The version number is still 0.1.7.
 
 | Branch | Worktree | State |
 |---|---|---|
-| `main` | `trvl-android` | Quality labels, debug keys and catalog seeding, catalog import from the site's address |
-| `feat/player-integration` | `../trvl-android-integration` | **All player work merged, head `fecb318`.** Contains `main` up to `8358c04` |
+| `main` | `trvl-android` | All finished work, including the player features below |
 | `feat/trakt-sync` | `../trvl-android-trakt` | Trakt, **in progress**: uncommitted work, no commits yet (branched at `7393249`) |
 
-Already merged into `feat/player-integration`, so nothing is left to take from them: the worktrees `zoom`, `boost`,
-`session`, `libass`, `dv7`, `mpv`, `engine-choice`, `mpv-boost`, `mpv-datasource`, `infopanel` and `framerate`. Do not
-remove worktrees or branches without the user's explicit yes.
+The player feature branches and their worktrees were merged and removed.
 
-In `feat/player-integration`:
+On `main` since 0.1.7, besides quality labels, debug keys and importing the catalog from the site's address:
 - Two engines behind Media3's `Player`: ExoPlayer (default) and MPV (experimental). HDR and Dolby Vision always play on
   ExoPlayer. If one engine can't start a file, or ExoPlayer can't decode its video, the other tries once.
 - MPV reads through the app's own data source (`trvl://`, Rust shim `native/mpvstream`).
 - Dolby Vision profile 7 → 8.1 (`native/dovi`), styled ASS subtitles (libass), MediaSession, volume boost
   (100/125/150 %), zoom modes (Fit, Zoom, Cinema, Stretch), refresh rate matching ("24p").
-- libmpv makes the app GPL-3.0-or-later: `LICENSE` and the notices screen are in the branch.
+- libmpv makes the app GPL-3.0-or-later: `LICENSE` and the notices screen are in.
 
 ## Decisions already made by the user
 
@@ -44,7 +40,7 @@ In `feat/player-integration`:
 
 ## Tested so far
 
-On the merged branch, on emulators:
+On emulators:
 
 | | Result |
 |---|---|
@@ -54,13 +50,13 @@ On the merged branch, on emulators:
 | TV: media key play/pause | Acts once |
 | MediaSession title | Published on both devices |
 | TV: Settings → Playback | New options shown, 24p off |
-| First launch with only the site's address in `trvl.catalog.zip` | Catalog imported (tested on `main`) |
+| First launch with only the site's address in `trvl.catalog.zip` | Catalog imported |
+| TV, release-speed build (R8, `-Ptrvl.perf=true`) | Starts and plays on ExoPlayer; MPV and Dolby Vision not tried on it |
 
 On the Streamer, with an earlier merged build: a Dolby Vision profile 7 file is converted and plays with picture. Which
 HDR mode the TV entered was not checked.
 
-Unit tests, lint and `assembleDebug` pass at `fecb318`. `assembleRelease` last passed on the two sides before that merge,
-not after it.
+Unit tests (134), lint, `assembleDebug` and `assembleRelease` pass on `main` (`90ef502`).
 
 ## Remaining work
 
@@ -75,22 +71,22 @@ not after it.
    Already confirmed in Trakt's docs: OAuth on `auth.trakt.tv`, data on `api.trakt.tv`, 7-day access tokens, single-use
    refresh tokens, 1 write per second, and a required "not endorsed or certified by Trakt" notice.
 2. **The user must create the Trakt app** at developer.trakt.tv and add the client ID. Real linking can't be tested before.
-3. Merge `main` and `feat/trakt-sync` into `feat/player-integration`. Expect overlaps in Settings, the phone page and
-   the player.
+3. Merge `main` into `feat/trakt-sync`, check it there, then fast-forward `main`. Expect overlaps in Settings, the phone
+   page and the player (24p landed after Trakt branched).
 4. Finish the emulator tests:
    - MPV → ExoPlayer handover for an HDR file started from Continue watching, keeping position, zoom, speed and pause
    - styled subtitles; next-episode autoplay on both engines
    - every new option from the phone page
    - pressing Back while MPV is still connecting on a slow network (must not freeze)
    - playback with 24p switched on where the display has a single mode (must start normally)
-   - the release build (R8 with Rust, JNI and reflection)
+   - MPV and the Dolby Vision conversion on the release build (R8 with JNI and reflection)
 5. Test on a real TV; the emulators can't do these:
    - 24p: right mode, no judder, length of the black screen, passthrough audio after the switch, restore on exit
    - HDR10, HLG and Dolby Vision output; Dolby and DTS passthrough on both engines
    - whether MPV decodes ordinary SDR files in hardware (not known yet)
    - boost by ear; MPV has no limiter, so 150 % may clip
-6. Fast-forward `main` to the integrated branch once the tests pass, bump to 0.2.0, build, tag. **Push only when the user
-   asks**, and ask then whether `main` goes too.
+6. Bump to 0.2.0, build and tag **only when the user asks**; the same goes for pushing, and ask then whether `main` goes
+   too.
 
 Known and not fixed:
 - On TV the translucent info panel covers the title.
