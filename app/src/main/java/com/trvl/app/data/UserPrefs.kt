@@ -82,6 +82,11 @@ class UserPrefs(private val sp: SharedPreferences) {
         get() = sp.getBoolean("match_frame_rate", false)
         set(v) = put { putBoolean("match_frame_rate", v) }
 
+    /** TVs: videos of 1080p or less go out at 1080p, so the TV upscales them instead of the player. */
+    var matchResolution: Boolean
+        get() = sp.getBoolean("match_resolution", false)
+        set(v) = put { putBoolean("match_resolution", v) }
+
     /** Update the catalog about once a day in the background (Wi-Fi, battery not low). */
     var backgroundSync: Boolean
         get() = sp.getBoolean("background_sync", true)

@@ -51,8 +51,22 @@ fun modeFor(fps: Double, current: ScreenMode, modes: List<ScreenMode>): ScreenMo
     return modes.filter { it.width == current.width && it.height == current.height && multiple(it) != null }.minByOrNull { multiple(it)!! }
 }
 
+const val FULL_HD_WIDTH = 1920
+const val FULL_HD_HEIGHT = 1080
+
 /**
- * Switches the screen's refresh rate to the video's (docs/ui.md, Player). One per activity, kept across episodes and
+ * [from], or the mode nearest to its rate, at the resolution to show the video in: 1920x1080 for one that fits in it
+ * ([fullHd]), so the TV does the upscaling, else the screen's own ([original]), which is never raised.
+ */
+fun sizedMode(fullHd: Boolean, from: ScreenMode, original: ScreenMode, modes: List<ScreenMode>): ScreenMode {
+    fun at(width: Int, height: Int) = (listOf(from) + modes).filter { it.width == width && it.height == height }
+        .minByOrNull { abs(it.refreshRate - from.refreshRate) }
+    val lower = if (fullHd && original.height > FULL_HD_HEIGHT) at(FULL_HD_WIDTH, FULL_HD_HEIGHT) else null
+    return lower ?: at(original.width, original.height) ?: original
+}
+
+/**
+ * Switches the screen's refresh rate and resolution to the video's (docs/ui.md, Player). One per activity, kept across episodes and
  * engines so the next video at the same rate doesn't switch again. Main thread only.
  */
 class DisplayRate(private val activity: Activity) {
@@ -72,18 +86,28 @@ class DisplayRate(private val activity: Activity) {
         return d.supportedModes.any { it.modeId != now.modeId && it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
     }
 
+    /** Whether the screen shows more than 1920x1080 and could show that. */
+    fun canShowFullHd(): Boolean {
+        val d = display ?: return false
+        return d.supportedModes.any { it.physicalWidth == FULL_HD_WIDTH && it.physicalHeight == FULL_HD_HEIGHT } &&
+            (wanted != 0 || d.mode.physicalHeight > FULL_HD_HEIGHT)
+    }
+
     /**
-     * Matches the screen to [fps], returning once it has settled, or gave up waiting. With null, or a rate the screen
+     * Matches the screen to [fps] and, for a [fullHd] video, to 1920x1080, in one switch, returning once it has settled, or gave up waiting. With null, or a rate the screen
      * can't show evenly, it goes back to the original mode if an earlier video changed it.
      */
-    suspend fun match(fps: Double?) {
+    suspend fun match(fps: Double?, fullHd: Boolean) {
         val d = display ?: return
         val now = d.mode
-        val target = fps?.let { f -> modeFor(f, now.toScreenMode(), d.supportedModes.map { it.toScreenMode() }) }
+        val modes = d.supportedModes.map { it.toScreenMode() }
+        val own = modes.firstOrNull { wanted != 0 && it.id == original } ?: now.toScreenMode()
+        val target = fps?.let { modeFor(it, sizedMode(fullHd, now.toScreenMode(), own, modes), modes) }
+            ?: sizedMode(fullHd, own, own, modes).takeIf { it.id != own.id }
         if (target == null && wanted == 0) return
         if (wanted == 0) original = now.modeId
         val expected = target?.id ?: original
-        Log.i(TAG, "video ${fps ?: "?"} fps, screen ${now.refreshRate} Hz → ${target?.refreshRate ?: "original"} (mode ${now.modeId} → $expected)")
+        Log.i(TAG, "video ${fps ?: "?"} fps, screen ${now.physicalHeight}p ${now.refreshRate} Hz → ${target?.let { "${it.height}p ${it.refreshRate}" } ?: "original"} (mode ${now.modeId} → $expected)")
         // Even when it is the current mode: the screen may still be on its way back from the previous video.
         request(target?.id ?: 0)
         if (now.modeId == expected) return

@@ -151,7 +151,8 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, di
     }
     val matchRate = com.trvl.app.ui.isTv() && com.trvl.app.ui.LocalPrefs.current.matchFrameRate
     // Also with the setting just turned off, when the previous episode left the screen changed.
-    var screenReady by remember { mutableStateOf(displayRate == null || !(matchRate || displayRate.changed)) }
+    val matchSize = com.trvl.app.ui.isTv() && com.trvl.app.ui.LocalPrefs.current.matchResolution
+    var screenReady by remember { mutableStateOf(displayRate == null || !(matchRate || matchSize || displayRate.changed)) }
     var startPaused by remember { mutableStateOf(false) }
     val l = link
     val e = error
@@ -173,7 +174,7 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, di
             PlaybackError(req.card, stringResource(R.string.debrid_missing), stringResource(R.string.debrid_missing_detail), stringResource(R.string.all_files), onRetry = onFiles)
         e != null -> PlaybackError(req.card, stringResource(R.string.playback_failed), resolveErrorText(e), onFiles = onFiles) { attempt++ }
         l == null -> Box(Modifier.fillMaxSize()) { TitleBackdrop(req.card); Box(Modifier.safeDrawingPadding()) { LoadingView(stringResource(R.string.resolving)) } }
-        !screenReady -> ScreenRateGate(req, l, displayRate!!, matchRate) { paused -> startPaused = paused; screenReady = true }
+        !screenReady -> ScreenRateGate(req, l, displayRate!!, matchRate, matchSize) { paused -> startPaused = paused; screenReady = true }
         else -> Player(req, l, startAt!!, startPaused, next, onDone, onFiles, onRestart = { at ->
             startAt = at; startPaused = false; link = null; attempt++
         }, onNext)
@@ -197,20 +198,22 @@ fun rememberDisplayRate(): DisplayRate? {
 }
 
 /**
- * Before any engine exists: finds the video's rate and matches the screen to it, so neither picture nor audio (whose
+ * Before any engine exists: finds the video's rate and size and matches the screen to it, so neither picture nor audio (whose
  * HDMI output may vanish during the switch) starts until it settles. Pausing here (OK or a media key) or leaving the
  * app makes the video start paused; Back closes the player as always.
  */
 @Composable
-private fun ScreenRateGate(req: PlayRequest, link: ResolvedLink, rate: DisplayRate, matchRate: Boolean, onReady: (paused: Boolean) -> Unit) {
+private fun ScreenRateGate(req: PlayRequest, link: ResolvedLink, rate: DisplayRate, matchRate: Boolean, matchSize: Boolean, onReady: (paused: Boolean) -> Unit) {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     var paused by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         // Started again on coming back to the app, so nothing opens in the background.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val fps = if (!matchRate || !rate.switchable()) null
-                else standardFrameRate(req.fps) ?: probeFrameRate(link)
-            rate.match(fps)
+            val known = standardFrameRate(req.fps)
+            val needRate = matchRate && rate.switchable()
+            val needSize = matchSize && rate.canShowFullHd()
+            val probed = if (needSize || needRate && known == null) probeVideo(link, needRate && known == null, needSize) else null
+            rate.match(if (needRate) known ?: probed?.fps else null, needSize && probed?.fullHd == true)
             onReady(paused)
         }
     }

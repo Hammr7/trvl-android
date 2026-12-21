@@ -181,6 +181,8 @@
     <string name="match_frame_rate">Frecuencia de la pantalla</string>
     <string name="match_frame_rate_help">Las películas a 24 fps se ven sin tirones. La TV se queda en negro 1–2 s en cada cambio, antes del vídeo y al cerrarlo.</string>
     <string name="match_frame_rate_on">Igualar a la del vídeo</string>
+    <string name="match_resolution">Resolución de la pantalla</string>
+    <string name="match_resolution_help">Los vídeos de 1080p o menos salen a 1080p y los amplía tu TV. Merece la pena si lo hace mejor que este dispositivo. La TV se queda en negro 1–2 s en cada cambio.</string>
     <string name="matching_screen">Ajustando la pantalla al vídeo…</string>
     <string name="matching_screen_paused">Ajustando la pantalla al vídeo… Empezará en pausa.</string>
     <string name="subtitles_help">Cómo se ven al reproducir.</string>

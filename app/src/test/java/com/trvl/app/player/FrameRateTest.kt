@@ -50,6 +50,21 @@ class FrameRateTest {
         assertNull(modeFor(film, at60, listOf(at60, ScreenMode(20, 1920, 1080, 23.976025))))
     }
 
+    @Test
+    fun fullHdVideoGoesOutAtFullHd() {
+        val hd60 = ScreenMode(20, 1920, 1080, 60.0)
+        val hdFilm = ScreenMode(21, 1920, 1080, 23.976025)
+        val modes = tv + hd60 + hdFilm
+        assertEquals("rate unknown or not matched", hd60, sizedMode(true, at60, at60, modes))
+        assertEquals("both in one switch", hdFilm, modeFor(film, sizedMode(true, at60, at60, modes), modes))
+        assertEquals("next episode, the same", hdFilm, modeFor(film, sizedMode(true, hdFilm, at60, modes), modes))
+        assertEquals("then a 4K one", 8, modeFor(film, sizedMode(false, hdFilm, at60, modes), modes)!!.id)
+        assertEquals("4K stays", at60, sizedMode(false, at60, at60, modes))
+        assertEquals("no such mode", at60, sizedMode(true, at60, at60, tv))
+        val hdOnly = ScreenMode(30, 1280, 720, 60.0)
+        assertEquals("never raised", hdOnly, sizedMode(true, hdOnly, hdOnly, modes + hdOnly))
+    }
+
     /** Times as MKV stores them (whole milliseconds), in decoding order: each P frame before its two B frames. */
     private fun mkvTimes(fps: Double, frames: Int) =
         (0 until frames).map { if (it % 3 == 0) it else if (it % 3 == 1) it + 1 else it - 1 }.map { Math.round(it * 1000 / fps) * 1000 }

@@ -61,7 +61,7 @@ background. `danger` only for errors and risky settings. Text: `textPrimary`, `t
 
 ## Focus (D-pad)
 - Everything is reachable with the arrow keys. Cards and rows use `Modifier.focusCard` / `focusRow` (white ring, slight
-  zoom, soft glow). Chips are always `SelectChip` (focused = white with black text, selected = accent fill, otherwise
+  zoom, soft glow). Chips are always `SelectChip` (focused = white with black text, selected = accent fill and a tick, which still shows it under focus, otherwise
   outline), never Material `FilterChip`. TV buttons are `TvButton` / `TvOutlinedButton`. Error views focus Retry; playback errors also offer
   Files, the title's other files.
 - Left from the content's left edge returns to the rail, on every tab; entering the rail lands on the selected tab.
@@ -148,7 +148,7 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   no limiter: mpv applies its volume after any user audio filter, so a limiter can't follow it; at +5.8 dB at most
   loud peaks may clip.
   It only acts on PCM the app outputs: when the audio sink is configured for an encoded format
-  (`AudioRoute.bitstream` on ExoPlayer, mpv's `audio-out-params/format` = `spdif-*` on MPV) the button is disabled
+  (`AudioRoute.bitstream` on ExoPlayer; MPV decodes everything) the button is disabled
   and its label reads "Vol. passthrough"; if the device refuses the effect it reads "Vol. unavailable". Never shown as active when it can't act.
 
 - Subtitle delay: a row at the bottom of the player's subtitles menu (label and value, −/+ buttons in 100 ms steps,
@@ -197,6 +197,12 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
     engine's surface. With the setting on, Media3's own `setFrameRate` is turned off so they can't disagree.
   - Log: `adb logcat -s trvl.display`; the info panel's Display row shows the mode in use.
 
+- **Screen resolution** (`UserPrefs.matchResolution`, same places, TVs only, **off by default**): a video that fits in
+  1920x1080 (720p and SD too) goes out at 1080p, so the TV upscales it. Same gate, same single switch as the refresh rate,
+  and it works without it (then the rate stays the nearest to the screen's own). The size is read from the file by the
+  same probe, never from the catalog's label. 4K, an unknown size, or a screen at 1080p or less: no change. Rule: `sizedMode`.
+- MPV draws at its surface's size, and a TV lays the app out at 1080p, so `MpvEngine` gives a video larger than
+  that a surface of the screen's real pixels, and a smaller one none (enlarged by mpv to 4K, 1080p fell to 8 a second). Measured on the Streamer: 4K at 24 fps drops nothing; at 60 fps it shows about 27 (15 on a 1080p surface). ExoPlayer needs nothing: the decoder's own buffers go to the screen.
 - Subtitle style: Replayer's options and defaults (size 50-200 %, font, text colour and opacity, box colour and
   opacity; 100 %, default font, white, black at 50 %), `data/SubtitleStyle.kt`, stored by `UserPrefs.subtitleStyle`.
   The editor (`ui/SubtitleStyleEditor.kt`: one step cell per option, Reset) is 3 rows of 2 from

@@ -28,22 +28,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** What the start of the file says: the standard frame rate, and whether the picture fits in 1920x1080. Null: unknown. */
+data class ProbedVideo(val fps: Double?, val fullHd: Boolean?)
+
 /**
- * The video's frame rate read from the start of the file, before any engine opens it: what the container declares
+ * The video's frame rate ([rate]) and size ([size]), as asked, read from the start of the file, before any engine opens it: what the container declares
  * (Media3 reads it from MP4 but drops MKV's), else the spacing of the first seconds of frames. Null when it can't be
  * told in [LIMIT_MS] or [LIMIT_BYTES]. A Usenet file is read through the stream the engine then plays from.
  */
 @OptIn(UnstableApi::class)
-internal suspend fun probeFrameRate(link: ResolvedLink): Double? {
+internal suspend fun probeVideo(link: ResolvedLink, rate: Boolean, size: Boolean): ProbedVideo? {
     val source = link.usenet?.let { UsenetDataSource(it) }
         ?: videoHttpFactory().setConnectTimeoutMs(SOCKET_TIMEOUT_MS).setReadTimeoutMs(SOCKET_TIMEOUT_MS).createDataSource()
     // The probe checks its own deadline between reads; this one also ends a read that never comes back (a missing article).
-    return withTimeoutOrNull(LIMIT_MS + 1_000) { runInterruptible(Dispatchers.IO) { probe(link.url, source) } }
+    return withTimeoutOrNull(LIMIT_MS + 1_000) { runInterruptible(Dispatchers.IO) { probe(link.url, source, rate, size) } }
 }
 
 @OptIn(UnstableApi::class)
-private fun probe(url: String, source: DataSource): Double? = try {
-    Probe(url, source).run()
+private fun probe(url: String, source: DataSource, rate: Boolean, size: Boolean): ProbedVideo? = try {
+    Probe(url, source, rate, size).run()
 } catch (e: Exception) {
     // The engine opens the same link next and reports what is wrong with it. The message could hold the URL.
     Log.w("trvl.display", "frame rate not read: ${e.javaClass.simpleName}")
@@ -57,17 +60,18 @@ private const val SOCKET_TIMEOUT_MS = 4_000
 private const val ENOUGH_US = 4_500_000L
 
 @OptIn(UnstableApi::class)
-private class Probe(url: String, private val source: DataSource) : ExtractorOutput {
+private class Probe(url: String, private val source: DataSource, private val needRate: Boolean, private val needSize: Boolean) : ExtractorOutput {
     private val uri = url.toUri()
     private val deadline = System.nanoTime() + LIMIT_MS * 1_000_000
     private var declared: Double? = null
+    private var fullHd: Boolean? = null
     private var videoTrack: Int? = null
     private val times = mutableListOf<Long>()
     private var firstUs = Long.MAX_VALUE
     private var lastUs = Long.MAX_VALUE
     private var received = 0L
 
-    fun run(): Double? {
+    fun run(): ProbedVideo? {
         val extractors = arrayOf<Extractor>(MkvRate()) + DefaultExtractorsFactory().createExtractors()
         try {
             var input = open(0)
@@ -84,7 +88,7 @@ private class Probe(url: String, private val source: DataSource) : ExtractorOutp
         } finally {
             source.close()
         }
-        return standardFrameRate(declared) ?: frameRateOf(times)
+        return ProbedVideo(standardFrameRate(declared) ?: frameRateOf(times), fullHd)
     }
 
     private class Enough : IOException()
@@ -93,7 +97,8 @@ private class Probe(url: String, private val source: DataSource) : ExtractorOutp
         val length = source.open(DataSpec.Builder().setUri(uri).setPosition(position).build())
         // Checked on every network read, so a long stretch without frames (fonts attached to an MKV) can't hold playback up.
         val reader = DataReader { buffer, offset, size ->
-            if (standardFrameRate(declared) != null || lastUs - firstUs >= ENOUGH_US || received >= LIMIT_BYTES || System.nanoTime() >= deadline) throw Enough()
+            val rateDone = !needRate || standardFrameRate(declared) != null || lastUs - firstUs >= ENOUGH_US
+            if (rateDone && (!needSize || fullHd != null) || received >= LIMIT_BYTES || System.nanoTime() >= deadline) throw Enough()
             source.read(buffer, offset, size).also { if (it > 0) received += it }
         }
         return DefaultExtractorInput(reader, position, if (length == C.LENGTH_UNSET.toLong()) length else position + length)
@@ -111,7 +116,10 @@ private class Probe(url: String, private val source: DataSource) : ExtractorOutp
         if (type != C.TRACK_TYPE_VIDEO || (videoTrack ?: id) != id) return DiscardingTrackOutput()
         videoTrack = id
         return object : TrackOutput by DiscardingTrackOutput() {
-            override fun format(format: Format) { if (format.frameRate > 0) declared = format.frameRate.toDouble() }
+            override fun format(format: Format) {
+                if (format.frameRate > 0) declared = format.frameRate.toDouble()
+                if (format.width > 0 && format.height > 0) fullHd = format.width <= FULL_HD_WIDTH && format.height <= FULL_HD_HEIGHT
+            }
             override fun sampleMetadata(timeUs: Long, flags: Int, size: Int, offset: Int, cryptoData: TrackOutput.CryptoData?) {
                 if (times.isEmpty()) { firstUs = timeUs; lastUs = timeUs }
                 times += timeUs

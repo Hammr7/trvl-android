@@ -183,6 +183,8 @@
     <string name="match_frame_rate">Screen refresh rate</string>
     <string name="match_frame_rate_help">Shows 24 fps films without judder. The TV goes black for 1–2 s when it switches, before the video and after closing it.</string>
     <string name="match_frame_rate_on">Match the video</string>
+    <string name="match_resolution">Screen resolution</string>
+    <string name="match_resolution_help">Videos of 1080p or less go out at 1080p and your TV upscales them. Worth it if it does that better than this device. The TV goes black for 1–2 s when it switches.</string>
     <string name="matching_screen">Matching the screen to the video…</string>
     <string name="matching_screen_paused">Matching the screen to the video… It will start paused.</string>
     <string name="subtitles_help">How they look while playing.</string>

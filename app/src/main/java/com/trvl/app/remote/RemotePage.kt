@@ -223,6 +223,8 @@ object RemotePage {
             ...(pb.matchFrameRate === undefined ? [] : [
               el('label', {}, 'Frecuencia de la pantalla (la TV se queda en negro 1–2 s en cada cambio)'),
               check('Igualar a la del vídeo', pb.matchFrameRate, v => save({playback: {matchFrameRate: v}})),
+              el('label', {}, 'Resolución de la pantalla (los vídeos de 1080p o menos los amplía la TV)'),
+              check('Igualar a la del vídeo', pb.matchResolution, v => save({playback: {matchResolution: v}})),
             ]),
           ));
 

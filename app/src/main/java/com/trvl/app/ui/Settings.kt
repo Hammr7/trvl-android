@@ -268,6 +268,11 @@ private fun PlaybackSection() {
                 SelectChip(stringResource(R.string.match_frame_rate_on), prefs.matchFrameRate, { prefs.matchFrameRate = !prefs.matchFrameRate })
             }
         }
+        if (isTv()) SettingRow(stringResource(R.string.match_resolution), stringResource(R.string.match_resolution_help)) {
+            Chips {
+                SelectChip(stringResource(R.string.match_frame_rate_on), prefs.matchResolution, { prefs.matchResolution = !prefs.matchResolution })
+            }
+        }
     }
 }
 
