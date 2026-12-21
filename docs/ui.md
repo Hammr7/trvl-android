@@ -183,7 +183,7 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
     exact rate, else its lowest whole multiple (25 → 50, 23.976 → 47.952/119.88). 23.976 and 24 are different rates
     (tolerance 0.05 %). Nothing fits: no switch. The rule is `modeFor`, unit-tested.
   - Which rate: the catalog's `mediainfo` `video.fps` (`PlayRequest.fps`); otherwise `player/FrameRateProbe.kt` opens
-    the link before the player and reads MKV's DefaultDuration or MP4's average, else measures the first ~4 s of frames
+    the link (or the Usenet file, through the same stream) before the player and reads MKV's DefaultDuration or MP4's average, else measures the first ~4 s of frames
     (at most 8 s or 32 MB). Only standard rates count; anything else plays without switching.
   - When: `ScreenRateGate` in `PlayScreen.kt`, **before any engine is created**, over the title's backdrop. The engine
     starts once Android reports the new mode plus 2 s (Android's advice; HDMI audio may be away until then), or after

@@ -7,6 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.DataReader
 import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.extractor.DefaultExtractorInput
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -19,17 +20,30 @@ import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.SubtitleParser
+import com.trvl.app.nebula.ResolvedLink
+import com.trvl.app.usenet.UsenetDataSource
 import java.io.EOFException
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The video's frame rate read from the start of the file, before any engine opens it: what the container declares
  * (Media3 reads it from MP4 but drops MKV's), else the spacing of the first seconds of frames. Null when it can't be
- * told in [LIMIT_MS] or [LIMIT_BYTES]. Blocking; an interrupt stops it.
+ * told in [LIMIT_MS] or [LIMIT_BYTES]. A Usenet file is read through the stream the engine then plays from.
  */
 @OptIn(UnstableApi::class)
-internal fun probeFrameRate(url: String): Double? = try {
-    Probe(url).run()
+internal suspend fun probeFrameRate(link: ResolvedLink): Double? {
+    val source = link.usenet?.let { UsenetDataSource(it) }
+        ?: videoHttpFactory().setConnectTimeoutMs(SOCKET_TIMEOUT_MS).setReadTimeoutMs(SOCKET_TIMEOUT_MS).createDataSource()
+    // The probe checks its own deadline between reads; this one also ends a read that never comes back (a missing article).
+    return withTimeoutOrNull(LIMIT_MS + 1_000) { runInterruptible(Dispatchers.IO) { probe(link.url, source) } }
+}
+
+@OptIn(UnstableApi::class)
+private fun probe(url: String, source: DataSource): Double? = try {
+    Probe(url, source).run()
 } catch (e: Exception) {
     // The engine opens the same link next and reports what is wrong with it. The message could hold the URL.
     Log.w("trvl.display", "frame rate not read: ${e.javaClass.simpleName}")
@@ -43,9 +57,8 @@ private const val SOCKET_TIMEOUT_MS = 4_000
 private const val ENOUGH_US = 4_500_000L
 
 @OptIn(UnstableApi::class)
-private class Probe(url: String) : ExtractorOutput {
+private class Probe(url: String, private val source: DataSource) : ExtractorOutput {
     private val uri = url.toUri()
-    private val source = videoHttpFactory().setConnectTimeoutMs(SOCKET_TIMEOUT_MS).setReadTimeoutMs(SOCKET_TIMEOUT_MS).createDataSource()
     private val deadline = System.nanoTime() + LIMIT_MS * 1_000_000
     private var declared: Double? = null
     private var videoTrack: Int? = null

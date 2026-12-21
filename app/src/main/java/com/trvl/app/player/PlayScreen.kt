@@ -209,7 +209,7 @@ private fun ScreenRateGate(req: PlayRequest, link: ResolvedLink, rate: DisplayRa
         // Started again on coming back to the app, so nothing opens in the background.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val fps = if (!matchRate || !rate.switchable()) null
-                else standardFrameRate(req.fps) ?: if (link.usenet != null) null else runInterruptible(Dispatchers.IO) { probeFrameRate(link.url) }
+                else standardFrameRate(req.fps) ?: probeFrameRate(link)
             rate.match(fps)
             onReady(paused)
         }

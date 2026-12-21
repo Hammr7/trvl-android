@@ -19,8 +19,8 @@ Pass the selected file as `PlayRequest.nzbFile` with a stable, non-secret releas
 Only that identifier is saved with the resume position. Ambiguous choices are presented again on resume. Never put passwords or article IDs in it.
 
 The screen owns one stream across engine changes. ExoPlayer and the MPV callback use the same
-random-access reader. HTTP prefetch, URL renewal and HTTP frame-rate probing are skipped for NZBs.
-A known frame rate can still be supplied. Existing Android version restrictions on MPV apply.
+random-access reader. HTTP prefetch and URL renewal are skipped for NZBs.
+The frame-rate probe (`player/FrameRateProbe.kt`) reads through that same stream before the engine opens it. Existing Android version restrictions on MPV apply.
 
 ## Servers and validation
 
