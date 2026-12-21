@@ -65,6 +65,9 @@ background. `danger` only for errors and risky settings. Text: `textPrimary`, `t
   outline), never Material `FilterChip`. TV buttons are `TvButton` / `TvOutlinedButton`. Error views focus Retry.
 - Left from the content's left edge returns to the rail, on every tab; entering the rail lands on the selected tab.
 - Coming back from a pushed screen, grids (`rememberFocusRestore()`) and Home restore the focused cell.
+- After a touch or a mouse click (a TV can get them too: Android Studio's device mirroring, a USB mouse) Android refuses
+  focus to buttons and cards until a key is pressed, so a one-off request is lost. Whatever must hold focus asks again
+  when `keyInput()` turns true: `FocusOnce` does, and so does the tabs' safety net, which parks focus on the rail.
 - Title cards have one secondary action set, opened by long press (touch) or long OK (remote): `PosterCard(onLongClick)`
   → `CardMenu`, drawn once by `App` (`ui/CardActions.kt`): mark watched / not watched (a series: every episode with
   files), add to / remove from My List and, while the title is in Continue watching, remove it from there. The title page has the first two as buttons.

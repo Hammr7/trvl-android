@@ -280,10 +280,19 @@ fun SelectChip(
     }
 }
 
-/** Asks for focus once [key] becomes true (content loaded). Ignored on touch-only screens. */
+/**
+ * True while the last input was a key, false after a touch (Android's touch mode). In touch mode no button or card can
+ * hold focus and every request for it fails, so what needs focus asks again once this turns true.
+ */
+@Composable
+fun keyInput(): Boolean =
+    androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
+
+/** Asks for focus once [ready] becomes true (content loaded), and again when keys take over from touch ([keyInput]). */
 @Composable
 fun FocusOnce(requester: FocusRequester, ready: Boolean) {
-    LaunchedEffect(ready) { if (ready) runCatching { requester.requestFocus() } }
+    val keys = keyInput()
+    LaunchedEffect(ready, keys) { if (ready && keys) runCatching { requester.requestFocus() } }
 }
 
 /** Focusable focus target for a list row: button-like inversion is for buttons; rows use the card ring. */
@@ -351,7 +360,7 @@ fun TextInput(
     /** Each increase opens the keyboard on this field, wherever focus is (Search's top-bar button). */
     openRequests: Int = 0,
 ) {
-    val dpad = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
+    val dpad = keyInput()
     val field = remember { FocusRequester() }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var editing by remember { mutableStateOf(false) }

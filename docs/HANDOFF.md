@@ -114,7 +114,6 @@ press only leaves that mode.
 7. Bump, build, tag and push **only when the user asks**.
 
 ## Known issues
-- TV Home was once left with nothing focused, arrows dead, until the app restarted (2026-12-21). Cause not known yet.
 - `MpvStream` reads a private field of libmpv-android 1.1.0: re-check it on every update of that library.
 - With 24p on, a file without a catalog frame rate is probed first, which delays its start.
 

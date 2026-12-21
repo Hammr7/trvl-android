@@ -314,9 +314,11 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
     }
     // Safety net for the D-pad: with nothing focused (right after launch, or when the focused item left the screen)
     // Compose's own search can land on a hidden tab, which refuses, and every key then does nothing. Park focus on the rail.
+    // Not after a touch, when nothing can take focus: then as soon as a key is pressed.
+    val keys = keyInput()
     var anyFocus by remember { mutableStateOf(true) }
-    LaunchedEffect(anyFocus, shown, wide) {
-        if (wide && shown && !anyFocus) {
+    LaunchedEffect(anyFocus, shown, wide, keys) {
+        if (keys && wide && shown && !anyFocus) {
             kotlinx.coroutines.delay(Tokens.FOCUS_RESCUE_MS)
             runCatching { currentTab.requestFocus() }
         }
