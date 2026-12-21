@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -74,7 +73,7 @@ private class SettingsPage(val title: String, val content: @Composable () -> Uni
 /**
  * Settings: catalog setup first (what to fill in before anything plays), then preferences, then about.
  * Phone: a list of buttons opening one section at a time (not enough width for tabs or a long scroll of
- * cards). Tablet and TV: tabs across the top, capped at 720 dp and left-aligned beside the rail.
+ * cards). Tablet and TV: tabs across the top, the cards from the rail to the right margin.
  */
 @Composable
 fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore) {
@@ -162,7 +161,7 @@ private fun TabbedSettings(pages: List<SettingsPage>, bottom: androidx.compose.u
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Tokens.s1),
             verticalArrangement = Arrangement.spacedBy(Tokens.s3),
-        ) { Box(Modifier.widthIn(max = 720.dp)) { Column(verticalArrangement = Arrangement.spacedBy(Tokens.s3)) { pages[selected].content() } } }
+        ) { pages[selected].content() }
     }
 }
 
