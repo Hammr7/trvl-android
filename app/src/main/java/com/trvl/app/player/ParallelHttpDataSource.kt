@@ -7,9 +7,21 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import com.trvl.app.BuildConfig
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.Collections
+
+/**
+ * The video HTTP connection both engines read through (ExoPlayer directly, mpv via [MpvStream]). Plain http is allowed
+ * here only: some hosts serve video without TLS (net/Http.kt refuses it everywhere else).
+ */
+@UnstableApi
+fun videoHttpFactory(): DefaultHttpDataSource.Factory = DefaultHttpDataSource.Factory()
+    .setUserAgent("trvl-android/${BuildConfig.VERSION_NAME}")
+    .setAllowCrossProtocolRedirects(true)
+    .setConnectTimeoutMs(15_000).setReadTimeoutMs(30_000)
 
 /**
  * Reads one HTTP file over several connections. Debrid servers cap each connection below a 4K remux's bitrate

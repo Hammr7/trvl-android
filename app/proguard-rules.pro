@@ -4,3 +4,9 @@
     private androidx.media3.extractor.ExtractorOutput extractorOutput;
     private final androidx.media3.common.util.ParsableByteArray subtitleSample;
 }
+# native/mpvstream calls these by name from mpv's threads (JNI_OnLoad looks them up); MpvStream reads MPVLib's private
+# nativeInstance by reflection (kept by libmpv's own rule above in its consumer proguard.txt).
+-keep class com.trvl.app.player.MpvStream {
+    static *** cb*(...);
+    private static native <methods>;
+}

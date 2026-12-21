@@ -1,0 +1,21 @@
+# JNI shim that gives libmpv a `trvl://` stream protocol (mpv_stream_cb_add_ro) whose callbacks read through the app's
+# own Media3 DataSource (player/MpvStream.kt). Built for Android by the app's Gradle build (cargo-ndk), like native/dovi.
+[package]
+name = "trvl_mpvstream"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+jni-sys = "=0.4.1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+opt-level = 3

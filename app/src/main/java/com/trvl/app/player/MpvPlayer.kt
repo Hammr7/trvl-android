@@ -40,8 +40,9 @@ import java.util.Base64
 
 /**
  * libmpv behind Media3's [Player] interface, so the controls, the next-episode card and (later) a MediaSession drive
- * it exactly as they drive ExoPlayer. mpv opens the URL itself (FFmpeg, one connection, its own RAM cache), renders
- * subtitles with libass, and outputs audio through AudioTrack.
+ * it exactly as they drive ExoPlayer. mpv reads the video through the app's own data source ([MpvStream], `trvl://`:
+ * parallel ranges, the same HTTP rules as ExoPlayer), demuxes with FFmpeg into its RAM cache, renders subtitles with
+ * libass, and outputs audio through AudioTrack.
  *
  * Threading: Media3 calls arrive on the main looper; mpv's events arrive on its own thread and are posted back.
  */
@@ -83,6 +84,8 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
 
     private var mediaItem: MediaItem? = null
     private var pendingUrl: String? = null
+    /** The `trvl://` URI mpv is playing (see [MpvStream]); never the real URL. */
+    private var streamUri: String? = null
     private var startMs = 0L
     private var surfaceReady = false
     private var loaded = false
@@ -123,6 +126,8 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
         opt("sub-font-provider", "none"); opt("sub-fonts-dir", fonts.path); opt("embeddedfonts", "yes")
         opt("sub-codepage", "auto")
         mpv.init()
+        // Fail closed: without the protocol mpv would have to open the URL itself, outside the app's HTTP rules.
+        check(MpvStream.register(mpv)) { "trvl:// stream protocol unavailable" }
         mpv.addObserver(this)
         for ((name, format) in OBSERVED) mpv.observeProperty(name, format)
         ContextCompat.registerReceiver(context, noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -143,8 +148,10 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
     private fun startPending() {
         val url = pendingUrl ?: return
         pendingUrl = null
+        MpvStream.forget(streamUri)
+        val uri = MpvStream.uriFor(url).also { streamUri = it }
         mpv.setPropertyBoolean("pause", !playWhenReady)
-        mpv.command(arrayOf("loadfile", url, "replace", "-1", "start=%.3f".format(java.util.Locale.ROOT, startMs / 1000.0)))
+        mpv.command(arrayOf("loadfile", uri, "replace", "-1", "start=%.3f".format(java.util.Locale.ROOT, startMs / 1000.0)))
     }
 
     /** Applies mpv properties (subtitle style, fit); bad values are mpv's to refuse, so failures are ignored. */
@@ -244,17 +251,20 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
     override fun eventEndFile(reason: Int, error: Int) {
         if (reason != MPVLib.MpvEndFileReason.MPV_END_FILE_REASON_ERROR) return
         main.post {
-            // Opening the URL failed (expired link, HTTP error, unreachable): a network error, so PlayScreen re-resolves.
+            // Opening the stream failed (expired link, HTTP error, unreachable): a network error, so PlayScreen re-resolves.
             val code = if (error == MPVLib.MpvError.MPV_ERROR_LOADING_FAILED) PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
                 else PlaybackException.ERROR_CODE_DECODING_FAILED
             fail(PlaybackException("mpv: ${mpvErrorName(error)}", null, code))
         }
     }
 
-    /** With keep-open, mpv stops on the last frame. Far from the end, the stream broke: a network error, not the end. */
+    /**
+     * With keep-open, mpv stops on the last frame. A read that failed (expired link, server error), or an end far from
+     * the duration, means the stream broke: a network error, so PlayScreen re-resolves; otherwise it is the end.
+     */
     private fun onEof() {
         val d = durationMs
-        if (d > 0 && positionMs < d - EARLY_EOF_MS) {
+        if (MpvStream.entry(streamUri)?.failed == true || (d > 0 && positionMs < d - EARLY_EOF_MS)) {
             fail(PlaybackException("mpv: stream ended early", null, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
         } else ended = true
     }
@@ -354,6 +364,7 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
             abandonFocus()
             mpv.removeObserver(this)
             mpv.destroy()
+            MpvStream.forget(streamUri)
         }
         return Futures.immediateVoidFuture()
     }

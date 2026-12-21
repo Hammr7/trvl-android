@@ -104,7 +104,7 @@ android {
 }
 
 /**
- * Builds native/dovi (libdovi, Dolby Vision RPU conversion) from source for every ABI the app ships, with cargo-ndk
+ * Builds a Rust crate under native/ (libdovi for Dolby Vision RPU conversion; the mpv stream shim) from source for every ABI the app ships, with cargo-ndk
  * and the pinned NDK. Cargo.lock is committed and used with --locked, so the build is reproducible; Gradle skips the
  * task when the crate's sources are unchanged. Requires cargo, cargo-ndk and the three Rust Android targets
  * (CLAUDE.md, Toolchain).
@@ -131,19 +131,25 @@ abstract class CargoNdk : DefaultTask() {
     }
 }
 
-val cargoNdk = tasks.register<CargoNdk>("cargoNdk") {
-    val crate = rootProject.layout.projectDirectory.dir("native/dovi")
+/** One cargo-ndk task per crate: native/dovi (libdovi) and native/mpvstream (mpv's `trvl://` protocol). */
+fun cargoNdk(name: String, crateName: String) = tasks.register<CargoNdk>(name) {
+    val crate = rootProject.layout.projectDirectory.dir("native/$crateName")
     crateDir.set(crate)
     crateSources.set(crate.dir("src"))
     manifests.from(crate.file("Cargo.toml"), crate.file("Cargo.lock"))
     ndkDir.set(androidComponents.sdkComponents.ndkDirectory.map { it.asFile.absolutePath })
     minSdk.set(provider { android.defaultConfig.minSdk!! })
-    targetDir.set(layout.buildDirectory.dir("cargo"))
-    outputDir.set(layout.buildDirectory.dir("rustJniLibs"))
+    targetDir.set(layout.buildDirectory.dir("cargo/$crateName"))
+    outputDir.set(layout.buildDirectory.dir("rustJniLibs/$crateName"))
 }
+val cargoNdkDovi = cargoNdk("cargoNdk", "dovi")
+val cargoNdkMpvStream = cargoNdk("cargoNdkMpvStream", "mpvstream")
 
 androidComponents {
-    onVariants { variant -> variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoNdk, CargoNdk::outputDir) }
+    onVariants { variant ->
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoNdkDovi, CargoNdk::outputDir)
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoNdkMpvStream, CargoNdk::outputDir)
+    }
 }
 
 dependencies {
