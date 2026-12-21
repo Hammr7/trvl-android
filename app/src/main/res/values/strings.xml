@@ -229,7 +229,8 @@
     <string name="licences">Open-source licences</string>
     <string name="licences_help">trvl is free software under the GNU GPL, version 3 or later; its source code is public. It includes this software:</string>
     <string name="player_engine">Player engine</string>
-    <string name="player_engine_help">ExoPlayer is the default. MPV renders styled SSA/ASS subtitles and plays more formats, but has no Dolby Vision. If one can\'t start a file, the other tries once.</string>
+    <string name="engine_mpv">MPV (experimental)</string>
+    <string name="player_engine_help">ExoPlayer is the default. MPV is experimental: it plays more formats, but HDR and Dolby Vision always use ExoPlayer. If one can\'t start a file, the other tries once.</string>
     <string name="info_engine">Engine</string>
     <string name="info_engine_why">%1$s (%2$s)</string>
     <string name="info_engine_hdr">HDR: always ExoPlayer</string>

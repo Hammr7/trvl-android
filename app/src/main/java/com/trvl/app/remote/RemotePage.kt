@@ -135,7 +135,7 @@ object RemotePage {
             check('Preferir Atmos', pb.preferAtmos, v => save({playback: {preferAtmos: v}})),
             check('Preferir Remux', pb.preferRemux, v => save({playback: {preferRemux: v}})),
             el('label', {}, 'Motor del reproductor'),
-            select([['EXO', 'ExoPlayer'], ['MPV', 'MPV']], pb.engine, v => save({playback: {engine: v}})),
+            select([['EXO', 'ExoPlayer'], ['MPV', 'MPV (experimental)']], pb.engine, v => save({playback: {engine: v}})),
             el('label', {}, 'Amplificar volumen (solo audio decodificado, no Dolby/DTS sin tocar)'),
             select(pb.volumeBoostOptions.map(v => [v, v + ' %']), pb.volumeBoost, v => save({playback: {volumeBoost: Number(v)}})),
             el('label', {}, 'Dolby Vision perfil 7'),
