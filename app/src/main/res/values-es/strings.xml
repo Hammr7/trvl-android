@@ -275,6 +275,9 @@
     <string name="usenet_unconfigured">Añade un servidor Usenet activo en Ajustes → Proveedores de contenido.</string>
     <string name="usenet_memory">No hay memoria suficiente para reproducir desde Usenet. Cierra otras aplicaciones e inténtalo de nuevo.</string>
     <string name="usenet_total">Conexiones totales de Usenet (1–50)</string>
+    <string name="reborn_url">Dirección de Reborn (https://…)</string>
+    <string name="reborn_key">Clave API de Reborn</string>
+    <string name="reborn_key_keep">Clave API de Reborn (en blanco para conservar)</string>
     <string name="reborn_help">Elige los catálogos activos. Si cambias la dirección, vuelve a introducir la clave.</string>
     <string name="choose_video">Elige un vídeo</string>
     <string name="all_files">Archivos</string>

@@ -427,9 +427,7 @@ private fun ProviderSection() {
     }
 }
 
-/**
- * The user's own TMDB key, used for title logos ([com.trvl.app.data.TmdbLogos]); write-only like the debrid keys.
- */
+/** Which catalogs are on, and Reborn's address and write-only key. */
 @Composable
 private fun CatalogSources(catalog: com.trvl.app.data.CatalogStore) {
     val s = Playback.secrets
@@ -443,15 +441,18 @@ private fun CatalogSources(catalog: com.trvl.app.data.CatalogStore) {
             SelectChip("Nebula", nebula, { nebula = !nebula })
             SelectChip("Reborn", enabled, { enabled = !enabled })
         }
-        TextInput(url,{ url = it },"Reborn HTTPS",Modifier.fillMaxWidth())
-        TextInput(key,{ key = it },if (s.hasRebornKey() && base == s.rebornUrl) stringResource(R.string.usenet_keep) else "Reborn API key",
-            Modifier.fillMaxWidth(),keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        TextInput(url, { url = it }, stringResource(R.string.reborn_url), Modifier.fillMaxWidth())
+        TextInput(key, { key = it }, if (s.hasRebornKey() && base == s.rebornUrl) stringResource(R.string.reborn_key_keep) else stringResource(R.string.reborn_key),
+            Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             visualTransformation = PasswordVisualTransformation())
-        TvButton(onClick = { s.setCatalogs(base,key,enabled,nebula); key = ""; catalog.reload() },
-            enabled = s.validCatalogs(base,key,enabled)) { Text(stringResource(R.string.save)) }
+        TvButton(onClick = { s.setCatalogs(base, key, enabled, nebula); key = ""; catalog.reload() },
+            enabled = s.validCatalogs(base, key, enabled)) { Text(stringResource(R.string.save)) }
     }
 }
 
+/**
+ * The user's own TMDB key, used for title logos ([com.trvl.app.data.TmdbLogos]); write-only like the debrid keys.
+ */
 @Composable
 private fun TmdbSection() {
     val secrets = Playback.secrets

@@ -172,8 +172,8 @@ class RemoteConfigServer private constructor(
         val prefs = app.userPrefs
         val sub = prefs.subtitleStyle
         return JSONObject()
-            .put("reborn", JSONObject().put("url",secrets.rebornUrl).put("enabled",secrets.rebornEnabled)
-                .put("hasKey",secrets.hasRebornKey()).put("nebula",secrets.nebulaEnabled))
+            .put("reborn", JSONObject().put("url", secrets.rebornUrl).put("enabled", secrets.rebornEnabled)
+                .put("hasKey", secrets.hasRebornKey()).put("nebula", secrets.nebulaEnabled))
             .put("usenetLimit", secrets.usenetLimit)
             .put("usenet", JSONArray(secrets.usenetAccounts.map { it.toJson() }))
             .put("usenetDefaultConnections", com.trvl.app.usenet.UsenetAccount.DEFAULT_CONNECTIONS)
@@ -240,10 +240,10 @@ class RemoteConfigServer private constructor(
             val r = doc.optJSONObject("reborn") ?: throw SettingsRejected("Invalid catalog settings")
             val url = (r.opt("url") as? String)?.trim()?.trimEnd('/') ?: throw SettingsRejected("Invalid Reborn URL")
             val key = if (r.has("key")) r.opt("key") as? String ?: throw SettingsRejected("Invalid Reborn key") else ""
-            val enabled = bool(r,"enabled","reborn")
-            val nebula = bool(r,"nebula","reborn")
-            if (!secrets.validCatalogs(url,key,enabled)) throw SettingsRejected("Check HTTPS URL and enter the key for a new server")
-            saves += { secrets.setCatalogs(url,key,enabled,nebula); app.catalog.reload() }
+            val enabled = bool(r, "enabled", "reborn")
+            val nebula = bool(r, "nebula", "reborn")
+            if (!secrets.validCatalogs(url, key, enabled)) throw SettingsRejected("Check HTTPS URL and enter the key for a new server")
+            saves += { secrets.setCatalogs(url, key, enabled, nebula); app.catalog.reload() }
         }
         if (doc.has("usenetLimit")) {
             val limit = doc.opt("usenetLimit")

@@ -82,7 +82,7 @@ import kotlinx.coroutines.withContext
 fun TitleScreen(repo: CatalogRepository, saved: TitleCard, nav: Navigator, files: Boolean = false) {
     var detail by remember { mutableStateOf<TitleDetail?>(null) }
     var missing by remember { mutableStateOf(false) }
-    LaunchedEffect(repo,saved) {
+    LaunchedEffect(repo, saved) {
         val d = withContext(Dispatchers.IO) {
             val id = saved.titleId.takeIf { it > 0 } ?: repo.card(saved.type, saved.tmdbId)?.titleId
             id?.let { repo.detail(it) }
@@ -102,7 +102,7 @@ fun TitleScreen(repo: CatalogRepository, saved: TitleCard, nav: Navigator, files
 private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, files: Boolean) {
     val card = d.card
     LaunchedEffect(card.tmdbId) { withContext(Dispatchers.IO) { com.trvl.app.data.TmdbLogos.ensure(card.type, card.tmdbId) } }
-    val logo = com.trvl.app.data.TmdbLogos.url(card.type,card.tmdbId)
+    val logo = com.trvl.app.data.TmdbLogos.url(card.type, card.tmdbId)
     val prefsStore = LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val prefsRev = prefsStore.revision.intValue
     val prefs = prefsStore.playback()
@@ -115,12 +115,12 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
     // Season 0 (specials) exists in some titles but should not be the default; prefer the first real season.
     var season by remember { mutableStateOf(continueAt?.season ?: (d.seasons.firstOrNull { it.number > 0 } ?: d.seasons.firstOrNull())?.number) }
     var movieFiles by remember { mutableStateOf<List<Source>>(emptyList()) }
-    var names by remember(season) { mutableStateOf(emptyMap<Int,String>()) }
+    var names by remember(season) { mutableStateOf(emptyMap<Int, String>()) }
     var episodes by remember { mutableStateOf<List<Episode>>(emptyList()) }
     LaunchedEffect(card.titleId, season, prefs) {
         withContext(Dispatchers.IO) {
             if (card.type == MediaType.MOVIE) movieFiles = SourcePicker.rank(repo.movieSources(card.titleId), prefs, DeviceCaps())
-            else season?.let { episodes = repo.episodes(card.titleId, it); names = repo.episodeNames(card.titleId,it) }
+            else season?.let { episodes = repo.episodes(card.titleId, it); names = repo.episodeNames(card.titleId, it) }
         }
     }
     val scope = rememberCoroutineScope()
@@ -237,18 +237,18 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
                         SourceRow(movieFiles[i], best = i == 0, focus = if (i == 0) listFirst else null, onFocused = { LinkPrefetch.request(movieFiles[i].uri, Tokens.PREFETCH_FOCUS_MS) }) { pick(movieFiles[i]) }
                     }
                 } else {
-                    val packs = repo.packs(card.titleId,season ?: -1)
+                    val packs = repo.packs(card.titleId, season ?: -1)
                     items(packs.size) { i ->
-                        SourceRow(packs[i],false,label = stringResource(R.string.season_n, season ?: 0),
+                        SourceRow(packs[i], false, label = stringResource(R.string.season_n, season ?: 0),
                             focus = if (episodes.isEmpty() && i == 0) listFirst else null) { pick(packs[i]) }
                     }
                     episodes.forEachIndexed { index, episode ->
-                        val ranked = SourcePicker.rank(episode.sources,prefs,DeviceCaps())
-                        item { Text("E%02d  %s".format(episode.episode,names[episode.episode].orEmpty())) }
+                        val ranked = SourcePicker.rank(episode.sources, prefs, DeviceCaps())
+                        item { Text("E%02d  %s".format(episode.episode, names[episode.episode].orEmpty())) }
                         items(ranked.size) { i ->
                             val source = ranked[i]
-                            SourceRow(source,best = i == 0,focus = if (index == 0 && i == 0) listFirst else null,
-                                onFocused = { LinkPrefetch.request(source.uri,Tokens.PREFETCH_FOCUS_MS) }) { pick(source) }
+                            SourceRow(source, best = i == 0, focus = if (index == 0 && i == 0) listFirst else null,
+                                onFocused = { LinkPrefetch.request(source.uri, Tokens.PREFETCH_FOCUS_MS) }) { pick(source) }
                         }
                     }
                 }

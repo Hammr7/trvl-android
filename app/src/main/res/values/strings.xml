@@ -277,6 +277,9 @@
     <string name="usenet_unconfigured">Add an enabled Usenet server in Settings → Content providers.</string>
     <string name="usenet_memory">Not enough memory to start Usenet playback. Close other apps and try again.</string>
     <string name="usenet_total">Total Usenet connections (1–50)</string>
+    <string name="reborn_url">Reborn address (https://…)</string>
+    <string name="reborn_key">Reborn API key</string>
+    <string name="reborn_key_keep">Reborn API key (leave blank to keep)</string>
     <string name="reborn_help">Select active catalogs. Enter the key again when changing the address.</string>
     <string name="choose_video">Choose a video</string>
     <string name="all_files">Files</string>

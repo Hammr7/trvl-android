@@ -50,6 +50,10 @@ is rewritten, never copied.
 - `nebula/`: the Nebula catalog. `Boot` (where it lives), `NbxCrypto` (signatures and boxes), `CatalogArchive`
   (safe tar reader), `Transport`/`HttpsTransport`, `Fetcher` (mirrors, cache), `CatalogDb` (SQLite), `NebulaSync`,
   `NebulaResolver` (`nebula://` → playable URL).
+- `reborn/`: the optional Reborn catalog (Newznab-style API, the user's own address and key). `catalog/Combined.kt`:
+  `CatalogRepository`, the one catalog the UI sees, merging Nebula (`NebulaReader`) and Reborn by type and TMDB id.
+- `usenet/`: plays plain videos straight from the user's Usenet servers (NNTP over TLS, NZB, yEnc). Rules, limits and
+  memory budget of both: `docs/usenet.md`. Their `local.properties` seeds reach debug builds only, not perf builds.
 
 ## Nebula catalog (NBX)
 Same format as the Kodi addon. Boot document (`f` fingerprint, `m` mirrors, `ku` key-document URLs, optional `c`
@@ -110,7 +114,7 @@ no extra headers or signature. Never hardcode another client's identity or secre
 
 ## Player (decided, built after the UI round)
 - Starts from Replayer's player (PlayScreen, controls, info panel, tracks, subtitle style, resume points), with an
-  in-process Media3 `DataSource` (parallel Range requests, RAM window) instead of Usenet. No local proxy, no open port.
+  in-process Media3 `DataSource` (parallel Range requests, RAM window), and another over NNTP for Usenet releases. No local proxy, no open port.
 - Plain http allowed for video only. Android cannot allow cleartext per unknown host, so the platform allows it
   app-wide and `net/Http.kt` refuses it everywhere except the player.
 - HDR/Dolby Vision always plays on ExoPlayer whatever engine is chosen (MPV tone-maps): catalog `Source.hdr` first,

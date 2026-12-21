@@ -93,8 +93,8 @@ fun HomeScreen(repo: CatalogRepository, nav: Navigator, shown: Boolean, top: Dp,
         if (com.trvl.app.data.Playback.secrets.rebornEnabled) {
             for (kind in listOf(RowKind.POPULAR, RowKind.NEW_RELEASES, RowKind.RECENTLY_ADDED)) {
                 rows = withContext(Dispatchers.IO) {
-                    for (type in MediaType.entries) repo.refreshRow(kind,type)
-                    loadRows(repo,labels)
+                    for (type in MediaType.entries) repo.refreshRow(kind, type)
+                    loadRows(repo, labels)
                 }
             }
         }
@@ -287,7 +287,7 @@ private fun loadRows(repo: CatalogRepository, labels: RowLabels): List<HomeRowDa
 private fun HomeHero(top: Dp, repo: CatalogRepository) {
     val card = HomeFocus.value
     LaunchedEffect(card?.tmdbId) { card?.let { withContext(Dispatchers.IO) { com.trvl.app.data.TmdbLogos.ensure(it.type, it.tmdbId) } } }
-    val url = card?.let { com.trvl.app.data.TmdbLogos.url(it.type,it.tmdbId) }
+    val url = card?.let { com.trvl.app.data.TmdbLogos.url(it.type, it.tmdbId) }
     var failed by remember(url) { mutableStateOf(false) }
     val logo = url.takeUnless { failed }
     var overview by remember { mutableStateOf<String?>(null) }

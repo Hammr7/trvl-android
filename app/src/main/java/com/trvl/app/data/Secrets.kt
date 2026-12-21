@@ -28,13 +28,13 @@ enum class ProviderField(val pref: String) {
 
 class Secrets(private val prefs: SharedPreferences) {
     private val catalogSettings = mutableStateOf(prefs.getString("catalogSettings", "{}") ?: "{}")
-    val nebulaEnabled get() = org.json.JSONObject(catalogSettings.value).optBoolean("nebula",true)
+    val nebulaEnabled get() = org.json.JSONObject(catalogSettings.value).optBoolean("nebula", true)
     val rebornUrl get() = org.json.JSONObject(catalogSettings.value).optString("url")
     val rebornEnabled get() = org.json.JSONObject(catalogSettings.value).optBoolean("enabled")
     fun hasRebornKey() = prefs.contains("rebornKey")
     internal fun reborn(): com.trvl.app.reborn.Reborn? {
         if (!rebornEnabled) return null
-        return runCatching { com.trvl.app.reborn.Reborn(rebornUrl,decrypt(prefs.getString("rebornKey",null)!!)) }.getOrNull()
+        return runCatching { com.trvl.app.reborn.Reborn(rebornUrl, decrypt(prefs.getString("rebornKey", null)!!)) }.getOrNull()
     }
 
     fun validCatalogs(url: String, key: String, enabled: Boolean): Boolean =
@@ -42,12 +42,12 @@ class Secrets(private val prefs: SharedPreferences) {
             key.length <= 512 && key.all { it in '!'..'~' } &&
             (!enabled || url.isNotEmpty() && (key.isNotEmpty() || url == rebornUrl && hasRebornKey()))
 
-    @Synchronized fun setCatalogs(url: String,key: String,enabled: Boolean,nebula: Boolean) {
-        require(validCatalogs(url,key,enabled))
-        val data = org.json.JSONObject().put("url",url).put("enabled",enabled).put("nebula",nebula).toString()
+    @Synchronized fun setCatalogs(url: String, key: String, enabled: Boolean, nebula: Boolean) {
+        require(validCatalogs(url, key, enabled))
+        val data = org.json.JSONObject().put("url", url).put("enabled", enabled).put("nebula", nebula).toString()
         prefs.edit {
-            if (key.isNotEmpty()) putString("rebornKey",encrypt(key)) else if (url != rebornUrl || url.isEmpty()) remove("rebornKey")
-            putString("catalogSettings",data)
+            if (key.isNotEmpty()) putString("rebornKey", encrypt(key)) else if (url != rebornUrl || url.isEmpty()) remove("rebornKey")
+            putString("catalogSettings", data)
         }
         catalogSettings.value = data
     }

@@ -69,7 +69,7 @@ object TmdbLogos {
     }
 
     private fun fetch(type: MediaType, tmdbId: Long, key: String): String? {
-        val logos = request(type,tmdbId,key,"/images?include_image_language=es,en,null")?.optJSONArray("logos") ?: return null
+        val logos = request(type, tmdbId, key, "/images?include_image_language=es,en,null")?.optJSONArray("logos") ?: return null
         var best: JSONObject? = null
         var bestScore = -1.0
         for (i in 0 until logos.length()) {

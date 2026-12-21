@@ -126,9 +126,9 @@ fun SearchScreen(repo: CatalogRepository, nav: Navigator) {
                 items(separate.size) { i ->
                     val release = separate[i]
                     SelectChip("Reborn · " + release.name, false, {
-                        val card = TitleCard(0,0,release.type ?: com.trvl.app.catalog.MediaType.MOVIE,
-                            release.name,null,null,null,null,com.trvl.app.catalog.Quality.UNKNOWN,false)
-                        nav.open(Route.Play(com.trvl.app.player.PlayRequest(card,"reborn:" + release.id)))
+                        val card = TitleCard(0, 0, release.type ?: com.trvl.app.catalog.MediaType.MOVIE,
+                            release.name, null, null, null, null, com.trvl.app.catalog.Quality.UNKNOWN, false)
+                        nav.open(Route.Play(com.trvl.app.player.PlayRequest(card, "reborn:" + release.id)))
                     })
                 }
             }

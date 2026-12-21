@@ -21,6 +21,9 @@ not pushed and without a version bump; the user wants no new release yet. Since 
 - info panel note when HDMI only takes stereo (never seen live: the fault can't be forced)
 - Configure from phone repaired and tested, Android 17 included (`docs/remote-config.md`); not with a real phone camera
 - focus comes back when the remote follows a touch or click
+- 4K files first, also when they carry no language
+- Reborn catalog beside Nebula, and playback from Usenet (`docs/usenet.md`), set up in Settings or on the phone page.
+  Unit tests cover the connections, yEnc and accounts; the NZB parser has none (it needs Android's XML parser)
 
 A production build of it is on the user's TV, still named 0.2.1.
 

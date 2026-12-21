@@ -88,7 +88,7 @@ internal data class Release(val id: String, val name: String, val type: MediaTyp
         return Source(-1L - index, "reborn:$id", Quality.of(attrs["resolution"] ?: name),
             name.contains("HDR", true), name.contains("remux", true),
             attrs["language"].orEmpty().split(',').mapNotNull {
-                when (it.trim().lowercase()) { "spa" -> "es"; "eng" -> "en"; "fra","fre" -> "fr"; "ita" -> "it"; "deu","ger" -> "de"; else -> it.takeIf { code -> code.length == 2 } }
+                when (it.trim().lowercase()) { "spa" -> "es"; "eng" -> "en"; "fra", "fre" -> "fr"; "ita" -> "it"; "deu", "ger" -> "de"; else -> it.takeIf { code -> code.length == 2 } }
             }, listOf(audio).filter(String::isNotBlank), name.contains("atmos", true),
             attrs["size"]?.toLongOrNull() ?: 0, videoCodec = attrs["video"],
             season = number("season"), episode = number("episode"))
@@ -108,7 +108,7 @@ internal fun releases(bytes: ByteArray): List<Release> {
         val id = text("guid")
         if (!identifier.matches(id)) return@mapNotNull null
         val nodes = item.getElementsByTagNameNS("*", "attr")
-        val attrs = mutableMapOf<String,String>()
+        val attrs = mutableMapOf<String, String>()
         for (j in 0 until nodes.length) {
             val a = nodes.item(j) as Element
             attrs[a.getAttribute("name")] = a.getAttribute("value").take(512)

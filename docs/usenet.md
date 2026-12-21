@@ -32,7 +32,9 @@ Keystore key. A change applies on the next playback.
 NNTP uses implicit TLS with certificate and hostname checks, port 563 by default. Each article can try
 all enabled parallel accounts, followed by enabled backups in list order. Connection counts are upper
 limits. Workers issue BODY by message ID. The 15 s connect, 45 s socket and 120 s reader waits follow
-Replayer. Missing parts stop playback when requested. A failed speculative fetch alone does not stop it.
+Replayer. A broken connection is
+retried up to three times per article (after 0.25, 1 and 3 s) once every account had its turn; a missing article is not.
+A connection refused while the account has others open lowers its count to those for 30 s. Missing parts stop playback when requested. A failed speculative fetch alone does not stop it.
 
 The NZB input limit follows Replayer (32 MiB). Separate limits of 4,096 files, 250,000 video segments
 and 16 XML levels bound expansion. Only plain videos with contiguous numbering starting at 1 are

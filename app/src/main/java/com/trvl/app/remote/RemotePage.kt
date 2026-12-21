@@ -143,7 +143,6 @@ object RemotePage {
             ];
           })));
 
-          // A catalog poll must not replace an account form while a password is being typed.
           const rb = doc.reborn;
           const rbUrl = input('rbUrl', rb.url, {type:'url', placeholder:'HTTPS'});
           const rbKey = input('rbKey','',{type:'password', autocomplete:'new-password', placeholder:rb.hasKey ? '(sin cambios)' : 'API key'});
@@ -188,7 +187,6 @@ object RemotePage {
           }
           servers.forEach(serverForm);
           const add = el('button', {onclick: () => {
-            clearTimeout(poll);
             add.disabled = true;
             serverForm({name:'', host:'', port:563, user:'', connections:doc.usenetDefaultConnections, role:'parallel', enabled:true}, servers.length);
           }}, 'Añadir servidor');
