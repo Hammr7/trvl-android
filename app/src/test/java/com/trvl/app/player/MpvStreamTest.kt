@@ -13,6 +13,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.util.concurrent.CancellationException
+import java.util.concurrent.CountDownLatch
 
 @UnstableApi
 class MpvStreamTest {
@@ -21,7 +23,7 @@ class MpvStreamTest {
     /** Serves [data] from a position; fails reads once [failAfter] bytes have been served in total. */
     private inner class Fake(private val from: Long, private val shared: IntArray, private val failAfter: Int) : DataSource {
         private var pos = from.toInt()
-        var closed = false
+        @Volatile var closed = false
         override fun addTransferListener(transferListener: TransferListener) {}
         override fun open(dataSpec: DataSpec) = data.size - from
         override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
@@ -104,5 +106,48 @@ class MpvStreamTest {
         assertEquals(-1L, s.seek(10))
         assertFalse(failed)
         s.close()
+    }
+
+    /** A connection that hangs until [gate] opens, then yields [late]. */
+    private fun slowSession(gate: CountDownLatch, started: CountDownLatch, late: Fake, slowFrom: Long) =
+        MpvStream.Session(onFailure = { failed = true }) { p ->
+            if (p < slowFrom) Fake(p, IntArray(1), Int.MAX_VALUE) to data.size - p
+            else { started.countDown(); gate.await(); late to data.size - p }
+        }
+
+    private fun awaitClosed(f: Fake) {
+        val end = System.nanoTime() + 5_000_000_000
+        while (!f.closed && System.nanoTime() < end) Thread.sleep(5)
+        assertTrue(f.closed)
+    }
+
+    @Test(timeout = 10_000) fun releaseDoesNotWaitForAPendingOpen() {
+        val gate = CountDownLatch(1); val started = CountDownLatch(1)
+        val late = Fake(0, IntArray(1), Int.MAX_VALUE)
+        val s = slowSession(gate, started, late, slowFrom = 0)
+        var error: Throwable? = null
+        val opener = Thread { error = runCatching { s.start() }.exceptionOrNull() }.apply { start() }
+        started.await()
+        s.abandonOpen()
+        opener.join() // returns while the connection still hangs
+        assertTrue(error is CancellationException)
+        gate.countDown()
+        awaitClosed(late)
+    }
+
+    @Test(timeout = 10_000) fun cancelDoesNotWaitForAReopenAfterSeek() {
+        val gate = CountDownLatch(1); val started = CountDownLatch(1)
+        val late = Fake(500, IntArray(1), Int.MAX_VALUE)
+        val s = slowSession(gate, started, late, slowFrom = 500).apply { start() }
+        s.seek(500)
+        var read = 0
+        val reader = Thread { read = s.read(ByteBuffer.allocate(10)) }.apply { start() }
+        started.await()
+        s.cancel()
+        reader.join()
+        assertEquals(-1, read)
+        assertFalse(failed)
+        gate.countDown()
+        awaitClosed(late)
     }
 }

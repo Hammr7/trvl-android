@@ -151,6 +151,8 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   starting from the catalog's `Source.hdr` (carried in `PlayRequest.hdr`); when the catalog doesn't say (Continue
   watching, untagged files), MPV reads its decoded `video-params/gamma` and hands `pq`/`hlg` streams to ExoPlayer at
   the same position. If ExoPlayer then can't start the file, MPV is the fallback anyway (tone-mapped beats nothing).
+  Either switch keeps the position, tracks, subtitle delay, boost, picture mode, speed and the info panel; an HDR
+  handover also stays paused if it was. The new engine gets its own MediaSession and MPV's stream is closed.
   The Engine row says why: "ExoPlayer 1.x (HDR: always ExoPlayer)", "MPV … (the other engine could not start this file)".
 
 - Subtitle style: Replayer's options and defaults (size 50-200 %, font, text colour and opacity, box colour and

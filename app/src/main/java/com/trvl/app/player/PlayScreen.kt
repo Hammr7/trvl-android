@@ -62,8 +62,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What to play: a catalog file of [card] (an episode when [season] and [episode] are set). */
-/** [hdr]: the catalog says the file is HDR or Dolby Vision (not kept in Continue watching: MPV checks the stream). */
+/**
+ * What to play: a catalog file of [card] (an episode when [season] and [episode] are set). [hdr]: the catalog says
+ * the file is HDR or Dolby Vision (not kept in Continue watching: MPV checks the stream).
+ */
 data class PlayRequest(val card: TitleCard, val uri: String, val season: Int? = null, val episode: Int? = null, val hdr: Boolean = false) {
     val key: String get() = if (season != null && episode != null) episodeKey(card.tmdbId, season, episode) else movieKey(card.tmdbId)
     val title: String get() = if (season != null && episode != null) "%s · S%02dE%02d".format(card.title, season, episode) else card.title
@@ -126,6 +128,19 @@ private const val HDR_CHECK_TRIES = 120
 private const val HDR_CHECK_INTERVAL_MS = 500L
 
 /**
+ * What the viewer set during this playback, kept when another engine takes over. Tracks, subtitle delay and boost
+ * need no place here: the new engine reads them back from the library and the preferences.
+ */
+private class ViewerState {
+    var fit by mutableStateOf(VideoFit.FIT)
+    var showInfo by mutableStateOf(false)
+    var autoplayCancelled by mutableStateOf(false)
+    var speed = 1f
+    /** Paused (by the viewer or by leaving the app) when MPV handed over: the next engine must not start playing. */
+    var paused = false
+}
+
+/**
  * The engine chosen in Settings, except HDR/Dolby Vision, which always plays on ExoPlayer (see [startEngine],
  * [hdrHandover]); falling back once to the other one if it can't start this file (see [fallbackEngine]).
  */
@@ -136,12 +151,13 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
     var fellBack by remember { mutableStateOf(false) }
     var resumeAt by remember { mutableLongStateOf(startAtMs) }
     var link by remember { mutableStateOf(first) }
+    val viewer = remember { ViewerState() }
     androidx.compose.runtime.key(choice) {
-        EnginePlayer(req, link, resumeAt, choice, next, onDone, onNext, onStartFailed = { at, current, linkFailure ->
+        EnginePlayer(req, link, resumeAt, choice, viewer, next, onDone, onNext, onStartFailed = { at, current, linkFailure ->
             val other = fallbackEngine(choice.kind, everReady = false, alreadyFellBack = fellBack, linkFailure = linkFailure)
-            if (other != null) { fellBack = true; resumeAt = at; link = current; choice = EngineChoice(other, EngineReason.FALLBACK) }
+            if (other != null) { fellBack = true; viewer.paused = false; resumeAt = at; link = current; choice = EngineChoice(other, EngineReason.FALLBACK) }
             other != null
-        }, onHdrStream = { at, current -> resumeAt = at; link = current; choice = EngineChoice(EngineKind.EXO, EngineReason.HDR) })
+        }, onHdrStream = { at, current, paused -> viewer.paused = paused; resumeAt = at; link = current; choice = EngineChoice(EngineKind.EXO, EngineReason.HDR) })
     }
 }
 
@@ -149,22 +165,18 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun EnginePlayer(
-    req: PlayRequest, first: ResolvedLink, startAtMs: Long, choice: EngineChoice, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit,
+    req: PlayRequest, first: ResolvedLink, startAtMs: Long, choice: EngineChoice, viewer: ViewerState, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit,
     /** Before the first READY: whether the caller switched engine (then this one is going away). */
     onStartFailed: (positionMs: Long, link: ResolvedLink, linkFailure: Boolean) -> Boolean,
     /** MPV found the stream is HDR (see [hdrHandover]): the caller moves it to ExoPlayer at that position. */
-    onHdrStream: (positionMs: Long, link: ResolvedLink) -> Unit,
+    onHdrStream: (positionMs: Long, link: ResolvedLink, paused: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val library = LocalLibrary.current
     val scope = rememberCoroutineScope()
-    var showInfo by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<PlaybackException?>(null) }
-    var fit by remember { mutableStateOf(VideoFit.FIT) }
     val nextNow by rememberUpdatedState(next)
-    var autoplayCancelled by remember { mutableStateOf(false) }
-    val cancelledNow by rememberUpdatedState(autoplayCancelled)
     var recoveries by remember { mutableIntStateOf(0) }
     var everReady by remember { mutableStateOf(false) }
     var current by remember { mutableStateOf(first) }
@@ -178,7 +190,11 @@ private fun EnginePlayer(
             when (choice.kind) {
                 EngineKind.EXO -> ExoEngine(context, req, assFileStyle, dvConvert)
                 EngineKind.MPV -> MpvEngine(context, req, assFileStyle)
-            }.apply { load(first, startAtMs) }
+            }.apply {
+                load(first, startAtMs)
+                if (viewer.speed != 1f) player.setPlaybackSpeed(viewer.speed)
+                if (viewer.paused) player.pause()
+            }
         }
     }
     val engine = created.getOrNull()
@@ -196,7 +212,7 @@ private fun EnginePlayer(
             // mpv property reads can wait on its core: off the main thread.
             val gamma = withContext(Dispatchers.Default) { engine.player.property("video-params/gamma") }
             if (gamma != null) {
-                if (hdrHandover(choice, gamma)) onHdrStream(engine.player.currentPosition.coerceAtLeast(startAtMs), current)
+                if (hdrHandover(choice, gamma)) onHdrStream(engine.player.currentPosition.coerceAtLeast(startAtMs), current, !engine.player.playWhenReady)
                 return@LaunchedEffect
             }
             delay(HDR_CHECK_INTERVAL_MS)
@@ -250,11 +266,12 @@ private fun EnginePlayer(
                     Unit // The other engine takes over.
                 } else failure = error
             }
+            override fun onPlaybackParametersChanged(p: androidx.media3.common.PlaybackParameters) { viewer.speed = p.speed }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) { recoveries = 0; everReady = true }
                 if (state != Player.STATE_ENDED) return
                 val n = nextNow
-                if (n != null && !cancelledNow) onNext(n) else onDone()
+                if (n != null && !viewer.autoplayCancelled) onNext(n) else onDone()
             }
         }
         player.addListener(listener)
@@ -322,16 +339,16 @@ private fun EnginePlayer(
     booster.setLevel(boost)
     engine.setVolumeBoost(boost)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        engine.Video(fit, controlsVisible, subtitleStyle, Modifier.fillMaxSize())
+        engine.Video(viewer.fit, controlsVisible, subtitleStyle, Modifier.fillMaxSize())
         if (!rendered) TitleBackdrop(req.card)
         if (buffering) LoadingView()
         PlayerControls(
-            player, req.title, showInfo,
-            onToggleInfo = { showInfo = !showInfo },
+            player, req.title, viewer.showInfo,
+            onToggleInfo = { viewer.showInfo = !viewer.showInfo },
             onVisibleChange = { controlsVisible = it },
             onBack = onDone,
-            resizeLabel = stringResource(fit.label),
-            onCycleResize = { fit = VideoFit.entries[(fit.ordinal + 1) % VideoFit.entries.size] },
+            resizeLabel = stringResource(viewer.fit.label),
+            onCycleResize = { viewer.fit = VideoFit.entries[(viewer.fit.ordinal + 1) % VideoFit.entries.size] },
             boostLabel = stringResource(R.string.volume_boost_short) + " " + when {
                 !engine.boostable || !booster.working -> stringResource(R.string.volume_boost_unsupported)
                 engine.outputBitstream == true -> stringResource(R.string.volume_boost_bitstream)
@@ -346,8 +363,8 @@ private fun EnginePlayer(
             bitstreams = engine::bitstreams,
             audioNote = { f, supported, selected -> engine.audioNote(context, f, supported, selected) },
         )
-        if (next != null && !autoplayCancelled) NextEpisodeCard(player, next, controlsVisible, onPlay = { onNext(next) }, onCancel = { autoplayCancelled = true })
-        if (showInfo) engine.Info(current, choice.reason, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(Tokens.s4))
+        if (next != null && !viewer.autoplayCancelled) NextEpisodeCard(player, next, controlsVisible, onPlay = { onNext(next) }, onCancel = { viewer.autoplayCancelled = true })
+        if (viewer.showInfo) engine.Info(current, choice.reason, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(Tokens.s4))
     }
 }
 

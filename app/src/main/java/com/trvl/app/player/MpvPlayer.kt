@@ -94,7 +94,9 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
     private var buffering = true
     private var seeking = false
     private var ended = false
-    private var released = false
+    @Volatile private var released = false
+    /** Held by property reads off the main thread, so [handleRelease] never frees mpv's core under one. */
+    private val coreLock = Any()
     private var firstFrame = false
     private var tracks = emptyList<MpvTrack>()
     private var trackParams = TrackSelectionParameters.DEFAULT
@@ -127,7 +129,10 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
         opt("sub-codepage", "auto")
         mpv.init()
         // Fail closed: without the protocol mpv would have to open the URL itself, outside the app's HTTP rules.
-        check(MpvStream.register(mpv)) { "trvl:// stream protocol unavailable" }
+        if (!MpvStream.register(mpv)) {
+            mpv.destroy()
+            throw IllegalStateException("trvl:// stream protocol unavailable")
+        }
         mpv.addObserver(this)
         for ((name, format) in OBSERVED) mpv.observeProperty(name, format)
         ContextCompat.registerReceiver(context, noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -164,7 +169,9 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
         set(v) { field = v; if (!released) mpv.setPropertyDouble("sub-delay", v / 1000.0) }
 
     /** For the info panel: a property as mpv formats it, or null. */
-    fun property(name: String): String? = if (released) null else runCatching { mpv.getPropertyString(name) }.getOrNull()
+    fun property(name: String): String? = synchronized(coreLock) {
+        if (released) null else runCatching { mpv.getPropertyString(name) }.getOrNull()
+    }
 
     // Surface (SurfaceView in [MpvVideo]).
     override fun surfaceCreated(holder: SurfaceHolder) {
@@ -363,8 +370,9 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
             runCatching { context.unregisterReceiver(noisy) }
             abandonFocus()
             mpv.removeObserver(this)
-            mpv.destroy()
-            MpvStream.forget(streamUri)
+            // First, so a connection still being opened can't hold up destroy, which waits for mpv's threads on this one.
+            MpvStream.release(streamUri)
+            synchronized(coreLock) { mpv.destroy() }
         }
         return Futures.immediateVoidFuture()
     }

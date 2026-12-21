@@ -7,8 +7,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import dev.jdtech.mpv.MPVLib
+import java.io.IOException
 import java.nio.ByteBuffer
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -22,7 +25,12 @@ internal object MpvStream {
     private const val SCHEME = "trvl://"
 
     /** One URL mpv was told to play; [failed] once a read of it broke (the player then asks for a fresh link). */
-    class Entry(val url: String) { @Volatile var failed = false }
+    class Entry(val url: String) {
+        @Volatile var failed = false
+        @Volatile var released = false
+        /** The stream being opened, so [release] can give up on it. */
+        @Volatile var opening: Session? = null
+    }
 
     private val entries = ConcurrentHashMap<Long, Entry>()
     private val nextEntry = AtomicLong()
@@ -53,6 +61,17 @@ internal object MpvStream {
     /** Drops a URI mpv no longer needs (a new file or release). Streams already open finish on their own. */
     fun forget(uri: String?) { idOf(uri)?.let { entries.remove(it) } }
 
+    /**
+     * The player is going away: also gives up on a connection still being opened, which mpv can't cancel itself (it
+     * has no stream yet) and would otherwise wait for, up to the HTTP timeouts. Open streams are closed by mpv.
+     */
+    fun release(uri: String?) {
+        val entry = entry(uri) ?: return
+        forget(uri)
+        entry.released = true
+        entry.opening?.abandonOpen()
+    }
+
     /** The number in `trvl://<n>`, or null for anything else. */
     fun idOf(uri: String?): Long? {
         if (uri == null || !uri.startsWith(SCHEME)) return null
@@ -67,7 +86,13 @@ internal object MpvStream {
             val length = source.open(DataSpec.Builder().setUri(Uri.parse(entry.url)).setPosition(position).build())
             source to length
         }
-        session.start()
+        entry.opening = session
+        try {
+            if (entry.released) throw IOException("released")
+            session.start()
+        } finally {
+            entry.opening = null
+        }
         return session
     }
 
@@ -91,13 +116,15 @@ internal object MpvStream {
     /**
      * One stream mpv has open: a position, and a [DataSource] opened there lazily. mpv calls read/seek/size/close from
      * one thread at a time (synchronized anyway); [cancel] comes from any thread while a read may be blocked, so it
-     * takes no lock and closes the source under the read, which then fails.
+     * takes no lock and closes the source under the read, which then fails. Connecting can't be interrupted, so it runs
+     * on its own thread and a cancel stops waiting for it; the connection is closed when it does arrive.
      */
     class Session(
         private val onFailure: () -> Unit = {},
         private val opener: (position: Long) -> Pair<DataSource, Long>,
     ) {
         @Volatile private var source: DataSource? = null
+        @Volatile private var opening: CompletableFuture<Pair<DataSource, Long>>? = null
         @Volatile private var cancelled = false
         private var position = 0L
         private val buffer = ByteArray(BUFFER)
@@ -108,7 +135,7 @@ internal object MpvStream {
 
         /** Opens at 0, so an expired or missing link fails at open (mpv: loading failed) rather than at the first read. */
         @Synchronized fun start() {
-            val (s, length) = opener(0)
+            val (s, length) = connect(0)
             source = s
             size = if (length == C.LENGTH_UNSET.toLong()) -1 else length
         }
@@ -120,7 +147,7 @@ internal object MpvStream {
             val want = minOf(out.remaining(), buffer.size)
             if (want == 0) return 0
             return try {
-                val s = source ?: opener(position).first.also { source = it }
+                val s = source ?: connect(position).first.also { source = it }
                 if (cancelled) return -1
                 val n = s.read(buffer, 0, want)
                 if (n == C.RESULT_END_OF_INPUT) return 0
@@ -141,7 +168,31 @@ internal object MpvStream {
             return to
         }
 
-        fun cancel() { cancelled = true; closeSource() }
+        fun cancel() { cancelled = true; opening?.cancel(false); closeSource() }
+
+        /** Like [cancel] but only stops waiting for a connection, with no I/O: safe on the main thread. */
+        fun abandonOpen() { cancelled = true; opening?.cancel(false) }
+
+        private fun connect(at: Long): Pair<DataSource, Long> {
+            val result = CompletableFuture<Pair<DataSource, Long>>()
+            opening = result
+            if (cancelled) throw IOException("cancelled")
+            Thread({
+                try {
+                    val opened = opener(at)
+                    if (!result.complete(opened)) runCatching { opened.first.close() }
+                } catch (e: Exception) {
+                    result.completeExceptionally(e)
+                }
+            }, "trvl-mpv-open").apply { isDaemon = true; start() }
+            try {
+                return result.get()
+            } catch (e: ExecutionException) {
+                throw e.cause as? Exception ?: e
+            } finally {
+                opening = null
+            }
+        }
 
         @Synchronized fun close() { cancelled = true; closeSource() }
 
