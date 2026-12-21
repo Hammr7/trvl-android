@@ -2,10 +2,10 @@ package com.trvl.app.ui
 
 /**
  * Third-party software shipped inside the APK, its licence and where its source is. Shown in Settings → About.
- * Native libraries come from three places: libmpv-android (`dev.jdtech.mpv:libmpv`; versions read from the binaries of
- * the pinned release), libass-android (`io.github.peerless2012:ass-media`, its own `libass.so` for ExoPlayer) and
- * native/dovi (built from source; its Rust crates are the runtime ones in native/dovi/Cargo.lock, proc-macro crates
- * used only at build time are left out). Keep this list in step with those when a version changes.
+ * Native libraries come from these places: libmpv-android (`dev.jdtech.mpv:libmpv`; versions read from the binaries of
+ * the pinned release), libass-android (`io.github.peerless2012:ass-media`, its own `libass.so` for ExoPlayer),
+ * and native/dovi and native/mpvstream (built from source; their Rust crates are the runtime ones in each Cargo.lock,
+ * proc-macro crates used only at build time are left out). Keep this list in step with those when a version changes.
  */
 data class Notice(val name: String, val licence: String, val source: String)
 
@@ -31,7 +31,8 @@ val NOTICES = listOf(
     Notice("Rust crates in libtrvl_dovi.so: bitvec, bitvec_helpers, funty, radium, tap, wyz", "MIT", "https://crates.io"),
     Notice("Rust crates in libtrvl_dovi.so: anyhow, bitstream-io, crc, crc-catalog, jni-sys, no_std_io2", "MIT OR Apache-2.0", "https://crates.io"),
     Notice("Rust crates in libtrvl_dovi.so: memchr (Unlicense OR MIT), tinyvec (Zlib OR Apache-2.0 OR MIT)", "Unlicense OR MIT; Zlib OR Apache-2.0 OR MIT", "https://crates.io"),
-    Notice("Rust standard library (in libtrvl_dovi.so)", "MIT OR Apache-2.0", "https://github.com/rust-lang/rust"),
+    Notice("Rust crate in libtrvl_mpvstream.so: jni-sys", "MIT OR Apache-2.0", "https://crates.io"),
+    Notice("Rust standard library (in libtrvl_dovi.so and libtrvl_mpvstream.so)", "MIT OR Apache-2.0", "https://github.com/rust-lang/rust"),
     Notice("Jellyfin media3-ffmpeg-decoder (FFmpeg audio decoders)", "GPL-3.0", "https://github.com/jellyfin/jellyfin-androidx-media"),
     Notice("AndroidX, Jetpack Compose, Media3 (ExoPlayer)", "Apache-2.0", "https://android.googlesource.com/platform/frameworks/support"),
     Notice("Kotlin, kotlinx.coroutines", "Apache-2.0", "https://github.com/JetBrains/kotlin"),

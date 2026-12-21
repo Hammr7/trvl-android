@@ -18,10 +18,10 @@ is rewritten, never copied.
 - Rust only if a core piece genuinely needs it. So far two: `native/dovi`, the JNI binding to libdovi (crate
   `dolby_vision`, MIT) for Dolby Vision profile 7 → 8.1 (`docs/dolby-vision.md`), and `native/mpvstream`, MPV's
   `trvl://` stream protocol (Player section). Gradle builds both from source on every
-  build (`cargoNdk`/`cargoNdkMpvStream` tasks, `cargo ndk … --locked`, Cargo.lock committed, skipped when unchanged), so building the app
-  needs: the NDK pinned by `ndkVersion` in `app/build.gradle.kts`, `cargo`/`rustup`, the targets `aarch64-linux-android`,
+  build (`cargoNdk`/`cargoNdkMpvStream` tasks, `cargo ndk … --locked`, Cargo.lock committed, skipped when unchanged),
+  so building the app needs: the NDK pinned by `ndkVersion` in `app/build.gradle.kts`, `cargo`/`rustup`, the targets `aarch64-linux-android`,
   `armv7-linux-androideabi`, `x86_64-linux-android`, and `cargo-ndk`. No prebuilt `.so` is committed. 32-bit x86 has
-  no binding: there the conversion is simply off.
+  neither library: there the conversion is off and MPV can't start.
 
 ## Commands
 - Build: `./gradlew :app:assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`
@@ -131,11 +131,13 @@ no extra headers or signature. Never hardcode another client's identity or secre
   where a "burst too large" error was misread as DTS-HD when the track was full-rate DTS core.
 - Info panel: label/value table in the app's language (Video, Audio, File and network, Device); shows the host only,
   never the full URL (debrid URLs may carry tokens).
-- **Two engines** (decided 2026-12: MPV added beside ExoPlayer; ExoPlayer stays the default). Setting
+- **Two engines** (decided 2026-12: MPV added beside ExoPlayer; ExoPlayer stays the default, MPV is labelled experimental). Setting
   `UserPrefs.playerEngine` (Settings → Playback and the phone page). Boundary: `player/Engine.kt`. Both engines are a
   Media3 `Player` (MPV through `MpvPlayer`, a `SimpleBasePlayer` over libmpv), so controls, next-episode card and the
   MediaSession only see `Player`; `PlaybackEngine` adds what differs (load a link, failure kinds, video view,
   info panel). A start failure that isn't the link (`fallbackEngine`) retries once on the other engine.
+  A switch (that, or an HDR handover) rebuilds `EnginePlayer`: anything the viewer sets while playing must live in
+  `ViewerState`, the library or the preferences, or it is lost.
 - MPV (`dev.jdtech.mpv:libmpv`, mpv + FFmpeg + libass): reads through the **same** parallel-range `DataSource` as
   ExoPlayer (`videoHttpFactory`), not FFmpeg's HTTP. `native/mpvstream` (Rust JNI shim) registers a `trvl://`
   protocol with libmpv's `mpv_stream_cb_add_ro` (looked up by dlsym in the AAR's `libmpv.so`), whose
@@ -143,10 +145,13 @@ no extra headers or signature. Never hardcode another client's identity or secre
   so the URL never reaches mpv. The `mpv_handle*` is the first word of `MPVLib.nativeInstance` (private, read by
   reflection; verified by disassembly for libmpv-android 1.1.0 on every ABI: **re-check when bumping it**). No
   protocol → MpvPlayer fails to start (fail closed). Threads: mpv's demuxer thread blocks in read; cancel (stop, new
-  file) closes the source under it; native threads are attached on first use and detached at exit. A seek reopens
+  file) closes the source under it, and connecting runs on its own thread so cancel and `MpvStream.release` (called
+  before `mpv.destroy()`, which blocks the main thread until mpv's threads end) never wait for a slow server; native threads are attached on first use and detached at exit. A seek reopens
   lazily at the new offset. mpv's RAM cache: 64 MB ahead, 32 MB behind. No scripts, config files or youtube-dl hook.
-  mpv's log messages are never requested. Every open/read failure is reported as a network error, so the re-resolve
-  rule applies (a failed read is flagged; a stream ending more than 30 s before its duration also counts). Passthrough: `audio-spdif` lists only the
+  libmpv-android copies mpv's own log to logcat; it can't
+  carry the URL, which mpv never has. Every open/read failure is reported as a network error, so the re-resolve
+  rule applies (a failed read is flagged; a stream ending more than 30 s before its duration also counts).
+  Passthrough: `audio-spdif` lists only the
   codecs `AudioTrack.isDirectPlaybackSupported` accepts; there is no audio-output setting yet, so only `auto` exists
   on both engines. No Dolby Vision or HDR passthrough on MPV (`vo=gpu` tone-maps).
 - Subtitles on MPV are rendered by libass from the same `SubtitleStyle` (`mpvSubtitleProperties`); the rule is in

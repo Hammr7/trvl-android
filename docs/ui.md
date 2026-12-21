@@ -144,7 +144,7 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   bitmap PGS/DVB). On MPV, `sub-delay`. Within a second of the end it is
   not shifted, or the player would never end.
 
-- Engines: ExoPlayer (default) or MPV, Settings → Playback → Player engine (also on the phone page). The controls,
+- Engines: ExoPlayer (default) or MPV (always labelled "MPV (experimental)" where it is chosen), Settings → Playback → Player engine (also on the phone page). The controls,
   menus, info panel layout and keys are the same on both; the info panel's Video section names the engine in use.
   If the chosen engine fails before playback starts, for a reason other than the link, the other engine tries once
   from the same position, silently.

@@ -19,9 +19,9 @@ your own configuration (see [Configuration](#configuration)).
 
 **Player**
 - Resume points, next-episode card, audio and subtitle track choice remembered per title.
-- Two engines, chosen in Settings: ExoPlayer (default) or MPV (libmpv: styled SSA/ASS subtitles with libass, more
-  formats). If one can't start a file, the other tries once. HDR and Dolby Vision always play on ExoPlayer (MPV
-  would tone-map them to SDR); the info panel's Engine row says which engine plays and why.
+- Two engines, chosen in Settings: ExoPlayer (default) or MPV (libmpv, experimental: more formats). If one can't start
+  a file, the other tries once. HDR and Dolby Vision always play on ExoPlayer (MPV would tone-map them to SDR); the info
+  panel's Engine row says which engine plays and why.
 - Styled ASS/SSA subtitles (anime fansubs, signs, karaoke) drawn by libass with the file's own fonts, positions and
   effects, or in your own style if you prefer, on both engines.
 - Subtitle style editor and subtitle delay (±30 s), speed 0.25–4×, picture Fit / Zoom / Cinema / Stretch, volume
@@ -62,7 +62,8 @@ self-signed Keystore certificate and a one-time key carried in the QR code; pass
 ## Building
 
 Requirements: JDK 21 and the Android SDK (`local.properties` points at it; that file is git-ignored). The Rust JNI
-libraries (`native/dovi`, Dolby Vision; `native/mpvstream`, MPV's stream protocol) are built from source on every build, so you also need the NDK the build pins
+libraries (`native/dovi`, Dolby Vision; `native/mpvstream`, MPV's stream protocol) are built from
+source on every build, so you also need the NDK the build pins
 (`ndkVersion` in `app/build.gradle.kts`, via `sdkmanager "ndk;<version>"`), Rust (`rustup`), the targets
 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`, and
 `cargo install cargo-ndk --locked`.
@@ -103,9 +104,9 @@ app/src/main/java/com/trvl/app/
   catalog is never written and an interrupted sync leaves the previous one intact.
 - **Network**: HTTPS everywhere. Plain HTTP is allowed only for the video stream itself, because some hosts serve it
   that way.
-- **Playback**: ExoPlayer uses an in-process Media3 data source with parallel range requests; no local proxy and no open port.
-  Expired links are re-resolved silently, at most twice, at the same position. MPV reads through the same data source
-  (a `trvl://` stream protocol registered with libmpv by `native/mpvstream`), so both engines share these rules.
+- **Playback**: both engines read through an in-process Media3 data source with parallel range requests; no local proxy and no open port.
+  Expired links are re-resolved silently, at most twice, at the same position. MPV gets there
+  through a `trvl://` stream protocol registered with libmpv by `native/mpvstream`.
 
 Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout, focus, player) and
 [docs/title-logos.md](docs/title-logos.md).
@@ -145,5 +146,5 @@ Settings → About (`ui/Notices.kt`). The native parts:
 - Dolby Vision conversion: `native/dovi`, built from source, wraps [libdovi](https://github.com/quietvoid/dovi_tool)
   (`dolby_vision`, MIT); its Rust dependencies (`native/dovi/Cargo.lock`) are MIT and/or Apache-2.0 (memchr also
   Unlicense, tinyvec also Zlib).
-- MPV stream protocol: `native/mpvstream`, built from source; its only dependency is `jni-sys` (MIT/Apache-2.0).
+- MPV stream protocol: `native/mpvstream`, built from source; its only runtime dependency is `jni-sys` (MIT/Apache-2.0).
 - DTS decoding: Jellyfin's Media3 FFmpeg decoder, GPL-3.0.
