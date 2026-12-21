@@ -133,9 +133,13 @@ internal fun engineLabel(ctx: Context, engine: String, reason: EngineReason): St
 internal fun InfoFrame(sections: List<InfoSection>, modifier: Modifier) {
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     // A phone, either way up: its panel sits over a small, often bright picture and shares the screen with the controls.
-    val phone = !com.trvl.app.ui.isTv() && minOf(config.screenWidthDp, config.screenHeightDp) < 600
+    val tv = com.trvl.app.ui.isTv()
+    val phone = !tv && minOf(config.screenWidthDp, config.screenHeightDp) < 600
     val panel = modifier
-        .then(if (phone) Modifier.padding(top = Tokens.playerTitleClearPhone, bottom = Tokens.playerControlsClearPhone) else Modifier)
+        .padding(
+            top = if (phone || tv) Tokens.playerTitleClear else 0.dp,
+            bottom = if (phone) Tokens.playerControlsClearPhone else 0.dp,
+        )
         .widthIn(max = 1100.dp)
         .background(if (phone) Tokens.infoPanelBackgroundPhone else Color(0xB8101114), RoundedCornerShape(Tokens.radius))
         .then(if (phone) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)

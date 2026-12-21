@@ -153,8 +153,8 @@ object Tokens {
     /** Player on a phone: the bottom controls (time, seek bar, buttons) an overlay such as the info panel keeps clear of. */
     val playerControlsClearPhone = 144.dp
 
-    /** Extra room above the phone's info panel, so the title row stays readable. */
-    val playerTitleClearPhone = 24.dp
+    /** Extra room above the phone and TV info panel, so the title row stays readable. */
+    val playerTitleClear = 24.dp
     const val backdropFadeMs = 500
 }
 

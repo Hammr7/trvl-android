@@ -98,9 +98,9 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   ⋮ menu (`DropdownMenu`, as the Browse filters); landscape, tablet and TV keep the full row.
   The info panel turns into one column there too.
 - Info panel on a phone (shorter side < 600 dp, either orientation): mostly opaque (`infoPanelBackgroundPhone`, the
-  rail pill's fill) because it sits over a small, often bright picture; it starts below the title row (`playerTitleClearPhone`) and stops `playerControlsClearPhone` above the
+  rail pill's fill) because it sits over a small, often bright picture; it starts below the title row (`playerTitleClear`) and stops `playerControlsClearPhone` above the
   bottom so the seek bar and buttons stay visible and usable, and scrolls inside that space. Tablet and TV keep the
-  translucent, unscrolled two-column panel.
+  translucent, unscrolled two-column panel. TV reserves the same title clearance as phone on both engines.
 - The title row and the side sheets (audio, subtitles, style) start below the status bar on phones and tablets, read
   from `WindowInsets.statusBars` as `App.kt` does (`playerTopInset`); on TV the margin is `overscanV`.
 - Picture (`player/VideoFit.kt`): Fit, Zoom, Cinema, Stretch, cycled by one button. Media3's content frame always lays
