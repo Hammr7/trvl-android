@@ -300,11 +300,25 @@ private fun EnginePlayer(
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
-    // Leaving the app (home, another app, screen off) pauses: nothing plays in the background.
+    var savedAt by remember { mutableLongStateOf(-1L) }
+    /** Only when it moved: a player left paused has not been watched any further, so its time stays too. */
+    fun rememberPosition() {
+        if (player.currentPosition == savedAt) return
+        savedAt = player.currentPosition
+        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        if (player.currentPosition > 0) library.savePosition(req.key, player.currentPosition, duration)
+        // Finished here (not just marked watched earlier): the next episode takes its place in Continue watching.
+        val n = nextNow
+        if (n != null && duration > 0 && player.currentPosition >= duration * com.trvl.app.data.Library.WATCHED_AT) {
+            library.upNext(n.key, Playing(n.card, n.uri, n.season, n.episode))
+        }
+    }
+    // Leaving the app (home, another app, screen off) pauses: nothing plays in the background. The position is
+    // saved before the TV's home rows are published (MainActivity.onStop).
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player, lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) player.pause()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) { player.pause(); rememberPosition() }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -359,15 +373,6 @@ private fun EnginePlayer(
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
-    }
-    fun rememberPosition() {
-        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
-        if (player.currentPosition > 0) library.savePosition(req.key, player.currentPosition, duration)
-        // Finished here (not just marked watched earlier): the next episode takes its place in Continue watching.
-        val n = nextNow
-        if (n != null && duration > 0 && player.currentPosition >= duration * com.trvl.app.data.Library.WATCHED_AT) {
-            library.upNext(n.key, Playing(n.card, n.uri, n.season, n.episode))
-        }
     }
     // Every 30 s, so a crash or a killed app loses little; and on leaving.
     LaunchedEffect(Unit) {
