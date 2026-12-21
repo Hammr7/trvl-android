@@ -1,6 +1,6 @@
-# Handoff: work in progress towards 0.2.0
+# Handoff: 0.2.0 and what follows
 
-This temporary checklist covers the work between 0.1.7 and 0.2.0. Remove it after 0.2.0 ships.
+This temporary checklist covers the work since 0.1.7.
 [AGENTS.md](../AGENTS.md) holds the project rules. CLAUDE.md links to it. See [UI standards](ui.md) for layout and controls.
 
 ## Before starting
@@ -13,7 +13,7 @@ This temporary checklist covers the work between 0.1.7 and 0.2.0. Remove it afte
 ## Repository snapshot at e69345d
 
 Last release: 0.1.7 (`v0.1.7`, versionCode 8). Everything since then is on `main`, unreleased, untagged and **not
-pushed**. The version is 0.2.0-beta1 (versionCode 9), a public beta without Trakt; 0.2.0 needs a higher versionCode.
+pushed**. The version is 0.2.0 (versionCode 9), without Trakt.
 
 | Branch | Worktree | State |
 |---|---|---|
@@ -32,7 +32,7 @@ On `main` since 0.1.7, besides quality labels, debug keys and importing the cata
 
 ## Decisions already made by the user
 
-- 0.2.0 ships everything: the player work, 24p and Trakt.
+- 0.2.0 ships the player work, 24p and Android 7. Trakt comes later (decided 2026-12-21).
 - 24p: TV only, **off by default**, restores the original mode on exit.
 - MPV ships as optional and marked experimental. Researching HDR output on MPV is postponed.
 - NuvioTV is a reference for ideas only: never copy its code.
@@ -103,8 +103,10 @@ press only leaves that mode.
    - HDR10, HLG and Dolby Vision output; Dolby and DTS passthrough on both engines
    - whether MPV decodes ordinary SDR files in hardware (not known yet)
    - boost by ear; MPV has no limiter, so 150 % may clip
-6. Bump to 0.2.0, build and tag **only when the user asks**; the same goes for pushing, and ask then whether `main` goes
-   too.
+6. Playing on the TV from the phone, requested by the user, order still to be decided. Two ways, neither researched:
+   trvl on the phone telling trvl on the TV what to play, or Google Cast (check its receiver's formats, and whether
+   its closed-source library fits the GPL).
+7. Bump, build, tag and push **only when the user asks**.
 
 ## Known issues
 - `MpvStream` reads a private field of libmpv-android 1.1.0: re-check it on every update of that library.
