@@ -22,23 +22,27 @@
 </p>
 
 > [!IMPORTANT]
-> trvl ships **no catalog, provider, key or server address**. A fresh install shows "no catalog yet" until you import
-> your own configuration.
+> trvl ships **no catalog, provider, key or server address**. A fresh install is empty until you add
+> your own. Catalogs belong to third parties unrelated to trvl: only watch what you have the right to.
 
 ## Getting started
 
-You need Android 7.0 or later, a debrid account to play video and a TMDB API key for artwork.
+You need Android 7.0 or later, a catalog, and something that plays its files: a debrid account (AllDebrid or TorBox) or,
+for Reborn's releases, a Usenet server.
 
 1. Download the APK from [Releases](https://github.com/Hammr7/trvl-android/releases) and install it. The same file works
    on TVs, tablets and phones.
-2. Open **Settings**. On a TV, choose *Configure from phone* and scan the QR code: no typing with the remote.
-3. **Catalog → Add provider**: *Nebula* takes the HTTPS address of a Kodi addon's site, or of its ZIP (trvl only reads the
-   catalog's location from it and never installs or runs the addon); *Reborn* takes an address and an API key.
-4. **Content providers** and **TMDB**: enter your AllDebrid or TorBox key and your TMDB key.
+2. Press **Add catalog**. On a TV, *Configure from phone* does it all from a QR code, with no typing on the remote.
+   - *Nebula* takes the HTTPS address of a Kodi addon's site, or of its ZIP. trvl only reads the catalog's location from
+     it and never installs or runs the addon.
+   - *Reborn* takes an address and an API key.
+3. In **Settings → Content providers**, enter your debrid key or your Usenet servers.
+4. Optional: a **TMDB** API key, for title logos and for the details of Reborn's titles.
 
-The catalog then updates each time the app opens and, optionally, once a day in the background (Wi-Fi only, battery not
-low). New versions of trvl are offered on screen: it asks GitHub each time the app opens (Settings → About turns it off) and installs
-nothing until you press Update.
+The catalog updates each time the app opens and, optionally, once a day in the background (Wi-Fi only, battery not low).
+
+trvl also looks for new versions of itself on GitHub each time it opens, and installs one only when you press Update.
+Settings → About turns that off. Versions before 0.4.0 can't do this: install the latest by hand once.
 
 ## Features
 
@@ -46,9 +50,12 @@ nothing until you press Update.
 - Home with Continue watching, Popular, Recent and New rows, and series with new seasons.
 - Films, Series, My List, Search and Random, with filters and sagas.
 - Title pages with artwork, logos, seasons and episodes.
-- Long press a card (long OK on a remote) to mark it as watched or add it to My List.
+- Every file of a title with its quality, HDR, size and languages, with filters. Files your device can't play are marked.
+- Long press a card (long OK on a remote) to mark it as watched, add it to My List or take it out of Continue
+  watching.
 
 ### Watch
+- From a debrid service, or straight from your own Usenet servers over TLS, with backup servers.
 - Resume where you stopped, next-episode card, and audio and subtitle choices remembered per title.
 - Speed 0.25–4×, subtitle delay and style editor, volume boost up to 150 %, and Fit / Zoom / Cinema / Stretch.
 - Styled ASS/SSA subtitles with the file's own fonts, positions and effects, or in your own style.
@@ -57,28 +64,33 @@ nothing until you press Update.
 
 ### Picture and sound
 - HDR and Dolby Vision. Profile 7 files are converted to 8.1 on devices that only decode 8.1.
-- Dolby, Atmos and DTS go untouched to a TV or receiver that supports them, and are decoded otherwise.
-- Optional refresh rate matching on TVs, so 24 fps films don't judder. Off by default; the screen goes black for 1–2 s
-  at each switch.
+- On ExoPlayer, Dolby, Atmos and DTS go untouched to a TV or receiver that supports them, and are decoded otherwise.
+- On TVs, the screen can match the video. Both options are off by default, and the screen goes black for 1–2 s at each
+  switch:
+  - Refresh rate, so 24 fps films don't judder.
+  - Resolution, so videos of 1080p or less go out at 1080p and your TV upscales them.
 - Two engines, which back each other up if a file won't start:
 
 | | ExoPlayer (default) | MPV (experimental) |
 |---|---|---|
 | Android | 7.0 or later | 8.0 or later |
 | HDR and Dolby Vision | Yes | No: these files always play on ExoPlayer |
+| Dolby and DTS sent untouched | Yes | No: always decoded |
+| 4K at 60 fps | If the device decodes it | Can stutter: it draws every frame on the GPU |
 | Best for | Everyday use | Formats the device can't decode itself |
 
 ### Every screen
 - A side rail on TVs and tablets, a bottom bar on phones.
-- Every setting can be changed from your phone.
+- On a TV, every setting can be changed from your phone.
 - Spanish and English, with a per-app language setting on Android 13 or later.
 
 ## Privacy and security
 
-- HTTPS everywhere. Plain HTTP is allowed only for the video stream itself, because some hosts serve it that way.
+- HTTPS everywhere, and TLS for Usenet. Plain HTTP is allowed only for the video stream itself, because some hosts serve it that way.
 - Keys are sealed with the Android Keystore and never logged.
 - The phone configuration page runs over HTTPS with a one-time key carried in the QR code. Its passwords are write-only.
-- Catalog updates are signed, verified and applied only when complete.
+- Nebula's catalog updates are signed, verified and applied only when complete.
+- An app update is installed only if it matches the SHA-256 GitHub publishes, and Android checks its signature.
 
 ## Building
 
@@ -110,30 +122,33 @@ ANDROID_SERIAL=<device> ./gradlew :app:generateBaselineProfile
 ```
 app/src/main/java/com/trvl/app/
   net/       the only HTTP code path: https only, size caps, timeouts
-  nebula/    catalog: boot config, signed manifests, encrypted boxes, SQLite, sync, resolver
-  catalog/   queries over the local catalog database
+  nebula/    Nebula catalog: boot config, signed manifests, encrypted boxes, SQLite, sync, resolver
+  reborn/    Reborn catalog: a Newznab-style API
+  catalog/   the one catalog the screens see, from both
   debrid/    debrid services: link unlocking
-  data/      library (resume points, watched, My List), preferences, TMDB images and logos
+  usenet/    Usenet playback: NNTP over TLS, NZB, yEnc
+  data/      library (resume points, watched, My List), preferences, TMDB images and logos, app updates
   player/    ExoPlayer and MPV engines, controls, audio route, info panel
   remote/    phone configuration page (HTTPS, QR)
   ui/        screens and the design system
   work/      daily background catalog sync (WorkManager)
 ```
 
-- **Catalog sync**: manifests must carry a valid Ed25519 signature; data is AES-CTR plus HMAC, and every object is
+- **Catalog sync** (Nebula): manifests must carry a valid Ed25519 signature; data is AES-CTR plus HMAC, and every object is
   checked against its hash. Each sync builds a new database file and swaps it in with an atomic rename, so the live
   catalog is never written and an interrupted sync leaves the previous one intact.
 - **Playback**: both engines read through an in-process Media3 data source with parallel range requests; no local proxy
-  and no open port. Expired links are re-resolved silently, at most twice, at the same position. MPV gets there through
+  and no open port. Usenet files go through one more source of the same kind. Expired links are re-resolved silently, at most twice, at the same position. MPV gets there through
   a `trvl://` stream protocol registered with libmpv by `native/mpvstream`.
 
 Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout, focus, player),
+[docs/usenet.md](docs/usenet.md), [docs/remote-config.md](docs/remote-config.md),
 [docs/dolby-vision.md](docs/dolby-vision.md) and [docs/title-logos.md](docs/title-logos.md).
 
 ## Not there yet
 
 - An audio output setting (automatic, passthrough, PCM or stereo). Today it is always automatic.
-- HDR and Dolby Vision output on MPV.
+- HDR and Dolby Vision output, and untouched Dolby and DTS, on MPV.
 - Background audio and lock-screen controls on phones: nothing plays in the background today.
 
 ## License
