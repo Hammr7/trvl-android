@@ -12,7 +12,13 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-21)
 
-Last release: 0.4.0 (`v0.4.0`, versionCode 12), published and marked Latest, without Trakt. What it added since 0.3.0:
+Last release: 0.5.0 (`v0.5.0`, versionCode 13), published and marked Latest, without Trakt. What it added since 0.4.0:
+- screen resolution setting: 1080p videos go out at 1080p (`docs/ui.md`, Screen resolution); TVs only, off by default
+- "Add catalog" on a fresh install, and a notice to accept before the first one
+- phone page in sections (tested in Chrome with made-up data, not yet on a real phone); a tick on active chips
+- MPV decodes all audio (passthrough hangs in libmpv 1.1.0) and keeps 4K detail; 4K at 60 fps is still not smooth on it
+
+What 0.4.0 added since 0.3.0:
 - updates from GitHub's releases, offered each time the app opens (AGENTS.md, Updates); the update itself was tested on the
   Streamer. 0.3.0 has no updater, so its users install 0.4.0 by hand
 - 24p also for Usenet files, whose frame rate is read through their own stream. Screen mirroring (Android Studio's Running
