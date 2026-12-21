@@ -191,7 +191,7 @@
     <string name="catalog_background">Update the catalog in the background</string>
     <string name="catalog_background_on">Daily</string>
     <string name="catalog_background_help">On Wi-Fi and when the battery is not low.</string>
-    <string name="catalog_update">Update now</string>
+    <string name="catalog_update">Update</string>
     <string name="catalog_updating">Updating…</string>
     <string name="nav_random">Random</string>
     <string name="random_any">Random</string>
@@ -201,10 +201,10 @@
     <string name="random_none">Nothing playable turned up; try again.</string>
     <string name="provider_none">No providers yet. Add one below.</string>
     <string name="provider_enabled">Enabled</string>
-    <string name="provider_nebula_stored">Stored on this device; updated when the app starts.</string>
+    <string name="provider_nebula_stored">Updated when the app starts.</string>
     <string name="provider_add">Add provider</string>
     <string name="provider_add_help">Adding another one of the same type replaces it.</string>
-    <string name="provider_type">Type</string>
+    <string name="provider_add_confirm">Add</string>
     <string name="provider_url">Address (https://…)</string>
     <string name="provider_key">API key</string>
     <string name="provider_adding">Adding…</string>

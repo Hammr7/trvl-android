@@ -189,7 +189,7 @@
     <string name="catalog_background">Actualizar el catálogo en segundo plano</string>
     <string name="catalog_background_on">Cada día</string>
     <string name="catalog_background_help">Con Wi-Fi y cuando la batería no está baja.</string>
-    <string name="catalog_update">Actualizar ahora</string>
+    <string name="catalog_update">Actualizar</string>
     <string name="catalog_updating">Actualizando…</string>
     <string name="nav_random">Aleatorio</string>
     <string name="random_any">Aleatorio</string>
@@ -199,10 +199,10 @@
     <string name="random_none">No ha salido nada reproducible; prueba otra vez.</string>
     <string name="provider_none">Todavía no hay ningún proveedor. Añade uno abajo.</string>
     <string name="provider_enabled">Activo</string>
-    <string name="provider_nebula_stored">Se guarda en este dispositivo y se actualiza al abrir la app.</string>
+    <string name="provider_nebula_stored">Se actualiza al abrir la app.</string>
     <string name="provider_add">Añadir proveedor</string>
     <string name="provider_add_help">Añadir otro del mismo tipo sustituye al anterior.</string>
-    <string name="provider_type">Tipo</string>
+    <string name="provider_add_confirm">Añadir</string>
     <string name="provider_url">Dirección (https://…)</string>
     <string name="provider_key">Clave API</string>
     <string name="provider_adding">Añadiendo…</string>

@@ -78,7 +78,7 @@ object Tokens {
     /** Cards per Home row loaded up front. */
     const val PREFETCH_HOME_CARDS = 12
     /** Width of the TV's files dialog: a file's line fits without the page behind disappearing. */
-    const val FILES_DIALOG_SHARE = 0.8f
+    const val FILES_DIALOG_SHARE = 0.9f
     /** A file being read: how long the band takes to cross its row, and how much of the row it covers. */
     const val READING_SWEEP_MS = 1_200
     const val READING_BAND_SHARE = 0.5f

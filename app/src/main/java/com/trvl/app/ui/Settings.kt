@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -38,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,7 +84,7 @@ fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore) {
     val pages = buildList {
         // On TV, typing the other fields with a remote is painful: offer the phone shortcut before anything else.
         if (tv) add(SettingsPage(stringResource(R.string.remote_configure)) { RemoteConfigSection() })
-        add(SettingsPage(stringResource(R.string.catalog)) { CatalogSection(catalog); AddProviderSection(catalog) })
+        add(SettingsPage(stringResource(R.string.catalog)) { CatalogSection(catalog) })
         add(SettingsPage(stringResource(R.string.content_providers)) {
             Debrid.entries.forEach { DebridSection(it) }
             UsenetSection()
@@ -298,7 +301,7 @@ private fun RemoteConfigSection() {
 /** The catalogs a provider can bring; the app shows all the enabled ones as one. */
 private enum class ProviderType(val label: String) { NEBULA("Nebula"), REBORN("Reborn") }
 
-/** The catalog providers added so far, each with its switch and its removal, and the updates of a downloaded catalog. */
+/** The catalog providers added so far, each a row of chips, and a button that opens the form to add one. */
 @Composable
 private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore) {
     val busy = catalog.syncing.value != null
@@ -308,6 +311,12 @@ private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore) {
     val context = LocalContext.current
     val boot = prefs.catalogBoot
     val rebornUrl = secrets.rebornUrl
+    var adding by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    // What had the focus goes away when a row is removed or the form closes: it moves to the button, not to nowhere.
+    val add = remember { FocusRequester() }
+    var focusAdd by remember { mutableStateOf(false) }
     SettingsSection(stringResource(R.string.catalog), stringResource(R.string.catalog_help)) {
         if (boot == null && rebornUrl.isEmpty()) Text(stringResource(R.string.provider_none), color = Tokens.textSecondary)
         if (boot != null) SettingRow(ProviderType.NEBULA.label, stringResource(R.string.provider_nebula_stored)) {
@@ -316,15 +325,17 @@ private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore) {
                     secrets.setCatalogs(rebornUrl, "", secrets.rebornEnabled, !secrets.nebulaEnabled)
                     catalog.reload()
                 })
-                TvButton(onClick = { catalog.refresh(boot) }, enabled = !busy) {
-                    Text(stringResource(if (busy) R.string.catalog_updating else R.string.catalog_update))
-                }
-                TvOutlinedButton(onClick = { ConfigImporter.remove(prefs); catalog.reload() }, enabled = !busy) {
-                    Text(stringResource(R.string.remove))
-                }
+                SelectChip(stringResource(if (busy) R.string.catalog_updating else R.string.catalog_update), false, { if (!busy) catalog.refresh(boot) })
+                SelectChip(stringResource(R.string.remove), false, {
+                    if (!busy) {
+                        ConfigImporter.remove(prefs)
+                        catalog.reload()
+                        focusAdd = true
+                    }
+                })
             }
         }
-        if (rebornUrl.isNotEmpty()) SettingRow(ProviderType.REBORN.label, rebornUrl) {
+        if (rebornUrl.isNotEmpty()) SettingRow(ProviderType.REBORN.label, rebornUrl.removePrefix("https://")) {
             Chips {
                 SelectChip(stringResource(R.string.provider_enabled), secrets.rebornEnabled, {
                     if (secrets.validCatalogs(rebornUrl, "", !secrets.rebornEnabled)) {
@@ -332,9 +343,11 @@ private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore) {
                         catalog.reload()
                     }
                 })
-                TvOutlinedButton(onClick = { secrets.setCatalogs("", "", false, secrets.nebulaEnabled); catalog.reload() }) {
-                    Text(stringResource(R.string.remove))
-                }
+                SelectChip(stringResource(R.string.remove), false, {
+                    secrets.setCatalogs("", "", false, secrets.nebulaEnabled)
+                    catalog.reload()
+                    focusAdd = true
+                })
             }
         }
         if (boot != null) SettingRow(stringResource(R.string.catalog_background), stringResource(R.string.catalog_background_help)) {
@@ -345,13 +358,33 @@ private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore) {
                 })
             }
         }
+        if (adding) {
+            AddProviderForm(catalog) { text, error ->
+                adding = false
+                message = text
+                failed = error
+                focusAdd = true
+            }
+        } else {
+            TvOutlinedButton(onClick = { adding = true; message = null }, modifier = Modifier.focusRequester(add)) {
+                Text(stringResource(R.string.provider_add))
+            }
+            message?.let { Text(it, color = if (failed) MaterialTheme.colorScheme.error else Tokens.textSecondary) }
+            if (focusAdd) LaunchedEffect(Unit) {
+                runCatching { add.requestFocus() }
+                focusAdd = false
+            }
+        }
     }
 }
 
-/** One form for every type of provider: its address, and a write-only key where the type has one. */
+/**
+ * One form for every type of provider: its address, and a write-only key where the type has one. [onClose] gets what to
+ * say once it is added (and whether that is a problem), or null if cancelled; a refused address stays here to be fixed.
+ */
 @Composable
-private fun AddProviderSection(catalog: com.trvl.app.data.CatalogStore) {
-    val busy = catalog.syncing.value != null
+private fun AddProviderForm(catalog: com.trvl.app.data.CatalogStore, onClose: (String?, Boolean) -> Unit) {
+    val syncing = catalog.syncing.value != null
     val secrets = Playback.secrets
     val prefs = LocalPrefs.current
     val scope = rememberCoroutineScope()
@@ -361,54 +394,44 @@ private fun AddProviderSection(catalog: com.trvl.app.data.CatalogStore) {
     var type by remember { mutableStateOf(ProviderType.NEBULA) }
     var url by remember { mutableStateOf("") }
     var key by remember { mutableStateOf("") }
-    var adding by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
     val base = url.trim().trimEnd('/')
-
-    fun added() {
-        url = ""
-        key = ""
-        failed = false
-        message = doneText
-    }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 
     fun addNebula() = scope.launch {
-        adding = true
-        message = null
+        busy = true
+        error = null
         try {
             val imported = withContext(Dispatchers.IO) { ConfigImporter.download(url) }
             ConfigImporter.install(imported, prefs)
             val synced = catalog.refresh(imported.boot).await()
-            added()
-            if (!synced) {
-                failed = true
-                message = syncFailedText
-            }
+            onClose(if (synced) doneText else syncFailedText, !synced)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            failed = true
-            message = String.format(failedTemplate, e.message ?: e.javaClass.simpleName)
+            error = String.format(failedTemplate, e.message ?: e.javaClass.simpleName)
         } finally {
-            adding = false
+            busy = false
         }
     }
 
-    SettingsSection(stringResource(R.string.provider_add), stringResource(R.string.provider_add_help)) {
-        SettingRow(stringResource(R.string.provider_type)) {
-            Chips {
-                ProviderType.entries.forEach { t ->
-                    SelectChip(t.label, type == t, { if (!adding) { type = t; message = null } })
-                }
+    SettingRow(stringResource(R.string.provider_add), stringResource(R.string.provider_add_help)) {
+        Chips {
+            ProviderType.entries.forEach { t ->
+                SelectChip(t.label, type == t, { if (!busy) { type = t; error = null } }, if (t == ProviderType.NEBULA) Modifier.focusRequester(first) else Modifier)
             }
         }
-        TextInput(url, { url = it; message = null }, stringResource(R.string.provider_url), Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-        if (type == ProviderType.REBORN) TextInput(
-            key, { key = it; message = null }, stringResource(R.string.provider_key), Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(),
-        )
+    }
+    TextInput(url, { url = it; error = null }, stringResource(R.string.provider_url), Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+    if (type == ProviderType.REBORN) TextInput(
+        key, { key = it }, stringResource(R.string.provider_key), Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(),
+    )
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    Chips {
         TvButton(
             onClick = {
                 when (type) {
@@ -416,16 +439,16 @@ private fun AddProviderSection(catalog: com.trvl.app.data.CatalogStore) {
                     ProviderType.REBORN -> {
                         secrets.setCatalogs(base, key.trim(), true, secrets.nebulaEnabled)
                         catalog.reload()
-                        added()
+                        onClose(doneText, false)
                     }
                 }
             },
             enabled = when (type) {
-                ProviderType.NEBULA -> !adding && !busy && url.isNotBlank()
+                ProviderType.NEBULA -> !busy && !syncing && url.isNotBlank()
                 ProviderType.REBORN -> secrets.validCatalogs(base, key.trim(), true)
             },
-        ) { Text(stringResource(if (adding) R.string.provider_adding else R.string.provider_add)) }
-        message?.let { Text(it, color = if (failed) MaterialTheme.colorScheme.error else Tokens.textSecondary) }
+        ) { Text(stringResource(if (busy) R.string.provider_adding else R.string.provider_add_confirm)) }
+        TvOutlinedButton(onClick = { onClose(null, false) }, enabled = !busy) { Text(stringResource(R.string.cancel)) }
     }
 }
 
