@@ -9,6 +9,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,12 +39,16 @@ import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.ClosedCaptionOff
+import androidx.compose.material.icons.rounded.Expand
+import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Theaters
+import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -76,9 +81,14 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -94,6 +104,7 @@ import java.util.Locale
 internal const val SEEK_STEP_MS = 10_000L
 private const val SCRUB_HELD_MS = 30_000L
 private const val HIDE_AFTER_MS = 5_000L
+private const val LABEL_AFTER_TAP_MS = 2_000L
 private val SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.5f, 0.75f)
 
 /** One entry of the audio or subtitle menu; a null group means "Off". */
@@ -130,9 +141,10 @@ fun PlayerControls(
     onVisibleChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     /** Fit / zoom / cinema / stretch: the button cycles them. */
-    resizeLabel: String,
+    fit: VideoFit,
     onCycleResize: () -> Unit,
-    /** Volume boost, labelled with its level or why it can't act (passthrough audio); the button cycles the levels. */
+    /** Volume boost: on above 100 %, labelled with its level or why it can't act (passthrough audio); the button cycles the levels. */
+    boosted: Boolean = false,
     boostLabel: String = "",
     boostAvailable: Boolean = false,
     onCycleBoost: () -> Unit = {},
@@ -407,7 +419,7 @@ fun PlayerControls(
                                 ControlButton(Icons.Rounded.MoreVert, stringResource(R.string.more_options)) { more = true }
                                 DropdownMenu(more, { more = false }, containerColor = Tokens.surface) {
                                     DropdownMenuItem(text = { Text(stringResource(R.string.speed) + " · " + speedLabel) }, onClick = { nextSpeed() })
-                                    DropdownMenuItem(text = { Text(resizeLabel) }, onClick = { onCycleResize(); touched++ })
+                                    DropdownMenuItem(text = { Text(stringResource(fit.label)) }, onClick = { onCycleResize(); touched++ })
                                     DropdownMenuItem(
                                         text = { Text(boostLabel) },
                                         enabled = boostAvailable, onClick = { onCycleBoost(); touched++ },
@@ -423,9 +435,12 @@ fun PlayerControls(
                             Spacer(Modifier.width(Tokens.s1))
                             ControlButton(null, null, text = speedLabel) { nextSpeed() }
                             Spacer(Modifier.width(Tokens.s1))
-                            ControlButton(null, null, text = resizeLabel) { onCycleResize(); touched++ }
+                            ControlButton(fit.icon, stringResource(fit.label), showLabel = true) { onCycleResize(); touched++ }
                             Spacer(Modifier.width(Tokens.s1))
-                            ControlButton(null, null, enabled = boostAvailable, text = boostLabel) { onCycleBoost(); touched++ }
+                            ControlButton(
+                                Icons.AutoMirrored.Rounded.VolumeUp, boostLabel,
+                                enabled = boostAvailable, active = boosted, showLabel = true,
+                            ) { onCycleBoost(); touched++ }
                             Spacer(Modifier.width(Tokens.s1))
                             ControlButton(Icons.Rounded.Info, stringResource(R.string.info_panel), active = showInfo, onClick = onToggleInfo)
                         }
@@ -512,7 +527,19 @@ private fun SeekBar(
     }
 }
 
-/** Round icon (or short text) button: white fill and dark icon while focused, as on LG. */
+private val VideoFit.icon: ImageVector
+    get() = when (this) {
+        VideoFit.FIT -> Icons.Rounded.FitScreen
+        VideoFit.ZOOM -> Icons.Rounded.ZoomOutMap
+        VideoFit.CINEMA -> Icons.Rounded.Theaters
+        VideoFit.STRETCH -> Icons.Rounded.Expand
+    }
+
+/**
+ * Round icon (or short text) button: white fill and dark icon while focused, as on LG. [showLabel], for an icon that
+ * stands for a value: [description] is drawn above the button while it is focused and for a moment after a tap (touch
+ * gives no focus), and a disabled button still takes focus so the remote can read why.
+ */
 @Composable
 private fun ControlButton(
     icon: ImageVector?,
@@ -522,27 +549,46 @@ private fun ControlButton(
     enabled: Boolean = true,
     active: Boolean = false,
     text: String? = null,
+    showLabel: Boolean = false,
     onClick: () -> Unit,
 ) {
+    var taps by remember { mutableIntStateOf(0) }
+    LaunchedEffect(taps) {
+        if (taps > 0) { delay(LABEL_AFTER_TAP_MS); taps = 0 }
+    }
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val fg = when {
-        focused -> Color.Black
+        focused -> if (enabled) Color.Black else Color.Black.copy(alpha = 0.38f)
         !enabled -> Color.White.copy(alpha = 0.38f)
         active -> Tokens.accent2
         else -> Color.White
     }
-    Box(
-        modifier
-            .then(if (text == null) Modifier.size(if (large) 64.dp else 44.dp) else Modifier.height(44.dp))
-            .clip(CircleShape)
-            .background(if (focused) Tokens.focusRing else Color.Transparent)
-            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
-            .then(if (text != null) Modifier.padding(horizontal = Tokens.s2) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (icon != null) Icon(icon, description, tint = fg, modifier = Modifier.size(if (large) 40.dp else 26.dp))
-        if (text != null) Text(text, color = fg, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    Box {
+        Box(
+            modifier
+                .then(if (text == null) Modifier.size(if (large) 64.dp else 44.dp) else Modifier.height(44.dp))
+                .clip(CircleShape)
+                .background(if (focused) Tokens.focusRing else Color.Transparent)
+                .clickable(interactionSource = source, indication = null, enabled = enabled || showLabel) {
+                    if (showLabel) taps++
+                    if (enabled) onClick()
+                }
+                .then(if (enabled) Modifier else Modifier.semantics { disabled() })
+                .then(if (text != null) Modifier.padding(horizontal = Tokens.s2) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (icon != null) Icon(icon, description, tint = fg, modifier = Modifier.size(if (large) 40.dp else 26.dp))
+            if (text != null) Text(text, color = fg, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+        if (showLabel && description != null && (focused || taps > 0)) Text(
+            description, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+            // Takes no room in the row, so the other buttons stay put; the icon already carries the description.
+            modifier = Modifier.align(Alignment.TopCenter).clearAndSetSemantics { }.layout { measurable, _ ->
+                val label = measurable.measure(Constraints())
+                layout(0, 0) { label.place(-label.width / 2, -label.height) }
+            },
+        )
     }
 }
 

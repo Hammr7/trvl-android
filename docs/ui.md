@@ -65,6 +65,9 @@ background. `danger` only for errors and risky settings. Text: `textPrimary`, `t
   outline), never Material `FilterChip`. TV buttons are `TvButton` / `TvOutlinedButton`. Error views focus Retry.
 - Left from the content's left edge returns to the rail, on every tab; entering the rail lands on the selected tab.
 - Coming back from a pushed screen, grids (`rememberFocusRestore()`) and Home restore the focused cell.
+- After a touch or a mouse click (a TV can get them too: Android Studio's device mirroring, a USB mouse) Android refuses
+  focus to buttons and cards until a key is pressed, so a one-off request is lost. Whatever must hold focus asks again
+  when `keyInput()` turns true: `FocusOnce` does, and so does the tabs' safety net, which parks focus on the rail.
 - Title cards have one secondary action set, opened by long press (touch) or long OK (remote): `PosterCard(onLongClick)`
   → `CardMenu`, drawn once by `App` (`ui/CardActions.kt`): mark watched / not watched (a series: every episode with
   files), add to / remove from My List and, while the title is in Continue watching, remove it from there. The title page has the first two as buttons.
@@ -101,6 +104,10 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   remote's Back key closes the menu, then hides the controls, then leaves.
 - Button row: on a phone narrower than 600 dp (the same rule as the phone title page), speed, fit, volume boost and info move into a
   ⋮ menu (`DropdownMenu`, as the Browse filters); landscape, tablet and TV keep the full row.
+  There, picture mode and volume boost are icons: one per mode (`FitScreen`, `ZoomOutMap`, `Theaters`, `Expand`), and
+  `VolumeUp`, `accent2` above 100 %. An icon that stands for a value (`ControlButton(showLabel = true)`) draws it
+  above the button while focused and for 2 s after a tap, taking no room in the row, and has it as its content
+  description. Disabled, it still takes focus, so the remote can read why. Speed stays text.
   The info panel turns into one column there too.
 - Info panel on a phone (shorter side < 600 dp, either orientation): mostly opaque (`infoPanelBackgroundPhone`, the
   rail pill's fill) because it sits over a small, often bright picture; it starts below the title row (`playerTitleClear`) and stops `playerControlsClearPhone` above the
@@ -131,7 +138,7 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 - Remote, controls hidden: OK plays/pauses; every other D-pad key, Left/Right included, only shows them (no 10 s
   jump: a jump freezes the picture ~350 ms while it decodes). Media fast-forward/rewind keys still jump.
 
-- Volume boost: 100 / 125 / 150 % (`player/VolumeBoost.kt`), a "Vol." button in the row that cycles the levels,
+- Volume boost: 100 / 125 / 150 % (`player/VolumeBoost.kt`), a volume button in the row that cycles the levels,
   also in Settings → Playback and on the phone page; one global preference (`UserPrefs.volumeBoost`, default 100 %),
   so the player's button changes it too. A platform `LoudnessEnhancer` on the player's audio session (re-attached
   when the session id changes, released with the player); gain = 10·log2(level/100) dB, its limiter keeps peaks.
@@ -140,7 +147,7 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   loud peaks may clip.
   It only acts on PCM the app outputs: when the audio sink is configured for an encoded format
   (`AudioRoute.bitstream` on ExoPlayer, mpv's `audio-out-params/format` = `spdif-*` on MPV) the button is disabled
-  and reads "Vol. passthrough"; if the device refuses the effect it reads "Vol. unavailable". Never shown as active when it can't act.
+  and its label reads "Vol. passthrough"; if the device refuses the effect it reads "Vol. unavailable". Never shown as active when it can't act.
 
 - Subtitle delay: a row at the bottom of the player's subtitles menu (label and value, −/+ buttons in 100 ms steps,
   Reset; ±30 s; `+0.3 s` = subtitles show later). Remembered per file with the track pick (`TrackPick`);
@@ -153,6 +160,8 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 
 - Engines: ExoPlayer (default) or MPV (always labelled "MPV (experimental)" where it is chosen), Settings → Playback → Player engine (also on the phone page; both hide it below Android 8, which MPV needs). The controls,
   menus, info panel layout and keys are the same on both; the info panel's Video section names the engine in use.
+  Its channel row adds "→ stereo" when surround is playing and HDMI only takes 2 channels at that moment (Android mixes
+  it down after the player, bitstream included); nothing else warns.
   If the chosen engine fails before playback starts, for a reason other than the link, the other engine tries once
   from the same position, silently. A video format the device can't decode counts as such a failure on ExoPlayer, which
   would otherwise play the sound alone.
@@ -273,6 +282,14 @@ Phones: full width, no poster, the whole synopsis (no truncation). Tablets (>= 6
 season chips and episodes below it, and the poster at the right as on TV. TV keeps its own two-column design and the
 4-line synopsis (D-pad, 10-foot). On phones and tablets the details block scrolls once it passes
 `Tokens.TITLE_HERO_MAX_SHARE` (60 %) of the height, so the file list always keeps the rest and Play stays reachable.
+
+**Shadows over the backdrop** (every device; tokens in `Theme.kt`), so the page reads on bright artwork:
+- Text drawn straight on the backdrop uses `Tokens.textShadow`: title, info line, original title, synopsis, and the bare
+  buttons and unselected season chips (`overArt = true`) until focus or selection fills them. Never on a filled surface (Play, tags, file rows). It is set
+  per text style, not through `LocalTextStyle`: explicit styles ignore that, and buttons would inherit it.
+- The logo uses `Modifier.logoShadow()`: dark copies of the image's own shape, not of its rectangle, on every API level.
+  The edge is stepped, not blurred (blur needs API 31), and a black logo gains little from it.
+- The poster is raised by `Tokens.posterElevation`, with its rounded shape.
 
 ## Random episode (series page)
 

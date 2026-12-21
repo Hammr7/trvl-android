@@ -1,0 +1,26 @@
+# Configure from phone
+
+Settings → Configure from phone (TVs only) opens a QR code. The phone scans it and gets a page with every Settings
+field, so a TV never needs the remote's keyboard. Code: `remote/RemoteConfigServer.kt` (server and API),
+`remote/RemotePage.kt` (the page).
+
+## Rules
+- **Open only while the dialog is.** Random port, HTTPS with a self-signed certificate made in memory for each opening
+  and never stored. The browser warns about it once per opening; there is no way round that without a public name.
+- **Key:** 128 random bits per opening, in the QR's `#fragment`, which browsers never send. The page adds it as a
+  Bearer header; `/api/settings` answers 401 without it. Compared in constant time.
+- **Secrets are write-only:** the API says whether one is set, never its value.
+- **All or nothing:** the whole request is validated before any of it is saved. A refusal is a 400 with a reason that
+  names the field and never repeats what was sent. Unexpected failures are a 500, logged by class name only.
+- **Size:** a request must announce its length, at most 64 KB, checked before the body is read.
+- **A field left out stays as it is; an empty one is cleared.** The page leaves out an empty secret (unchanged) and
+  sends every provider field empty for "Restablecer".
+
+## The page
+- Rebuilt from the API's answer after each save. Text typed and not yet saved survives that (`drafts`), and so does focus.
+- While the catalog syncs it asks every 3 s and changes only the catalog card.
+- The app's language changes in place (`locale` in the activity's `configChanges`): a restart would close the server.
+
+## Android 17
+Apps targeting 37 receive no local network connections without `ACCESS_LOCAL_NETWORK`. It is asked for when the dialog
+is opened; if refused, Settings says why the page can't open.

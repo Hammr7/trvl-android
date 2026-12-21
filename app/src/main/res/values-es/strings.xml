@@ -87,6 +87,7 @@
     <string name="remote_configure">Configurar desde el móvil</string>
     <string name="remote_configure_help">Escanea un código QR para poner el proveedor y las claves de debrid y TMDB desde el teclado del móvil en vez del mando.</string>
     <string name="remote_title">Configurar desde el móvil</string>
+    <string name="remote_permission">Sin el permiso de red local, el móvil no puede conectarse a esta TV. Inténtalo otra vez o permíteselo a trvl en los ajustes de Android.</string>
     <string name="remote_scan">Escanea con la cámara del móvil, en la misma red que esta TV.</string>
     <string name="remote_no_network">No se ha encontrado conexión de red.</string>
     <string name="remote_error">No se ha podido abrir el servidor: %1$s</string>
@@ -138,6 +139,7 @@
     <string name="info_model">Modelo</string>
     <string name="info_display">Pantalla</string>
     <string name="info_display_hdr">HDR de la pantalla</string>
+    <string name="info_hdmi_stereo">→ estéreo (lo que admite ahora el HDMI)</string>
     <string name="info_hdmi_audio">Audio HDMI</string>
     <string name="info_none">Ninguno</string>
     <string name="nothing_here">No hay nada aquí</string>

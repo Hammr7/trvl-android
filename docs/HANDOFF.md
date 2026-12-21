@@ -12,9 +12,17 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-21)
 
-Last release: 0.2.1 (`v0.2.1`, versionCode 10), published and marked Latest, without Trakt. `main` is ahead of it:
-no on-screen Back in the TV player, subtitle style options as 3 rows of 2, shorter setting chips, and the TV home rows
-(`docs/ui.md`, TV home screen). A build of it is on the user's TV, still named 0.2.1. Not pushed.
+Last release: 0.2.1 (`v0.2.1`, versionCode 10), published and marked Latest, without Trakt. `main` is ahead of it,
+not pushed and without a version bump; the user wants no new release yet. Since 0.2.1:
+- no on-screen Back in the TV player; picture format and volume boost as icons
+- subtitle style options as 3 rows of 2, shorter setting chips
+- TV home rows (`docs/ui.md`, TV home screen; Google TV hides them); the position is saved on leaving mid-video
+- bigger logo and shadows on the title page
+- info panel note when HDMI only takes stereo (never seen live: the fault can't be forced)
+- Configure from phone repaired and tested, Android 17 included (`docs/remote-config.md`); not with a real phone camera
+- focus comes back when the remote follows a touch or click
+
+A production build of it is on the user's TV, still named 0.2.1.
 
 | Branch | Worktree | State |
 |---|---|---|
@@ -114,12 +122,6 @@ press only leaves that mode.
 7. Bump, build, tag and push **only when the user asks**.
 
 ## Known issues
-- Phone page, found by reading the code on 2026-12-21, not fixed: it redraws after each save and during a sync, losing
-  what is being typed; changing the language closes its server; the provider secret can't be removed there; a request
-  has no size cap (only for someone holding the key); malformed JSON can put its text, secrets included, in logcat;
-  non-ASCII text is damaged; a failed import keeps saying "Importando…". Its certificate lives in memory, not the Keystore.
-- Android 17 blocks local network connections, incoming ones included, for apps targeting 37 without
-  `ACCESS_LOCAL_NETWORK`. trvl doesn't declare it, so Configure from phone probably fails there. To be tested.
 - `MpvStream` reads a private field of libmpv-android 1.1.0: re-check it on every update of that library.
 - With 24p on, a file without a catalog frame rate is probed first, which delays its start.
 

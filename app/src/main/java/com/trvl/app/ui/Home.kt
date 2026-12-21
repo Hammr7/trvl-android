@@ -87,7 +87,7 @@ fun HomeScreen(repo: CatalogRepository, nav: Navigator, shown: Boolean, top: Dp,
     val watching = library.watching()
     val labels = rowLabels()
     var rows by remember(repo) { mutableStateOf<List<HomeRowData>?>(null) }
-    LaunchedEffect(repo,shown) {
+    LaunchedEffect(repo, labels.text, shown) {
         if (!shown) return@LaunchedEffect
         rows = withContext(Dispatchers.IO) { loadRows(repo, labels) }
         if (com.trvl.app.data.Playback.secrets.rebornEnabled) {
