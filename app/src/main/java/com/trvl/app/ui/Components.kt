@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -190,19 +191,23 @@ fun LoadingView(message: String? = null) {
 
 /** [onFiles]: a second button, to pick another file of the title. [autofocus] off inside a top-bar tab: grabbing focus there pulls it out of the bar as the user moves along it. */
 @Composable
-fun ErrorView(title: String, error: String, actionLabel: String = stringResource(R.string.retry), autofocus: Boolean = true, onFiles: (() -> Unit)? = null, onRetry: (() -> Unit)?) {
+fun ErrorView(title: String, error: String, actionLabel: String = stringResource(R.string.retry), autofocus: Boolean = true, boxed: Boolean = false, onFiles: (() -> Unit)? = null, onRetry: (() -> Unit)?) {
     val retry = remember { FocusRequester() }
-    Column(Modifier.fillMaxSize().padding(Tokens.s4), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(Tokens.s1))
-        Text(error, color = Tokens.textSecondary, textAlign = TextAlign.Center)
-        if (onRetry != null) {
-            Spacer(Modifier.height(Tokens.s3))
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
-                TvButton(onClick = onRetry, modifier = Modifier.focusRequester(retry)) { Text(actionLabel) }
-                if (onFiles != null) TvOutlinedButton(onClick = onFiles) { Text(stringResource(R.string.all_files)) }
+    val box = if (!boxed) Modifier else Modifier.widthIn(max = Tokens.titleColumnMaxWide)
+        .background(Tokens.surface, RoundedCornerShape(Tokens.radius)).padding(Tokens.s3)
+    Box(Modifier.fillMaxSize().padding(Tokens.s4), contentAlignment = Alignment.Center) {
+        Column(box, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(Tokens.s1))
+            Text(error, color = Tokens.textSecondary, textAlign = TextAlign.Center)
+            if (onRetry != null) {
+                Spacer(Modifier.height(Tokens.s3))
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+                    TvButton(onClick = onRetry, modifier = Modifier.focusRequester(retry)) { Text(actionLabel) }
+                    if (onFiles != null) TvOutlinedButton(onClick = onFiles) { Text(stringResource(R.string.all_files)) }
+                }
+                if (autofocus) LaunchedEffect(Unit) { runCatching { retry.requestFocus() } }
             }
-            if (autofocus) LaunchedEffect(Unit) { runCatching { retry.requestFocus() } }
         }
     }
 }

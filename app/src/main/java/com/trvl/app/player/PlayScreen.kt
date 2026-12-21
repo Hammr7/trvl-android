@@ -240,7 +240,7 @@ private fun ScreenRateGate(req: PlayRequest, link: ResolvedLink, rate: DisplayRa
 private fun PlaybackError(card: TitleCard, title: String, error: String, actionLabel: String = stringResource(R.string.retry), onFiles: (() -> Unit)? = null, onRetry: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         TitleBackdrop(card)
-        ErrorView(title, error, actionLabel, onFiles = onFiles, onRetry = onRetry)
+        ErrorView(title, error, actionLabel, boxed = true, onFiles = onFiles, onRetry = onRetry)
     }
 }
 

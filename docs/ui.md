@@ -53,7 +53,7 @@ unwatched episodes preferred. Code: `ui/Random.kt`.
   `Playback.resolveCached` (10-minute cache): the title's best file as its page opens, a file/episode row or a
   Continue-watching card after `Tokens.PREFETCH_FOCUS_MS` of focus, and the next episode in the last two minutes of
   one. One at a time, newest request wins, nothing while the player is open.
-- The resolving screen, the resume dialog, the playback errors and the player before its first frame show the title's backdrop, never black.
+- The resolving screen, the resume dialog, the playback errors and the player before its first frame show the title's backdrop, never black. An error over it sits in a `surface` box (`ErrorView(boxed = true)`), never straight on the art.
 
 ## Colour
 `background` < `surface` < `surfaceHigh`. `accent`: selection and primary actions. `accent2`: text on the dark
