@@ -101,6 +101,10 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   remote's Back key closes the menu, then hides the controls, then leaves.
 - Button row: on a phone narrower than 600 dp (the same rule as the phone title page), speed, fit, volume boost and info move into a
   ⋮ menu (`DropdownMenu`, as the Browse filters); landscape, tablet and TV keep the full row.
+  There, picture mode and volume boost are icons: one per mode (`FitScreen`, `ZoomOutMap`, `Theaters`, `Expand`), and
+  `VolumeUp`, `accent2` above 100 %. An icon that stands for a value (`ControlButton(showLabel = true)`) draws it
+  above the button while focused and for 2 s after a tap, taking no room in the row, and has it as its content
+  description. Disabled, it still takes focus, so the remote can read why. Speed stays text.
   The info panel turns into one column there too.
 - Info panel on a phone (shorter side < 600 dp, either orientation): mostly opaque (`infoPanelBackgroundPhone`, the
   rail pill's fill) because it sits over a small, often bright picture; it starts below the title row (`playerTitleClear`) and stops `playerControlsClearPhone` above the
@@ -131,7 +135,7 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 - Remote, controls hidden: OK plays/pauses; every other D-pad key, Left/Right included, only shows them (no 10 s
   jump: a jump freezes the picture ~350 ms while it decodes). Media fast-forward/rewind keys still jump.
 
-- Volume boost: 100 / 125 / 150 % (`player/VolumeBoost.kt`), a "Vol." button in the row that cycles the levels,
+- Volume boost: 100 / 125 / 150 % (`player/VolumeBoost.kt`), a volume button in the row that cycles the levels,
   also in Settings → Playback and on the phone page; one global preference (`UserPrefs.volumeBoost`, default 100 %),
   so the player's button changes it too. A platform `LoudnessEnhancer` on the player's audio session (re-attached
   when the session id changes, released with the player); gain = 10·log2(level/100) dB, its limiter keeps peaks.
@@ -140,7 +144,7 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   loud peaks may clip.
   It only acts on PCM the app outputs: when the audio sink is configured for an encoded format
   (`AudioRoute.bitstream` on ExoPlayer, mpv's `audio-out-params/format` = `spdif-*` on MPV) the button is disabled
-  and reads "Vol. passthrough"; if the device refuses the effect it reads "Vol. unavailable". Never shown as active when it can't act.
+  and its label reads "Vol. passthrough"; if the device refuses the effect it reads "Vol. unavailable". Never shown as active when it can't act.
 
 - Subtitle delay: a row at the bottom of the player's subtitles menu (label and value, −/+ buttons in 100 ms steps,
   Reset; ±30 s; `+0.3 s` = subtitles show later). Remembered per file with the track pick (`TrackPick`);

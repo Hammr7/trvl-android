@@ -435,8 +435,9 @@ private fun EnginePlayer(
             onToggleInfo = { viewer.showInfo = !viewer.showInfo },
             onVisibleChange = { controlsVisible = it },
             onBack = onDone,
-            resizeLabel = stringResource(viewer.fit.label),
+            fit = viewer.fit,
             onCycleResize = { viewer.fit = VideoFit.entries[(viewer.fit.ordinal + 1) % VideoFit.entries.size] },
+            boosted = boost > 100,
             boostLabel = stringResource(R.string.volume_boost_short) + " " + when {
                 !engine.boostable || !booster.working -> stringResource(R.string.volume_boost_unsupported)
                 engine.outputBitstream == true -> stringResource(R.string.volume_boost_bitstream)
