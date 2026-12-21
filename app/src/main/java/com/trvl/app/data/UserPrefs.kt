@@ -87,6 +87,20 @@ class UserPrefs(private val sp: SharedPreferences) {
         get() = sp.getBoolean("background_sync", true)
         set(v) = put { putBoolean("background_sync", v) }
 
+    /** Ask GitHub once a day whether there is a newer trvl ([AppUpdates]). */
+    var updateCheck: Boolean
+        get() = sp.getBoolean("update_check", true)
+        set(v) = put { putBoolean("update_check", v) }
+
+    val updateCheckedAt get() = sp.getLong("update_checked_at", 0)
+    val updateFound: String? get() = sp.getString("update_found", null)
+    fun setUpdateFound(release: String?, at: Long) = put { putString("update_found", release).putLong("update_checked_at", at) }
+
+    /** The version the user said "Not now" to. */
+    var updateDeclined: String?
+        get() = sp.getString("update_declined", null)
+        set(v) = put { putString("update_declined", v) }
+
     /** Catalog location imported from the provider's addon package; null until one is imported (nothing is built in). */
     var catalogBoot: Boot?
         get() = sp.getString("catalog_boot", null)?.let { Boot.parse(JSONObject(it)) }

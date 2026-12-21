@@ -279,4 +279,18 @@
     <string name="file_unplayable">Not playable here</string>
     <string name="choose_video">Choose a video</string>
     <string name="all_files">Files</string>
+    <string name="update_section">Updates</string>
+    <string name="update_check">Look for new versions</string>
+    <string name="update_check_help">Asks GitHub once a day. Nothing is installed until you say so.</string>
+    <string name="update_check_now">Check now</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_latest">You have the latest version.</string>
+    <string name="update_check_failed">Couldn’t check: %1$s</string>
+    <string name="update_title">trvl %1$s is available</string>
+    <string name="update_installed">You have %1$s. trvl closes when it finishes: open it again.</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Not now</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_failed">Couldn’t update: %1$s</string>
 </resources>

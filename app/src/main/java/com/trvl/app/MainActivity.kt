@@ -31,7 +31,12 @@ class MainActivity : ComponentActivity() {
         val catalog = app.catalog
         // Not on a restart or from the recent apps: the title was opened then already.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) requested.value = HomeRows.requested(intent)
-        setContent { TrvlTheme { App(library, userPrefs, catalog, requested) } }
+        setContent { TrvlTheme { App(library, userPrefs, catalog, app.updates, requested) } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (application as TrvlApp).updates.onAppShown()
     }
 
     // singleTop: a card on the TV's home screen reaches the app that is already open.

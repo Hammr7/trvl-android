@@ -44,7 +44,7 @@ internal const val MAX_BODY_BYTES = 64 * 1024
 /** A request must say its size, and it must fit. */
 internal fun bodySizeOk(contentLength: String?): Boolean = contentLength?.trim()?.toLongOrNull()?.let { it in 0..MAX_BODY_BYTES } == true
 
-private val SECTIONS = setOf("catalog", "reborn", "debrid", "tmdb", "playback", "subtitles", "language")
+private val SECTIONS = setOf("catalog", "reborn", "debrid", "tmdb", "playback", "subtitles", "language", "app")
 
 /** The request as JSON, its sections objects. */
 internal fun parseSettings(body: String?): JSONObject {
@@ -58,7 +58,7 @@ internal fun parseSettings(body: String?): JSONObject {
  * The phone-config server (docs/remote-config.md): open only while Settings shows its QR code, on a random
  * port, answering only requests that carry [key] (fresh each start) as a Bearer token. Same model as Replayer:
  * self-signed HTTPS, the key lives in the URL fragment (never sent to the server), the page reads/writes the
- * same fields as every Settings section (catalog providers, debrid, TMDB, language, playback, subtitles) through a
+ * same fields as every Settings section (catalog providers, debrid, TMDB, language, playback, subtitles, updates) through a
  * small JSON API, so a TV never needs the remote's keyboard.
  */
 class RemoteConfigServer private constructor(
@@ -210,6 +210,7 @@ class RemoteConfigServer private constructor(
                             .put("font", JSONArray(SubtitleStyle.FONTS.keys)),
                     ),
             )
+            .apply { if (com.trvl.app.data.AppUpdates.enabled) put("app", JSONObject().put("updateCheck", prefs.updateCheck)) }
             .apply { languageTag()?.let { put("language", JSONObject().put("tag", it)) } }
     }
 
@@ -325,6 +326,9 @@ class RemoteConfigServer private constructor(
             val tag = l.optString("tag")
             if (tag !in Options.APP_LANGUAGES) throw SettingsRejected("language.tag must be one of ${Options.APP_LANGUAGES}")
             saves += { app.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(tag) }
+        }
+        doc.optJSONObject("app")?.let { a ->
+            if (a.has("updateCheck")) { val v = bool(a, "updateCheck", "app"); saves += { prefs.updateCheck = v } }
         }
         var refresh = false
         doc.optJSONObject("catalog")?.let { c ->

@@ -16,6 +16,8 @@ import kotlinx.coroutines.withContext
 
 /** Process-wide state: the catalog outlives activities (rotation, returning from the player). */
 class TrvlApp : Application() {
+    lateinit var updates: com.trvl.app.data.AppUpdates
+        private set
     lateinit var catalog: CatalogStore
         private set
 
@@ -63,6 +65,7 @@ class TrvlApp : Application() {
             prefs.edit { putBoolean("tmdbSeeded", true) }
         }
         val scope = MainScope()
+        updates = com.trvl.app.data.AppUpdates(this, userPrefs, scope)
         catalog = CatalogStore(filesDir, "trvl-android/${packageManager.getPackageInfo(packageName, 0).versionName}", scope)
         // Open what's on disk, then sync on launch (decided: launch + daily + "Sync now").
         startup = scope.launch {

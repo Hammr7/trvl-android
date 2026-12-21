@@ -145,7 +145,7 @@ val LocalPrefs = staticCompositionLocalOf<com.trvl.app.data.UserPrefs> { error("
  * TV), a bottom bar on phones; pushed screens over them on a stack. Rules: docs/ui.md.
  */
 @Composable
-fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogStore, requested: MutableState<TitleRef?>) {
+fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogStore, updates: com.trvl.app.data.AppUpdates, requested: MutableState<TitleRef?>) {
     val stack = remember { mutableStateListOf<Route>(Route.Home) }
     val nav = Navigator { stack += it }
     val back: () -> Unit = { stack.removeAt(stack.lastIndex) }
@@ -201,6 +201,8 @@ fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogSt
                 }
             }
             catalog.repo()?.let { CardMenuDialog(it) }
+            // Never over a video: it waits for the player to close.
+            if (route !is Route.Play) updates.offered.value?.let { UpdateDialog(updates, it) }
         }
     }
 }

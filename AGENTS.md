@@ -100,6 +100,14 @@ replaced by atomic rename, so a killed worker leaves the previous catalog.
 limits: `docs/ui.md` (TV home screen). `MainActivity` is `singleTop` so a card reaches the open app; its intent is
 untrusted input (`HomeRows.requested`).
 
+## Updates (`data/AppUpdate.kt`, `ui/UpdateDialog.kt`)
+Asks GitHub's API for the latest release at most once a day, when the app comes to the front (`UserPrefs.updateCheck`,
+default on; also Settings → About → Check now). A newer version is offered in a dialog, never over the player; "Not now"
+silences that version. Update streams the APK into a `PackageInstaller` session and commits only if size and GitHub's
+SHA-256 match; Android enforces the signature, so it is off in debug and perf builds (`BuildConfig.SELF_UPDATE`).
+**Every release must keep the tag `vX.Y.Z` and one asset `trvl-X.Y.Z.apk`**, or installed apps won't see it. Notes are shown
+as plain text up to `**Instalación**`.
+
 ## Nebula resolver
 `nebula://<id>` → `GET <base>/api/v1/public/resolve/<id>` (no system proxy) → `{url, filename}` or `{error|status}`.
 The original posed as the official Kodi addon (its User-Agent, `X-Nebula-Client: kodi`, `X-Nebula-Version`, and an

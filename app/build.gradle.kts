@@ -53,6 +53,7 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("boolean", "SELF_UPDATE", "false")
             buildConfigField("String", "DEBUG_REBORN_URL", quoted(localProps.getProperty("trvl.reborn.url","").trimEnd('/')))
             buildConfigField("String", "DEBUG_REBORN_KEY", quoted(localProps.getProperty("trvl.reborn.key","")))
             val serverKeys = listOf("host", "port", "user", "password", "connections", "role")
@@ -81,6 +82,8 @@ android {
             // devices. It is signed with the debug key and carries the debug resolver values, so it installs over the
             // debug build with the data kept and plays. Never distribute it.
             val perf = providers.gradleProperty("trvl.perf").orNull == "true"
+            // GitHub's APK only installs over one signed with the production key.
+            buildConfigField("boolean", "SELF_UPDATE", "${!perf}")
             for ((key, field) in resolverKeys) buildConfigField("String", field, if (perf) quoted(localProps.getProperty("trvl.resolver.$key", "").trim()) else "\"\"")
             buildConfigField("String", "DEBUG_ALLDEBRID_KEY", if (perf) quoted(localProps.getProperty("trvl.alldebrid.key", "").trim()) else "\"\"")
             buildConfigField("String", "DEBUG_TMDB_KEY", if (perf) quoted(localProps.getProperty("trvl.tmdb.key", "").trim()) else "\"\"")

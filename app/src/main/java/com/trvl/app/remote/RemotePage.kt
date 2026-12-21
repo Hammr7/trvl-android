@@ -239,6 +239,10 @@ object RemotePage {
               sb.assFileStyle, v => save({subtitles: {assFileStyle: v}})),
           ));
 
+          if (doc.app) root.append(card('Actualizaciones', 'Si hay una versión nueva, trvl te avisa en la TV; nunca se instala sola.',
+            check('Buscar versiones nuevas cada día', doc.app.updateCheck, v => save({app: {updateCheck: v}})),
+          ));
+
           showSync(doc.catalog);
           const back = focused && document.getElementById(focused);
           if (back && back.tagName === 'INPUT') { back.focus(); back.setSelectionRange(back.value.length, back.value.length); }

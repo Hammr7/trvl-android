@@ -526,12 +526,47 @@ private fun AboutSection() {
         stringResource(R.string.version_line, com.trvl.app.BuildConfig.VERSION_NAME),
         style = MaterialTheme.typography.bodySmall, color = Tokens.textSecondary, modifier = Modifier.padding(horizontal = Tokens.s1),
     )
+    if (com.trvl.app.data.AppUpdates.enabled) UpdateSection()
     // Third-party notices (GPL-3.0 obligations included): plain text, so a TV remote never needs to open a link.
     SettingsSection(stringResource(R.string.licences), stringResource(R.string.licences_help)) {
         NOTICES.forEach { n ->
             Column {
                 Text(n.name, style = MaterialTheme.typography.bodyMedium)
                 Text("${n.licence} · ${n.source}", style = MaterialTheme.typography.bodySmall, color = Tokens.textSecondary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateSection() {
+    val prefs = LocalPrefs.current
+    @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
+    val updates = (LocalContext.current.applicationContext as com.trvl.app.TrvlApp).updates
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val latestText = stringResource(R.string.update_latest)
+    val failedTemplate = stringResource(R.string.update_check_failed)
+    SettingsSection(stringResource(R.string.update_section)) {
+        SettingRow(stringResource(R.string.update_check), message ?: stringResource(R.string.update_check_help)) {
+            Chips {
+                SelectChip(stringResource(R.string.catalog_background_on), prefs.updateCheck, { prefs.updateCheck = !prefs.updateCheck })
+                SelectChip(stringResource(if (checking) R.string.update_checking else R.string.update_check_now), false, {
+                    if (!checking) scope.launch {
+                        checking = true
+                        message = try {
+                            updates.offered.value = updates.check()
+                            latestText.takeIf { updates.offered.value == null }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            String.format(failedTemplate, e.message ?: e.javaClass.simpleName)
+                        } finally {
+                            checking = false
+                        }
+                    }
+                })
             }
         }
     }
