@@ -1,9 +1,16 @@
 # Handoff: work in progress towards 0.2.0
 
-State on 2026-12-21, for an AI agent continuing this work. Temporary: delete it once 0.2.0 is out. Lasting rules live in
-`CLAUDE.md` (authoritative; an untracked `AGENTS.md` in the checkout is an older copy) and `docs/ui.md`.
+This temporary checklist covers the work between 0.1.7 and 0.2.0. Remove it after 0.2.0 ships.
+[AGENTS.md](../AGENTS.md) holds the project rules. CLAUDE.md links to it. See [UI standards](ui.md) for layout and controls.
 
-## Where things are
+## Before starting
+
+- Ask all foreseeable questions together and wait for the answers before editing. Keep the question panel open while waiting.
+- Check the branch, worktrees and local changes. Leave Trakt alone until the user resumes that work.
+- Use the phone and TV emulators for debug and performance builds. Only install production-signed releases on the
+  physical Streamer with the user's approval. Never uninstall to resolve a signing mismatch.
+
+## Repository snapshot at e69345d
 
 Last release: 0.1.7 (`v0.1.7`, versionCode 8). Everything since then is on `main`, unreleased, untagged and **not
 pushed**. The version number is still 0.1.7.
@@ -38,7 +45,7 @@ On `main` since 0.1.7, besides quality labels, debug keys and importing the cata
     `local.properties`. Without it the Trakt section is hidden. It starts in Trakt's development mode (the owner and up
     to 16 invited people).
 
-## Tested so far
+## Previous verification through 90ef502
 
 On emulators:
 
@@ -58,10 +65,10 @@ HDR mode the TV entered was not checked.
 
 Unit tests (134), lint, `assembleDebug` and `assembleRelease` pass on `main` (`90ef502`).
 
-## Remaining work
+## Pending checks and release steps
 
-1. **Trakt.** A subagent was building it when this was written. Check whether it is still running before touching its
-   worktree; if it stopped, continue from the uncommitted files. Confirm against the typed contracts in
+1. **Trakt.** Paused for this handoff. Before resuming, check whether the previous agent is still running and preserve
+   its uncommitted changes. Confirm against the typed contracts in
    `github.com/trakt/trakt-api`:
    - TMDB ids in request bodies and responses
    - whether `/scrobble/pause` exists
@@ -88,14 +95,14 @@ Unit tests (134), lint, `assembleDebug` and `assembleRelease` pass on `main` (`9
 6. Bump to 0.2.0, build and tag **only when the user asks**; the same goes for pushing, and ask then whether `main` goes
    too.
 
-Known and not fixed:
+## Known issues
 - On TV the translucent info panel covers the title.
 - `MpvStream` reads a private field of libmpv-android 1.1.0: re-check it on every update of that library.
 - With 24p on, a file without a catalog frame rate is probed first, which delays its start.
 
 ## Practical notes
 
-- **Test devices:** the user asked for the two emulators for now, `Android_TV_4K` and `Pixel_10_Pro_XL`, both running.
+- **Test devices:** use `Android_TV_4K` and `Pixel_10_Pro_XL`.
   Check `adb devices -l` for their serials, and look at a screenshot before tapping: Home rows move.
 - **Wrong emulator clock:** a quick-boot snapshot restores an old date, and TLS then fails with "Chain validation failed".
   Both AVDs are now set to cold boot. To fix a running one: `adb -s <serial> shell cmd network_time_update_service
