@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -283,6 +285,8 @@ fun SelectChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tokens.s1 / 2),
     ) {
+        // Focus paints every chip the same: the tick is what still says it is on.
+        if (selected) androidx.compose.material3.Icon(Icons.Rounded.Check, null, tint = fg, modifier = Modifier.size(18.dp))
         if (icon != null) androidx.compose.material3.Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
         Text(label, color = fg, style = MaterialTheme.typography.labelLarge.copy(shadow = Tokens.textShadow.takeIf { overArt && !focused && !selected }))
     }
