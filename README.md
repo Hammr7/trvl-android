@@ -1,65 +1,83 @@
-# trvl
+<p align="center">
+  <img src="docs/logo.svg" width="96" alt="">
+</p>
 
-A native Android app for browsing a film and series catalog and playing it, built for **Google TV / Android TV,
-tablets and phones** from a single APK. Kotlin and Jetpack Compose, with a Media3 (ExoPlayer) player.
+<h1 align="center">trvl</h1>
 
-trvl ships **no catalog, provider, key or server address**. A fresh install shows "no catalog yet" until you import
-your own configuration (see [Configuration](#configuration)).
+<p align="center">
+  Films and series on your <b>TV, tablet and phone</b>, from one native Android app.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Hammr7/trvl-android/releases">Download</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#building">Building</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Android-7.0%2B-6D5DF6" alt="Android 7.0 or later">
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-6D5DF6" alt="Kotlin, Jetpack Compose">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-6D5DF6" alt="License: GPL-3.0-or-later"></a>
+</p>
+
+> [!IMPORTANT]
+> trvl ships **no catalog, provider, key or server address**. A fresh install shows "no catalog yet" until you import
+> your own configuration.
+
+## Getting started
+
+You need Android 7.0 or later, a debrid account to play video and a TMDB API key for artwork.
+
+1. Download the APK from [Releases](https://github.com/Hammr7/trvl-android/releases) and install it. The same file works
+   on TVs, tablets and phones.
+2. Open **Settings**. On a TV, choose *Configure from phone* and scan the QR code: no typing with the remote.
+3. **Catalog**: enter the HTTPS address of a Kodi addon's site, or of its ZIP. trvl only reads the catalog's location
+   from it and never installs or runs the addon.
+4. **Content providers** and **TMDB**: enter your AllDebrid or TorBox key and your TMDB key.
+
+The catalog then updates each time the app opens and, optionally, once a day in the background (Wi-Fi only, battery not
+low). The **resolver** fields (URL, User-Agent, client headers, HMAC secret) are optional and empty by default.
 
 ## Features
 
-**Browsing**
-- Home with Continue watching, plus Popular / Recent / New rows for films and series, and a "Series: new seasons" row
-  (series with a season aired in the last 12 months).
+### Browse
+- Home with Continue watching, Popular, Recent and New rows, and series with new seasons.
 - Films, Series, My List, Search and Random, with filters and sagas.
-- Title pages with TMDB artwork, title logos, seasons and episodes.
-- Mark films or whole series as watched, from the title page or with a long press on any card (long OK on a remote).
-  The same menu adds a title to My List or removes it.
-- Finishing an episode leaves the next one in Continue watching.
+- Title pages with artwork, logos, seasons and episodes.
+- Long press a card (long OK on a remote) to mark it as watched or add it to My List.
 
-**Player**
-- Resume points, next-episode card, audio and subtitle track choice remembered per title.
-- Two engines, chosen in Settings: ExoPlayer (default) or MPV (libmpv, experimental: more formats). If one can't start
-  a file, the other tries once. HDR and Dolby Vision always play on ExoPlayer (MPV would tone-map them to SDR); the info
-  panel's Engine row says which engine plays and why.
-- Styled ASS/SSA subtitles (anime fansubs, signs, karaoke) drawn by libass with the file's own fonts, positions and
-  effects, or in your own style if you prefer, on both engines.
-- Subtitle style editor and subtitle delay (±30 s), speed 0.25–4×, picture Fit / Zoom / Cinema / Stretch, volume
-  boost up to 150 % (decoded audio, both engines).
-- On TVs, optional frame-rate matching (off by default): the screen switches to the video's rate (23.976, 24, 25, 50 Hz…)
-  before it starts and back when the player closes, so 24 fps films don't judder. The TV goes black for 1–2 s each time.
-- Dolby Vision profile 7 files play as profile 8.1 on devices that only decode 8.1 (ExoPlayer).
-- Media session: Google TV's now-playing card, Bluetooth/headset buttons and Assistant control the player.
-- Audio: surround (Dolby, Atmos, DTS) passed through untouched when the TV or receiver supports it, otherwise decoded
-  (FFmpeg for DTS). The route is asked of the hardware it runs on, never assumed per device.
-- Touch: drag or tap the seek bar. Remote: D-pad, OK, Back and media keys; volume keys always reach the system.
-- Takes audio focus, pauses for calls, unplugged headphones and when the app goes to the background.
-- An info panel with the real stream details (codecs, audio route, decoder, buffer, device).
+### Watch
+- Resume where you stopped, next-episode card, and audio and subtitle choices remembered per title.
+- Speed 0.25–4×, subtitle delay and style editor, volume boost up to 150 %, and Fit / Zoom / Cinema / Stretch.
+- Styled ASS/SSA subtitles with the file's own fonts, positions and effects, or in your own style.
+- Remote, touch, headset buttons and Google TV's now-playing card all control the player.
+- An info panel with the real stream details: codecs, audio route, decoder, buffer.
 
-**One app, every screen**
-- The same navigation on every device: a side rail on TV and tablets, a bottom bar on phones.
-- TV-first focus handling, overscan-safe layout, no remote keyboard needed: every setting can also be set from a phone
-  by scanning the QR code shown on the TV.
-- Spanish and English, automatic, with a per-app language override (Android 13+).
+### Picture and sound
+- HDR and Dolby Vision. Profile 7 files are converted to 8.1 on devices that only decode 8.1.
+- Dolby, Atmos and DTS go untouched to a TV or receiver that supports them, and are decoded otherwise.
+- Optional refresh rate matching on TVs, so 24 fps films don't judder. Off by default; the screen goes black for 1–2 s
+  at each switch.
+- Two engines, which back each other up if a file won't start:
 
-## Requirements
+| | ExoPlayer (default) | MPV (experimental) |
+|---|---|---|
+| Android | 7.0 or later | 8.0 or later |
+| HDR and Dolby Vision | Yes | No: these files always play on ExoPlayer |
+| Best for | Everyday use | Formats the device can't decode itself |
 
-- Android 7.0 (API 24) or later. Built against API 37. The MPV engine needs Android 8.0; below it, only ExoPlayer is offered.
-- For playback, a debrid account; for artwork, a TMDB API key. Both are entered by the user, never bundled.
+### Every screen
+- A side rail on TVs and tablets, a bottom bar on phones.
+- Every setting can be changed from your phone.
+- Spanish and English, with a per-app language setting on Android 13 or later.
 
-## Configuration
+## Privacy and security
 
-Everything is set in **Settings**, or from a phone through the QR code on the TV:
-
-1. **Catalog**: import a Kodi addon over HTTPS, from its site's address (newest version in `repo/`) or its ZIP URL. trvl only reads its `sync.json` (catalog location, mirrors and key
-   documents) and never installs or runs the addon. The catalog then syncs at startup and, optionally, once a day in the
-   background (Wi-Fi only, battery not low).
-2. **Resolver** (optional fields): URL, User-Agent, client headers and HMAC secret. Empty by default; blank fields send
-   trvl's own User-Agent and nothing else.
-3. **Accounts**: debrid key and TMDB key.
-
-Secrets are sealed with an Android Keystore key and never logged. The phone configuration page runs over HTTPS with a
-self-signed Keystore certificate and a one-time key carried in the QR code; passwords are write-only.
+- HTTPS everywhere. Plain HTTP is allowed only for the video stream itself, because some hosts serve it that way.
+- Keys are sealed with the Android Keystore and never logged.
+- The phone configuration page runs over HTTPS with a one-time key carried in the QR code. Its passwords are write-only.
+- Catalog updates are signed, verified and applied only when complete.
 
 ## Building
 
@@ -95,7 +113,7 @@ app/src/main/java/com/trvl/app/
   catalog/   queries over the local catalog database
   debrid/    debrid services: link unlocking
   data/      library (resume points, watched, My List), preferences, TMDB images and logos
-  player/    Media3 player, controls, audio route, info panel
+  player/    ExoPlayer and MPV engines, controls, audio route, info panel
   remote/    phone configuration page (HTTPS, QR)
   ui/        screens and the design system
   work/      daily background catalog sync (WorkManager)
@@ -104,25 +122,18 @@ app/src/main/java/com/trvl/app/
 - **Catalog sync**: manifests must carry a valid Ed25519 signature; data is AES-CTR plus HMAC, and every object is
   checked against its hash. Each sync builds a new database file and swaps it in with an atomic rename, so the live
   catalog is never written and an interrupted sync leaves the previous one intact.
-- **Network**: HTTPS everywhere. Plain HTTP is allowed only for the video stream itself, because some hosts serve it
-  that way.
-- **Playback**: both engines read through an in-process Media3 data source with parallel range requests; no local proxy and no open port.
-  Expired links are re-resolved silently, at most twice, at the same position. MPV gets there
-  through a `trvl://` stream protocol registered with libmpv by `native/mpvstream`.
+- **Playback**: both engines read through an in-process Media3 data source with parallel range requests; no local proxy
+  and no open port. Expired links are re-resolved silently, at most twice, at the same position. MPV gets there through
+  a `trvl://` stream protocol registered with libmpv by `native/mpvstream`.
 
-Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout, focus, player) and
-[docs/title-logos.md](docs/title-logos.md).
+Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout, focus, player),
+[docs/dolby-vision.md](docs/dolby-vision.md) and [docs/title-logos.md](docs/title-logos.md).
 
-## Possible next steps
+## Not there yet
 
-- **MPV follow-ups.** The MediaSession already wraps MPV. Not on MPV yet: an audio-output setting
-  (`audio-spdif` / `audio-channels=stereo` are the mpv equivalents), HDR/Dolby Vision passthrough (`vo=gpu`
-  tone-maps, so those files go to ExoPlayer).
-- **Audio output setting** (`auto` / `bitstream` / `pcm` / `stereo`): designed, not built; today both engines behave
-  as `auto`.
-- **Phone media controls and background audio.** The player publishes a MediaSession while it is on screen; the
-  phone's media notification / lock-screen controls need a `MediaSessionService` with a media notification, which
-  would also allow background audio. Not done: nothing plays in the background today.
+- An audio output setting (automatic, passthrough, PCM or stereo). Today it is always automatic.
+- HDR and Dolby Vision output on MPV.
+- Background audio and lock-screen controls on phones: nothing plays in the background today.
 
 ## License
 
@@ -131,7 +142,11 @@ published by the Free Software Foundation, either version 3 of the License, or (
 (SPDX: `GPL-3.0-or-later`). See [LICENSE](LICENSE).
 
 The APK bundles third-party libraries under their own licences; the full list, with sources, is in the app under
-Settings → About (`ui/Notices.kt`). The native parts:
+Settings → About (`ui/Notices.kt`).
+
+<details>
+<summary>Native libraries and their licences</summary>
+
 - MPV engine: [libmpv-android](https://github.com/jarnedemeulemeester/libmpv-android) (mpv, FFmpeg built with GPL
   components, libass, libplacebo and others), GPL-3.0-or-later.
 - Styled subtitles on ExoPlayer: [libass-android](https://github.com/peerless2012/libass-android) 0.5.1 (MIT), whose
@@ -147,3 +162,5 @@ Settings → About (`ui/Notices.kt`). The native parts:
   Unlicense, tinyvec also Zlib).
 - MPV stream protocol: `native/mpvstream`, built from source; its only runtime dependency is `jni-sys` (MIT/Apache-2.0).
 - DTS decoding: Jellyfin's Media3 FFmpeg decoder, GPL-3.0.
+
+</details>
