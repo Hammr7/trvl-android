@@ -105,14 +105,15 @@ object RemotePage {
             }}, 'Guardar'),
           ));
 
-          doc.debrid.forEach(d => {
+          root.append(card('Proveedores de contenido', 'Los servicios que desbloquean los enlaces para reproducirlos.', ...doc.debrid.flatMap(d => {
             const input = el('input', {type: 'password', placeholder: d.hasKey ? '(sin cambios)' : 'API key'});
-            root.append(card(d.label, 'La API key está en ' + d.keyPage + '.',
+            return [
+              el('label', {}, d.label + ' (la API key está en ' + d.keyPage + ')'),
               input,
               el('button', {onclick: () => { if (input.value.trim()) save({debrid: {[d.id]: input.value}}); }}, 'Guardar'),
               d.hasKey ? el('button', {className: 'secondary', onclick: () => save({debrid: {[d.id]: ''}})}, 'Quitar') : '',
-            ));
-          });
+            ];
+          })));
 
           const tmdbInput = el('input', {type: 'password', placeholder: doc.tmdb.hasKey ? '(sin cambios)' : 'API key o token Bearer'});
           root.append(card('TMDB', 'Tu propia API key de TMDB (v3) o token Bearer (v4), para los logos de los títulos.',

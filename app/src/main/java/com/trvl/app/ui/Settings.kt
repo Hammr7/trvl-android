@@ -78,7 +78,7 @@ fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore) {
         if (tv) add(SettingsPage(stringResource(R.string.remote_configure)) { RemoteConfigSection() })
         // One tab: where the catalog comes from and what plays its links are set up together.
         add(SettingsPage(stringResource(R.string.catalog)) { CatalogSection(catalog); ProviderSection() })
-        Debrid.entries.forEach { d -> add(SettingsPage(d.label) { DebridSection(d) }) }
+        add(SettingsPage(stringResource(R.string.content_providers)) { Debrid.entries.forEach { DebridSection(it) } })
         add(SettingsPage(stringResource(R.string.tmdb)) { TmdbSection() })
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(SettingsPage(stringResource(R.string.language)) { LanguageSection() })
         add(SettingsPage(stringResource(R.string.playback)) { PlaybackSection() })

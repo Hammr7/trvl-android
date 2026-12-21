@@ -68,13 +68,14 @@
     <string name="playback_failed">Couldn’t start playback</string>
     <string name="save">Save</string>
     <string name="remove">Remove</string>
+    <string name="content_providers">Content providers</string>
     <string name="debrid_key">API key</string>
     <string name="debrid_saved">Key saved. It is stored encrypted and never shown again.</string>
     <string name="custom_url">Custom URL</string>
     <string name="version_line">trvl %1$s</string>
     <string name="settings_about">About</string>
     <string name="debrid_missing">Debrid account needed</string>
-    <string name="debrid_missing_detail">This file is on a hoster that only plays through a debrid service. Add an AllDebrid or TorBox API key in Settings.</string>
+    <string name="debrid_missing_detail">This file is on a hoster that only plays through a debrid service. Add an AllDebrid or TorBox API key in Settings → Content providers.</string>
     <string name="debrid_bad_key">The debrid service refused the API key. Check it in Settings.</string>
     <string name="debrid_failed">Debrid: %1$s</string>
     <string name="debrid_help">Unlocks hoster links (1fichier) for playback. Get the API key at %1$s.</string>

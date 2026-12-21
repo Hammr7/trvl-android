@@ -230,7 +230,7 @@ showing as a box.
 
 ## Settings
 
-One titled section per topic (General/Language, Playback, Subtitles, Catalog, Catalog provider, one per debrid account,
+One titled section per topic (General/Language, Playback, Subtitles, Catalog, Catalog provider, one per debrid account (all on the "Content providers" tab, also a new service's),
 then the version line), each a title and help above a hairline card (`SettingsSection`) whose rows are
 `SettingRow`: label and help left, control right (`Chips` of `SelectChip`, a button), stacked when the row is narrower
 than 560 dp. Text fields sit full width in the card (they are `surface`, the card is outlined, not filled, so they

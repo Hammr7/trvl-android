@@ -68,13 +68,14 @@
     <string name="playback_failed">No se pudo empezar la reproducción</string>
     <string name="save">Guardar</string>
     <string name="remove">Quitar</string>
+    <string name="content_providers">Proveedores de contenido</string>
     <string name="debrid_key">API key</string>
     <string name="debrid_saved">Clave guardada. Se guarda cifrada y no se vuelve a mostrar.</string>
     <string name="custom_url">URL personalizada</string>
     <string name="version_line">trvl %1$s</string>
     <string name="settings_about">Acerca de</string>
     <string name="debrid_missing">Hace falta una cuenta debrid</string>
-    <string name="debrid_missing_detail">Este archivo está en un hoster que solo se reproduce a través de un servicio debrid. Añade una API key de AllDebrid o TorBox en Ajustes.</string>
+    <string name="debrid_missing_detail">Este archivo está en un hoster que solo se reproduce a través de un servicio debrid. Añade una API key de AllDebrid o TorBox en Ajustes → Proveedores de contenido.</string>
     <string name="debrid_bad_key">El servicio debrid ha rechazado la API key. Revísala en Ajustes.</string>
     <string name="debrid_failed">Debrid: %1$s</string>
     <string name="debrid_help">Desbloquea enlaces de hosters (1fichier) para reproducirlos. La API key está en %1$s.</string>
