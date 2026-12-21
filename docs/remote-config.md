@@ -20,6 +20,8 @@ field, so a TV never needs the remote's keyboard. Code: `remote/RemoteConfigServ
   (`catalog.noticeAccepted` says whether it was given), the same notice as in Settings.
 
 ## The page
+- A list of the TV's Settings sections; each opens alone, and the phone's Back returns to the list (`history` state, the
+  address and its key untouched). A new field goes in its section with `put`.
 - Rebuilt from the API's answer after each save. Text typed and not yet saved survives that (`drafts`), and so does focus.
 - While the catalog syncs it asks every 3 s and changes only the catalog card.
 - The app's language changes in place (`locale` in the activity's `configChanges`): a restart would close the server.

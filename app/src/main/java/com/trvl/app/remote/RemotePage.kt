@@ -23,6 +23,11 @@ object RemotePage {
           button { background: #6d5df6; color: white; border: none; border-radius: 8px; padding: 10px 16px;
                    font-size: 15px; margin-top: 12px; }
           button.secondary { background: transparent; border: 1px solid #444; color: #e8e8ea; margin-left: 8px; }
+          button.back { background: transparent; color: #a79dff; padding: 8px 0; margin: 8px 0; }
+          .list { background: #141518; border: 1px solid #222; border-radius: 12px; overflow: hidden; margin-top: 16px; }
+          button.row { display: flex; justify-content: space-between; width: 100%; background: transparent; color: #e8e8ea;
+                       border-radius: 0; padding: 16px; margin: 0; font-size: 16px; text-align: left; }
+          button.row + button.row { border-top: 1px solid #222; }
           .card { background: #141518; border: 1px solid #222; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
           .saved { color: #7ee787; font-size: 13px; }
           .error { color: #f85149; font-size: 13px; }
@@ -79,12 +84,26 @@ object RemotePage {
           return e;
         };
         let poll = null, last = null, providerType = 'nebula';
+        // The section open, or null for the list of them.
+        let section = history.state && history.state.section;
+        function show(name) {
+          section = name;
+          if (!last) return;
+          document.getElementById('status').textContent = '';
+          render(last);
+          scrollTo(0, 0);
+        }
+        addEventListener('popstate', e => show(e.state && e.state.section));
 
         // While the TV syncs the catalog only this card changes, so nobody is interrupted while typing.
         function showSync(catalog) {
           clearTimeout(poll);
           last.catalog = catalog;
-          document.getElementById('add-provider').disabled = catalog.syncing;
+          const again = () => { poll = setTimeout(() => api('GET').then(d => showSync(d.catalog)).catch(again), 3000); };
+          if (catalog.syncing) again();
+          const adding = document.getElementById('add-provider');
+          if (!adding) return; // another section is open
+          adding.disabled = catalog.syncing;
           // Only there once a Nebula provider is.
           const refresh = document.getElementById('refresh');
           if (refresh) {
@@ -93,8 +112,6 @@ object RemotePage {
           }
           document.getElementById('sync-error').textContent =
             catalog.failed && !catalog.syncing ? 'La última actualización del catálogo ha fallado.' : '';
-          const again = () => { poll = setTimeout(() => api('GET').then(d => showSync(d.catalog)).catch(again), 3000); };
-          if (catalog.syncing) again();
         }
 
         function render(doc) {
@@ -102,11 +119,14 @@ object RemotePage {
           const root = document.getElementById('root');
           const focused = document.activeElement && document.activeElement.id;
           root.innerHTML = '';
+          // The TV's own Settings sections, in its order.
+          const groups = {};
+          const put = (group, c) => { (groups[group] = groups[group] || []).push(c); };
 
           const rb = doc.reborn;
           const catalogs = change => save({reborn: {url: rb.url, enabled: rb.enabled, nebula: rb.nebula, ...change}});
           const none = !doc.catalog.nebula && !rb.url;
-          root.append(card('Catálogo', 'Los proveedores activos se muestran como un solo catálogo.',
+          put('Catálogo', card('Catálogo', 'Los proveedores activos se muestran como un solo catálogo.',
             none ? el('p', {}, 'Todavía no hay ningún proveedor.') : '',
             ...(doc.catalog.nebula ? [
               el('label', {}, 'Nebula'),
@@ -129,7 +149,7 @@ object RemotePage {
           const prUrl = input('prUrl', '', {placeholder: 'https://…', inputMode: 'url'});
           const prKey = input('prKey', '', {type: 'password', autocomplete: 'new-password', placeholder: 'API key'});
           const nebula = providerType === 'nebula';
-          root.append(card('Añadir proveedor', 'Añadir otro del mismo tipo sustituye al anterior.',
+          put('Catálogo', card('Añadir proveedor', 'Añadir otro del mismo tipo sustituye al anterior.',
             el('label', {}, 'Tipo'),
             select([['nebula', 'Nebula'], ['reborn', 'Reborn']], providerType, v => { providerType = v; render(last); }),
             el('label', {}, 'Dirección (https)'), prUrl,
@@ -143,7 +163,7 @@ object RemotePage {
             }}, 'Añadir proveedor'),
           ));
 
-          root.append(card('Proveedores de contenido', 'Los servicios que desbloquean los enlaces para reproducirlos.', ...doc.debrid.flatMap(d => {
+          put('Proveedores de contenido', card('Proveedores de contenido', 'Los servicios que desbloquean los enlaces para reproducirlos.', ...doc.debrid.flatMap(d => {
             const id = 'debrid-' + d.id;
             const field = input(id, '', {type: 'password', placeholder: d.hasKey ? '(sin cambios)' : 'API key'});
             return [
@@ -193,20 +213,20 @@ object RemotePage {
             add.disabled = true;
             serverForm({name:'', host:'', port:563, user:'', connections:doc.usenetDefaultConnections, role:'parallel', enabled:true}, servers.length);
           }}, 'Añadir servidor');
-          root.append(card('Usenet', 'Los servidores de respaldo se prueban en orden.', forms, add));
+          put('Proveedores de contenido', card('Usenet', 'Los servidores de respaldo se prueban en orden.', forms, add));
           const tmdbInput = input('tmdb', '', {type: 'password', placeholder: doc.tmdb.hasKey ? '(sin cambios)' : 'API key o token Bearer'});
-          root.append(card('TMDB', 'Tu propia API key de TMDB (v3) o token Bearer (v4), para los logos de los títulos.',
+          put('TMDB', card('TMDB', 'Tu propia API key de TMDB (v3) o token Bearer (v4), para los logos de los títulos.',
             tmdbInput,
             el('button', {onclick: () => { if (tmdbInput.value.trim()) save({tmdb: {key: tmdbInput.value}}, ['tmdb']); }}, 'Guardar'),
             doc.tmdb.hasKey ? el('button', {className: 'secondary', onclick: () => save({tmdb: {key: ''}}, ['tmdb'])}, 'Quitar') : '',
           ));
 
-          if (doc.language) root.append(card('Idioma', 'El idioma de la app en la TV.',
+          if (doc.language) put('Idioma', card('Idioma', 'El idioma de la app en la TV.',
             select([['', 'Automático'], ['es', 'Español'], ['en', 'English']], doc.language.tag, v => save({language: {tag: v}})),
           ));
 
           const pb = doc.playback;
-          root.append(card('Reproducción', 'Qué archivo elige el botón Reproducir.',
+          put('Reproducción', card('Reproducción', 'Qué archivo elige el botón Reproducir.',
             el('label', {}, 'Idioma del audio'),
             select([['es', 'Español'], ['en', 'Inglés']], pb.audioLanguage, v => save({playback: {audioLanguage: v}})),
             el('label', {}, 'Calidad máxima'),
@@ -232,7 +252,7 @@ object RemotePage {
           const pct = list => list.map(v => [v, v + ' %']);
           const named = (list, names) => list.map(v => [v, names[v] || v]);
           const sub = (name, num) => v => save({subtitles: {[name]: num ? Number(v) : v}});
-          root.append(card('Subtítulos', 'Cómo se ven los subtítulos en el reproductor.',
+          put('Subtítulos', card('Subtítulos', 'Cómo se ven los subtítulos en el reproductor.',
             el('label', {}, 'Tamaño'), select(pct(o.size), sb.size, sub('size', true)),
             el('label', {}, 'Color del texto'), select(named(o.colour, COLOURS), sb.text, sub('text')),
             el('label', {}, 'Opacidad del texto'), select(pct(o.textOpacity), sb.textOpacity, sub('textOpacity', true)),
@@ -244,10 +264,20 @@ object RemotePage {
               sb.assFileStyle, v => save({subtitles: {assFileStyle: v}})),
           ));
 
-          if (doc.app) root.append(card('Actualizaciones', 'Si hay una versión nueva, trvl te avisa en la TV; nunca se instala sola.',
+          if (doc.app) put('Actualizaciones', card('Actualizaciones', 'Si hay una versión nueva, trvl te avisa en la TV; nunca se instala sola.',
             check('Buscar versiones nuevas al abrir la app', doc.app.updateCheck, v => save({app: {updateCheck: v}})),
           ));
 
+          if (groups[section]) {
+            root.append(el('button', {className: 'back', onclick: () => history.back()}, '‹ Ajustes'), ...groups[section]);
+          } else {
+            root.append(el('div', {className: 'list'}, ...Object.keys(groups).map(name =>
+              el('button', {className: 'row', onclick: () => {
+                // The same address: its fragment carries the key. Only so that the phone's Back returns to the list.
+                history.pushState({section: name}, '');
+                show(name);
+              }}, el('span', {}, name), el('span', {}, '›')))));
+          }
           showSync(doc.catalog);
           const back = focused && document.getElementById(focused);
           if (back && back.tagName === 'INPUT') { back.focus(); back.setSelectionRange(back.value.length, back.value.length); }
