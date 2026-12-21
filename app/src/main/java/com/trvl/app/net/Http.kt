@@ -27,6 +27,7 @@ fun httpRequest(
     allowHttp: Boolean = false,
     /** URL-encoded form body: sends a POST instead of a GET. */
     form: Map<String, String>? = null,
+    followRedirects: Boolean = true,
 ): Int {
     val u = URL(url)
     val okScheme = u.protocol == "https" || (allowHttp && u.protocol == "http")
@@ -35,7 +36,7 @@ fun httpRequest(
     val c = (if (noProxy) u.openConnection(Proxy.NO_PROXY) else u.openConnection()) as HttpURLConnection
     c.connectTimeout = 10_000
     c.readTimeout = 60_000
-    c.instanceFollowRedirects = true
+    c.instanceFollowRedirects = followRedirects
     headers.forEach(c::setRequestProperty)
     try {
         if (form != null) {
@@ -58,9 +59,9 @@ fun httpRequest(
 }
 
 /** [httpRequest] into memory. */
-fun httpGet(url: String, maxBytes: Long, headers: Map<String, String> = emptyMap(), noProxy: Boolean = false): HttpResult {
+fun httpGet(url: String, maxBytes: Long, headers: Map<String, String> = emptyMap(), noProxy: Boolean = false, followRedirects: Boolean = true): HttpResult {
     val out = java.io.ByteArrayOutputStream()
-    val status = httpRequest(url, out, maxBytes, headers, noProxy)
+    val status = httpRequest(url, out, maxBytes, headers, noProxy, followRedirects = followRedirects)
     return HttpResult(status, out.toByteArray())
 }
 

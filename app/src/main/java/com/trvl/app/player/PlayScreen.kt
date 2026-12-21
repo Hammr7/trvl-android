@@ -2,6 +2,10 @@ package com.trvl.app.player
 
 import com.trvl.app.ui.TitleBackdrop
 import com.trvl.app.data.LinkPrefetch
+import com.trvl.app.usenet.ArticleMissing
+import com.trvl.app.usenet.NzbFile
+import com.trvl.app.usenet.PackedRelease
+import com.trvl.app.usenet.UsenetStream
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
@@ -72,14 +76,23 @@ import kotlinx.coroutines.withContext
  * the file is HDR or Dolby Vision (not kept in Continue watching: MPV checks the stream). [fps]: the catalog's frame
  * rate, as unreliable and as absent there (see [ScreenRateGate]).
  */
-data class PlayRequest(val card: TitleCard, val uri: String, val season: Int? = null, val episode: Int? = null, val hdr: Boolean = false, val fps: Double? = null) {
-    val key: String get() = if (season != null && episode != null) episodeKey(card.tmdbId, season, episode) else movieKey(card.tmdbId)
+data class PlayRequest(
+    val card: TitleCard,
+    val uri: String,
+    val season: Int? = null,
+    val episode: Int? = null,
+    val hdr: Boolean = false,
+    val fps: Double? = null,
+    /** Plain video selected from the parsed NZB. [uri] remains the stable release identifier. */
+    val nzbFile: NzbFile? = null,
+) {
+    val key: String get() = if (card.tmdbId == 0L || (season != null && episode == null)) uri else if (season != null && episode != null) episodeKey(card.tmdbId, season, episode) else movieKey(card.tmdbId)
     val title: String get() = if (season != null && episode != null) "%s · S%02dE%02d".format(card.title, season, episode) else card.title
 }
 
 /** Resolve the file, ask whether to resume, then play. [next]: the following episode, if any, for autoplay. */
 @Composable
-fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, displayRate: DisplayRate?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit) {
+fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, displayRate: DisplayRate?, onDone: () -> Unit, onFiles: () -> Unit, onNext: (PlayRequest) -> Unit) {
     val library = LocalLibrary.current
     val resume = remember { library.resumePoint(req.key) }
     var startAt by remember { mutableStateOf(if (resume == null) 0L else if (resumeDirectly) resume.positionMs else null) }
@@ -89,7 +102,43 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, di
     var link by remember { mutableStateOf<ResolvedLink?>(null) }
     var error by remember { mutableStateOf<Exception?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt) {
+    val context = LocalContext.current
+    val reborn = req.uri.startsWith("reborn:")
+    var choices by remember { mutableStateOf(emptyList<com.trvl.app.usenet.NzbFile>()) }
+    var selected by remember { mutableStateOf(req.nzbFile) }
+    val waitingForResume = (reborn || selected != null) && startAt == null
+    LaunchedEffect(attempt, waitingForResume, selected) {
+        if (waitingForResume) return@LaunchedEffect
+        if (reborn && selected == null) {
+            try {
+                val options = runInterruptible(Dispatchers.IO) {
+                    val api = Playback.secrets.reborn() ?: throw com.trvl.app.usenet.NntpException("Catalog disabled")
+                    val videos = api.videos(context.cacheDir,req.uri.removePrefix("reborn:"))
+                    com.trvl.app.reborn.matchingVideos(videos,req.season,req.episode)
+                }
+                if (options.isEmpty()) throw ArticleMissing()
+                if (options.size == 1) selected = options.single() else choices = options
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                error = if (e is PackedRelease || e is ArticleMissing) e else com.trvl.app.usenet.NntpException("NZB unavailable")
+            }
+            return@LaunchedEffect
+        }
+        val file = selected
+        if (file != null) {
+            if (waitingForResume) return@LaunchedEffect
+            val stream = UsenetStream(file, Playback.secrets.usenetAccounts, com.trvl.app.usenet.usenetBudget(context), Playback.secrets.usenetLimit)
+            try {
+                runInterruptible(Dispatchers.IO) { stream.start() }
+                link = ResolvedLink("usenet:video", file.filename, "Usenet", stream)
+                kotlinx.coroutines.awaitCancellation()
+            } catch (e: java.io.IOException) {
+                error = e
+            } finally {
+                stream.close()
+            }
+            return@LaunchedEffect
+        }
         error = null
         try {
             link = withContext(Dispatchers.IO) { Playback.resolveCached(req.uri) }
@@ -110,14 +159,21 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, di
             TitleBackdrop(req.card)
             ResumeDialog(resume!!, onContinue = { startAt = resume.positionMs }, onRestart = { startAt = 0L }, onDismiss = onDone)
         }
+        choices.isNotEmpty() -> androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
+            item { Text(stringResource(R.string.choose_video)) }
+            items(choices.size) { i ->
+                val option = choices[i]
+                TvButton(onClick = { selected = option; choices = emptyList() }) { Text(option.filename) }
+            }
+        }
         (e as? ResolveException)?.error == ResolveError.NOT_CONFIGURED ->
-            ErrorView(stringResource(R.string.resolver_missing), stringResource(R.string.resolver_missing_detail), stringResource(R.string.back), onRetry = onDone)
+            ErrorView(stringResource(R.string.resolver_missing), stringResource(R.string.resolver_missing_detail), stringResource(R.string.all_files), onRetry = onFiles)
         (e as? DebridException)?.code == Playback.NO_DEBRID ->
-            ErrorView(stringResource(R.string.debrid_missing), stringResource(R.string.debrid_missing_detail), stringResource(R.string.back), onRetry = onDone)
-        e != null -> ErrorView(stringResource(R.string.playback_failed), resolveErrorText(e)) { attempt++ }
+            ErrorView(stringResource(R.string.debrid_missing), stringResource(R.string.debrid_missing_detail), stringResource(R.string.all_files), onRetry = onFiles)
+        e != null -> ErrorView(stringResource(R.string.playback_failed), resolveErrorText(e), stringResource(R.string.all_files), onRetry = onFiles)
         l == null -> Box(Modifier.fillMaxSize()) { TitleBackdrop(req.card); Box(Modifier.safeDrawingPadding()) { LoadingView(stringResource(R.string.resolving)) } }
         !screenReady -> ScreenRateGate(req, l, displayRate!!, matchRate) { paused -> startPaused = paused; screenReady = true }
-        else -> Player(req, l, startAt!!, startPaused, next, onDone, onNext)
+        else -> Player(req, l, startAt!!, startPaused, next, onDone, onFiles, onNext)
     }
 }
 
@@ -150,7 +206,7 @@ private fun ScreenRateGate(req: PlayRequest, link: ResolvedLink, rate: DisplayRa
         // Started again on coming back to the app, so nothing opens in the background.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val fps = if (!matchRate || !rate.switchable()) null
-                else standardFrameRate(req.fps) ?: runInterruptible(Dispatchers.IO) { probeFrameRate(link.url) }
+                else standardFrameRate(req.fps) ?: if (link.usenet != null) null else runInterruptible(Dispatchers.IO) { probeFrameRate(link.url) }
             rate.match(fps)
             onReady(paused)
         }
@@ -178,6 +234,11 @@ private fun ScreenRateGate(req: PlayRequest, link: ResolvedLink, rate: DisplayRa
 
 @Composable
 private fun resolveErrorText(e: Exception): String = when {
+    e is com.trvl.app.usenet.UsenetMemoryLow -> stringResource(R.string.usenet_memory)
+    e is ArticleMissing -> stringResource(R.string.usenet_missing)
+    e is PackedRelease -> stringResource(R.string.usenet_packed)
+    e is com.trvl.app.usenet.NoUsenetAccount -> stringResource(R.string.usenet_unconfigured)
+    e is com.trvl.app.usenet.NntpException -> stringResource(R.string.usenet_failed)
     e is ResolveException && e.error == ResolveError.NOT_AVAILABLE -> stringResource(R.string.link_unavailable)
     e is DebridException && e.code in setOf("LINK_DOWN", "LINK_OFFLINE") -> stringResource(R.string.link_unavailable)
     e is DebridException && (e.code.startsWith("AUTH_") || e.code in setOf("BAD_TOKEN", "NO_AUTH")) -> stringResource(R.string.debrid_bad_key)
@@ -211,7 +272,7 @@ private class ViewerState {
  * [hdrHandover]); falling back once to the other one if it can't start this file (see [fallbackEngine]).
  */
 @Composable
-private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, startPaused: Boolean, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit) {
+private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, startPaused: Boolean, next: PlayRequest?, onDone: () -> Unit, onFiles: () -> Unit, onNext: (PlayRequest) -> Unit) {
     val prefs = com.trvl.app.ui.LocalPrefs.current
     var choice by remember { mutableStateOf(startEngine(prefs.playerEngine, req.hdr)) }
     var fellBack by remember { mutableStateOf(false) }
@@ -219,7 +280,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, start
     var link by remember { mutableStateOf(first) }
     val viewer = remember { ViewerState().apply { paused = startPaused } }
     androidx.compose.runtime.key(choice) {
-        EnginePlayer(req, link, resumeAt, choice, viewer, next, onDone, onNext, onStartFailed = { at, current, linkFailure ->
+        EnginePlayer(req, link, resumeAt, choice, viewer, next, onDone, onFiles, onNext, onStartFailed = { at, current, linkFailure ->
             val other = if (!mpvAvailable) null else fallbackEngine(choice.kind, everReady = false, alreadyFellBack = fellBack, linkFailure = linkFailure)
             if (other != null) { fellBack = true; resumeAt = at; link = current; choice = EngineChoice(other, EngineReason.FALLBACK) }
             other != null
@@ -231,7 +292,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, start
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun EnginePlayer(
-    req: PlayRequest, first: ResolvedLink, startAtMs: Long, choice: EngineChoice, viewer: ViewerState, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit,
+    req: PlayRequest, first: ResolvedLink, startAtMs: Long, choice: EngineChoice, viewer: ViewerState, next: PlayRequest?, onDone: () -> Unit, onFiles: () -> Unit, onNext: (PlayRequest) -> Unit,
     /** Before the first READY: whether the caller switched engine (then this one is going away). */
     onStartFailed: (positionMs: Long, link: ResolvedLink, linkFailure: Boolean) -> Boolean,
     /** MPV found the stream is HDR (see [hdrHandover]): the caller moves it to ExoPlayer at that position. */
@@ -257,8 +318,8 @@ private fun EnginePlayer(
     val created: Result<PlaybackEngine> = remember {
         runCatching {
             when (choice.kind) {
-                EngineKind.EXO -> ExoEngine(context, req, assFileStyle, dvConvert, matchRate)
-                EngineKind.MPV -> if (mpvAvailable) MpvEngine(context, req, assFileStyle) else error("MPV requires Android 8")
+                EngineKind.EXO -> ExoEngine(context, req, assFileStyle, dvConvert, matchRate, first.usenet?.playerBytes)
+                EngineKind.MPV -> if (mpvAvailable) MpvEngine(context, req, assFileStyle, first.usenet?.playerBytes) else error("MPV requires Android 8")
             }.apply {
                 load(first, startAtMs)
                 if (viewer.speed != 1f) player.setPlaybackSpeed(viewer.speed)
@@ -270,7 +331,7 @@ private fun EnginePlayer(
     if (engine == null) {
         var switching by remember { mutableStateOf(true) }
         LaunchedEffect(Unit) { switching = onStartFailed(startAtMs, first, false) }
-        if (!switching) ErrorView(stringResource(R.string.playback_failed), created.exceptionOrNull()?.message ?: stringResource(R.string.unknown_error), stringResource(R.string.back), onRetry = onDone)
+        if (!switching) ErrorView(stringResource(R.string.playback_failed), created.exceptionOrNull()?.message ?: stringResource(R.string.unknown_error), stringResource(R.string.all_files), onRetry = onFiles)
         return
     }
     engine.subtitleDelayMs = subtitleDelayMs
@@ -328,7 +389,11 @@ private fun EnginePlayer(
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                val linkFailure = engine.isLinkFailure(error)
+                if (current.usenet?.failure != null) {
+                    failure = error
+                    return
+                }
+                val linkFailure = current.usenet == null && engine.isLinkFailure(error)
                 // Links expire: ask for a fresh one and carry on from the same place, silently, at most twice.
                 if (recoveries < MAX_RECOVERIES && linkFailure) {
                     recoveries++
@@ -393,6 +458,7 @@ private fun EnginePlayer(
     // The next episode's link, resolved in its last two minutes so autoplay starts without the wait.
     LaunchedEffect(player, next) {
         val n = next ?: return@LaunchedEffect
+        if (n.nzbFile != null) return@LaunchedEffect
         while (true) {
             val left = player.duration - player.currentPosition
             if (player.duration > 0 && left < NEXT_LINK_AHEAD_MS) { LinkPrefetch.now(n.uri); break }
@@ -403,9 +469,12 @@ private fun EnginePlayer(
     PlayerSession(player)
     val f = failure
     if (f != null) {
-        ErrorView(stringResource(R.string.playback_stopped), f.cause?.message ?: f.message ?: stringResource(R.string.unknown_error)) {
-            failure = null; recoveries = 0; player.prepare(); player.play()
+        val downloadError = current.usenet?.failure
+        if (downloadError != null) {
+            ErrorView(stringResource(R.string.playback_stopped), resolveErrorText(downloadError), stringResource(R.string.all_files), onRetry = onFiles)
+            return
         }
+        ErrorView(stringResource(R.string.playback_stopped), stringResource(R.string.unknown_error), stringResource(R.string.all_files), onRetry = onFiles)
         return
     }
     var buffering by remember { mutableStateOf(true) }

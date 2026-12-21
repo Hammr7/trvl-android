@@ -148,7 +148,8 @@ private class Pages(private val repo: CatalogRepository, private val filter: Bro
         if (loading || done) return
         loading = true
         val page = withContext(Dispatchers.IO) { repo.browse(filter, items.size, PAGE) }
-        items += page
+        val known = items.mapTo(HashSet()) { it.type to it.titleId }
+        items += page.filter { known.add(it.type to it.titleId) }
         done = page.size < PAGE
         loading = false
     }

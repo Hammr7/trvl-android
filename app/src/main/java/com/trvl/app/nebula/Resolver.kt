@@ -58,11 +58,13 @@ class ResolveException(val error: ResolveError, val serverMessage: String? = nul
     Exception("${error.name}${serverMessage?.let { ": $it" } ?: ""}", cause)
 
 data class ResolvedLink(
-    /** http or https: some hosts serve plain http, which only the player accepts. */
+    /** HTTP(S) for remote links, or an opaque local URI for a Usenet stream. */
     val url: String,
     val filename: String?,
     /** The debrid service that unlocked it, if one did ("AllDebrid"). */
     val via: String? = null,
+    /** Owned by the player screen, never cached by the HTTP resolver. */
+    val usenet: com.trvl.app.usenet.UsenetStream? = null,
 )
 
 /**

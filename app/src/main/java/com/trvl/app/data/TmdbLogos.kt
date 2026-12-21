@@ -21,14 +21,14 @@ object TmdbLogos {
     private const val NONE = "" // cached "no logo" marker
 
     private lateinit var prefs: android.content.SharedPreferences
-    private val memory = mutableStateMapOf<Long, String?>()
+    private val memory = mutableStateMapOf<String, String?>()
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("tmdb_logos_v2", Context.MODE_PRIVATE)
     }
 
     /** The logo image URL for this title, or null if there is none, it hasn't been fetched yet, or no key is set. */
-    fun url(tmdbId: Long): String? = memory[tmdbId]?.takeIf { it.isNotEmpty() }?.let(::raster)
+    fun url(type: MediaType, tmdbId: Long): String? = memory["${type.db}:$tmdbId"]?.takeIf { it.isNotEmpty() }?.let(::raster)
 
     /** Some logos are SVG, which Coil can't decode here; TMDB's CDN serves the same file as PNG when asked for `.png`. */
     private fun raster(url: String): String = if (url.endsWith(".svg")) url.removeSuffix(".svg") + ".png" else url
@@ -38,33 +38,38 @@ object TmdbLogos {
      * call from a background dispatcher. Safe to call every time a card gains focus.
      */
     fun ensure(type: MediaType, tmdbId: Long) {
-        if (tmdbId <= 0 || memory.containsKey(tmdbId)) return
+        val id = "${type.db}:$tmdbId"
+        if (tmdbId <= 0 || memory.containsKey(id)) return
         val key = Playback.secrets.tmdbKey() ?: return
-        val stored = prefs.getString("$tmdbId", null)
-        val at = prefs.getLong("$tmdbId.at", 0)
+        val stored = prefs.getString(id, null)
+        val at = prefs.getLong("$id.at", 0)
         if (stored != null && System.currentTimeMillis() - at < SIX_MONTHS_MS) {
-            memory[tmdbId] = stored
+            memory[id] = stored
             return
         }
         val result = fetch(type, tmdbId, key) ?: return // request failed: don't cache, retry next focus
-        memory[tmdbId] = result
-        prefs.edit { putString("$tmdbId", result); putLong("$tmdbId.at", System.currentTimeMillis()) }
+        memory[id] = result
+        prefs.edit { putString(id, result); putLong("$id.at", System.currentTimeMillis()) }
     }
 
     /** Null means the request itself failed (network, auth...) and should be retried later, not cached.
      *  [NONE] means TMDB answered but this title has no logo — that negative result is cached. */
-    private fun fetch(type: MediaType, tmdbId: Long, key: String): String? {
+    internal fun request(type: MediaType, tmdbId: Long, key: String, path: String): JSONObject? {
         val kind = if (type == MediaType.SERIES) "tv" else "movie"
         // A v3 API key is a 32-char hex string and must go as a query param; a v4 token is a long JWT sent as a Bearer header.
         val isV3Key = key.length == 32 && key.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }
         val url = buildString {
-            append("$BASE/$kind/$tmdbId/images?include_image_language=es,en,null")
+            append("$BASE/$kind/$tmdbId$path")
             if (isV3Key) append("&api_key=").append(key)
         }
         val headers = if (isV3Key) mapOf("Accept" to "application/json") else mapOf("Authorization" to "Bearer $key", "Accept" to "application/json")
-        val result = runCatching { httpGet(url, maxBytes = 1 shl 20, headers = headers) }
+        val result = runCatching { httpGet(url, maxBytes = 1 shl 20, headers = headers, followRedirects = false) }
             .getOrNull()?.takeIf { it.status in 200..299 } ?: return null
-        val logos = runCatching { JSONObject(String(result.body)).optJSONArray("logos") }.getOrNull() ?: return null
+        return runCatching { JSONObject(String(result.body)) }.getOrNull()
+    }
+
+    private fun fetch(type: MediaType, tmdbId: Long, key: String): String? {
+        val logos = request(type,tmdbId,key,"/images?include_image_language=es,en,null")?.optJSONArray("logos") ?: return null
         var best: JSONObject? = null
         var bestScore = -1.0
         for (i in 0 until logos.length()) {

@@ -48,7 +48,7 @@ import java.util.Base64
  */
 @OptIn(UnstableApi::class)
 @androidx.annotation.RequiresApi(26)
-class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainLooper()), MPVLib.EventObserver, SurfaceHolder.Callback {
+class MpvPlayer(private val context: Context, usenetBufferBytes: Int? = null) : SimpleBasePlayer(Looper.getMainLooper()), MPVLib.EventObserver, SurfaceHolder.Callback {
     private val main = Handler(Looper.getMainLooper())
     private val mpv = MPVLib.create(context.applicationContext) ?: throw IllegalStateException("libmpv failed to start")
 
@@ -84,6 +84,7 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
     @Volatile private var cacheMs = 0L
 
     private var mediaItem: MediaItem? = null
+    private var usenet: com.trvl.app.usenet.UsenetStream? = null
     private var pendingUrl: String? = null
     /** The `trvl://` URI mpv is playing (see [MpvStream]); never the real URL. */
     private var streamUri: String? = null
@@ -122,7 +123,9 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
         opt("tls-verify", "yes"); opt("tls-ca-file", writeSystemCas(context).path)
         opt("user-agent", "trvl-android/${BuildConfig.VERSION_NAME}")
         opt("network-timeout", "30"); opt("cache", "yes"); opt("cache-on-disk", "no")
-        opt("demuxer-max-bytes", "${64 * 1024 * 1024}"); opt("demuxer-max-back-bytes", "${32 * 1024 * 1024}")
+        val backBytes = usenetBufferBytes?.div(3) ?: (32 * 1024 * 1024)
+        opt("demuxer-max-bytes", (usenetBufferBytes?.minus(backBytes) ?: (64 * 1024 * 1024)).toString())
+        opt("demuxer-max-back-bytes", backBytes.toString())
         // Subtitles: libass with the fonts in the file (MKV attachments) and a few system ones (no fontconfig scan).
         val fonts = prepareFonts(context)
         fontFiles = fonts.list()?.toList().orEmpty()
@@ -140,8 +143,9 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
     }
 
     /** Plays [url] from [positionMs]; replaces whatever was playing. Waits for the surface if it isn't there yet. */
-    fun load(url: String, positionMs: Long, item: MediaItem) {
-        require(isPlayableUrl(url)) { "not an http(s) URL" }
+    fun load(url: String, positionMs: Long, item: MediaItem, stream: com.trvl.app.usenet.UsenetStream? = null) {
+        require(if (stream == null) isPlayableUrl(url) else url == "usenet:video")
+        usenet = stream
         mediaItem = item; startMs = positionMs; this.positionMs = positionMs
         loaded = false; ended = false; error = null; buffering = true; firstFrame = false; tracks = emptyList(); durationMs = C.TIME_UNSET
         pendingUrl = url
@@ -155,7 +159,7 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
         val url = pendingUrl ?: return
         pendingUrl = null
         MpvStream.forget(streamUri)
-        val uri = MpvStream.uriFor(url).also { streamUri = it }
+        val uri = MpvStream.uriFor(url, usenet).also { streamUri = it }
         mpv.setPropertyBoolean("pause", !playWhenReady)
         mpv.command(arrayOf("loadfile", uri, "replace", "-1", "start=%.3f".format(java.util.Locale.ROOT, startMs / 1000.0)))
     }
@@ -325,7 +329,7 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
 
     /** Retry after an error (the error screen's Retry): load the same URL again where it stopped. */
     override fun handlePrepare(): ListenableFuture<*> {
-        if (error != null && lastUrl != null) { val item = mediaItem!!; load(lastUrl!!, positionMs, item) }
+        if (error != null && lastUrl != null) { val item = mediaItem!!; load(lastUrl!!, positionMs, item, usenet) }
         return Futures.immediateVoidFuture()
     }
 

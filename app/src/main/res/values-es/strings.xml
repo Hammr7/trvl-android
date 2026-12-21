@@ -253,4 +253,26 @@
     <string name="volume_boost_short">Vol.</string>
     <string name="volume_boost_bitstream">passthrough</string>
     <string name="volume_boost_unsupported">no disponible</string>
+    <string name="usenet_help">Solo TLS. Los servidores paralelos se reparten la descarga. Los de respaldo se prueban en orden. Al cambiar el servidor, el puerto o el usuario, introduce de nuevo la contraseña.</string>
+    <string name="usenet_add">Añadir servidor Usenet</string>
+    <string name="usenet_name">Nombre</string>
+    <string name="usenet_host">Servidor</string>
+    <string name="usenet_port">Puerto TLS</string>
+    <string name="usenet_user">Usuario</string>
+    <string name="usenet_password">Contraseña</string>
+    <string name="usenet_keep">Contraseña (en blanco para conservar)</string>
+    <string name="usenet_connections">Conexiones (1–50)</string>
+    <string name="usenet_parallel">Paralelo</string>
+    <string name="usenet_backup">Respaldo</string>
+    <string name="usenet_enabled">Activo</string>
+    <string name="usenet_disabled">Desactivado</string>
+    <string name="usenet_missing">Falta una parte necesaria en los servidores Usenet configurados.</string>
+    <string name="usenet_failed">No se pudo descargar el vídeo. Comprueba los servidores Usenet y las credenciales.</string>
+    <string name="usenet_packed">Esta publicación requiere extracción. Elige un archivo de vídeo sin comprimir.</string>
+    <string name="usenet_unconfigured">Añade un servidor Usenet activo en Ajustes → Proveedores de contenido.</string>
+    <string name="usenet_memory">No hay memoria suficiente para reproducir desde Usenet. Cierra otras aplicaciones e inténtalo de nuevo.</string>
+    <string name="usenet_total">Conexiones totales de Usenet (1–50)</string>
+    <string name="reborn_help">Elige los catálogos activos. Si cambias la dirección, vuelve a introducir la clave.</string>
+    <string name="choose_video">Elige un vídeo</string>
+    <string name="all_files">Archivos</string>
 </resources>

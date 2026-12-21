@@ -37,7 +37,8 @@ object SourcePicker {
                 .thenByDescending { it.hdr == caps.hdr }
                 .thenByDescending { prefs.preferAtmos && it.atmos }
                 .thenByDescending { prefs.preferRemux && it.remux }
-                .thenByDescending { it.sizeBytes },
+                .thenByDescending { it.sizeBytes }
+                .thenBy { it.uri.hashCode() },
         )
     }
 

@@ -53,6 +53,8 @@ import com.trvl.app.catalog.Quality
 import com.trvl.app.data.Playback
 import com.trvl.app.data.ProviderField
 import com.trvl.app.debrid.Debrid
+import com.trvl.app.usenet.ServerRole
+import com.trvl.app.usenet.UsenetAccount
 import com.trvl.app.nebula.ConfigImporter
 import com.trvl.app.player.EngineKind
 import kotlinx.coroutines.CancellationException
@@ -77,8 +79,11 @@ fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore) {
         // On TV, typing the other fields with a remote is painful: offer the phone shortcut before anything else.
         if (tv) add(SettingsPage(stringResource(R.string.remote_configure)) { RemoteConfigSection() })
         // One tab: where the catalog comes from and what plays its links are set up together.
-        add(SettingsPage(stringResource(R.string.catalog)) { CatalogSection(catalog); ProviderSection() })
-        add(SettingsPage(stringResource(R.string.content_providers)) { Debrid.entries.forEach { DebridSection(it) } })
+        add(SettingsPage(stringResource(R.string.catalog)) { CatalogSection(catalog); CatalogSources(catalog); ProviderSection() })
+        add(SettingsPage(stringResource(R.string.content_providers)) {
+            Debrid.entries.forEach { DebridSection(it) }
+            UsenetSection()
+        })
         add(SettingsPage(stringResource(R.string.tmdb)) { TmdbSection() })
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(SettingsPage(stringResource(R.string.language)) { LanguageSection() })
         add(SettingsPage(stringResource(R.string.playback)) { PlaybackSection() })
@@ -413,6 +418,28 @@ private fun ProviderSection() {
  * The user's own TMDB key, used for title logos ([com.trvl.app.data.TmdbLogos]); write-only like the debrid keys.
  */
 @Composable
+private fun CatalogSources(catalog: com.trvl.app.data.CatalogStore) {
+    val s = Playback.secrets
+    var url by remember(s.rebornUrl) { mutableStateOf(s.rebornUrl) }
+    var key by remember { mutableStateOf("") }
+    var enabled by remember(s.rebornEnabled) { mutableStateOf(s.rebornEnabled) }
+    var nebula by remember(s.nebulaEnabled) { mutableStateOf(s.nebulaEnabled) }
+    val base = url.trim().trimEnd('/')
+    SettingsSection("Reborn", stringResource(R.string.reborn_help)) {
+        Chips {
+            SelectChip("Nebula", nebula, { nebula = !nebula })
+            SelectChip("Reborn", enabled, { enabled = !enabled })
+        }
+        TextInput(url,{ url = it },"Reborn HTTPS",Modifier.fillMaxWidth())
+        TextInput(key,{ key = it },if (s.hasRebornKey() && base == s.rebornUrl) stringResource(R.string.usenet_keep) else "Reborn API key",
+            Modifier.fillMaxWidth(),keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            visualTransformation = PasswordVisualTransformation())
+        TvButton(onClick = { s.setCatalogs(base,key,enabled,nebula); key = ""; catalog.reload() },
+            enabled = s.validCatalogs(base,key,enabled)) { Text(stringResource(R.string.save)) }
+    }
+}
+
+@Composable
 private fun TmdbSection() {
     val secrets = Playback.secrets
     SettingsSection(stringResource(R.string.tmdb), stringResource(R.string.tmdb_help)) {
@@ -466,6 +493,80 @@ private fun AboutSection() {
             Column {
                 Text(n.name, style = MaterialTheme.typography.bodyMedium)
                 Text("${n.licence} · ${n.source}", style = MaterialTheme.typography.bodySmall, color = Tokens.textSecondary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UsenetSection() {
+    val secrets = Playback.secrets
+    val accounts = secrets.usenetAccounts
+    var editing by remember(accounts) { mutableStateOf<UsenetAccount?>(null) }
+    SettingsSection("Usenet", stringResource(R.string.usenet_help)) {
+        var limit by remember(secrets.usenetLimit) { mutableStateOf(secrets.usenetLimit.toString()) }
+        val value = limit.toIntOrNull() ?: 0
+        TextInput(limit, { limit = it }, stringResource(R.string.usenet_total), Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        TvButton(onClick = { secrets.setUsenetLimit(value) },
+            enabled = value in 1..UsenetAccount.MAX_CONNECTIONS && value != secrets.usenetLimit) {
+            Text(stringResource(R.string.save))
+        }
+        for (account in accounts) {
+            val label = when {
+                !account.enabled -> R.string.usenet_disabled
+                account.role == ServerRole.BACKUP -> R.string.usenet_backup
+                else -> R.string.usenet_parallel
+            }
+            TvOutlinedButton(onClick = { editing = account }) { Text(account.name + " · " + stringResource(label)) }
+        }
+        TvButton(
+            onClick = { editing = UsenetAccount(host = "", user = "", password = "") },
+            enabled = accounts.size < UsenetAccount.MAX_CONNECTIONS,
+        ) { Text(stringResource(R.string.usenet_add)) }
+        val original = editing ?: return@SettingsSection
+        androidx.compose.runtime.key(original.id) {
+            val existing = accounts.any { it.id == original.id }
+            var name by remember { mutableStateOf(original.name) }
+            var host by remember { mutableStateOf(original.host) }
+            var port by remember { mutableStateOf(original.port.toString()) }
+            var user by remember { mutableStateOf(original.user) }
+            var password by remember { mutableStateOf("") }
+            var connections by remember { mutableStateOf(original.connections.toString()) }
+            var role by remember { mutableStateOf(original.role) }
+            var enabled by remember { mutableStateOf(original.enabled) }
+            val unchanged = existing && host.trim() == original.host && port.toIntOrNull() == original.port && user.trim() == original.user
+            val draft = original.copy(
+                name = name.trim().ifEmpty { host.trim() }, host = host.trim(), port = port.toIntOrNull() ?: 0,
+                user = user.trim(), password = if (password.isEmpty() && unchanged) original.password else password,
+                connections = connections.toIntOrNull() ?: 0, role = role, enabled = enabled,
+            )
+            TextInput(name, { name = it }, stringResource(R.string.usenet_name), Modifier.fillMaxWidth())
+            TextInput(host, { host = it }, stringResource(R.string.usenet_host), Modifier.fillMaxWidth())
+            val numeric = KeyboardOptions(keyboardType = KeyboardType.Number)
+            TextInput(port, { port = it }, stringResource(R.string.usenet_port), Modifier.fillMaxWidth(), keyboardOptions = numeric)
+            TextInput(user, { user = it }, stringResource(R.string.usenet_user), Modifier.fillMaxWidth())
+            TextInput(
+                password, { password = it }, stringResource(if (unchanged) R.string.usenet_keep else R.string.usenet_password),
+                Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                visualTransformation = PasswordVisualTransformation(),
+            )
+            TextInput(connections, { connections = it }, stringResource(R.string.usenet_connections), Modifier.fillMaxWidth(), keyboardOptions = numeric)
+            Chips {
+                SelectChip(stringResource(R.string.usenet_parallel), role == ServerRole.PARALLEL, { role = ServerRole.PARALLEL })
+                SelectChip(stringResource(R.string.usenet_backup), role == ServerRole.BACKUP, { role = ServerRole.BACKUP })
+                SelectChip(stringResource(R.string.usenet_enabled), enabled, { enabled = !enabled })
+            }
+            Chips {
+                TvButton(onClick = {
+                    secrets.setUsenetAccounts(if (existing) accounts.map { if (it.id == draft.id) draft else it } else accounts + draft)
+                    editing = null
+                }, enabled = draft.isComplete) { Text(stringResource(R.string.save)) }
+                TvOutlinedButton(onClick = { editing = null }) { Text(stringResource(R.string.cancel)) }
+                if (existing) TvOutlinedButton(onClick = {
+                    secrets.setUsenetAccounts(accounts.filterNot { it.id == original.id })
+                    editing = null
+                }) { Text(stringResource(R.string.remove)) }
             }
         }
     }

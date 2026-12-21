@@ -39,7 +39,7 @@ data class BrowseFilter(
  * ever listed. One read-only connection, so calls are serialised; [close] it and open a new one after a sync
  * swaps the file (the old connection keeps reading the previous catalog until then).
  */
-class CatalogRepository private constructor(private val conn: SQLiteConnection, tables: Map<String, String>) : AutoCloseable {
+class NebulaReader private constructor(private val conn: SQLiteConnection, tables: Map<String, String>) : AutoCloseable {
     private val t = CatalogDb.quote(tables.getValue("titles_table"))
     private val ml = CatalogDb.quote(tables.getValue("movie_links_table"))
     private val el = CatalogDb.quote(tables.getValue("episode_links_table"))
@@ -374,7 +374,7 @@ class CatalogRepository private constructor(private val conn: SQLiteConnection, 
         private val REQUIRED_LINK_COLUMNS = setOf("id", "title_id", "url", "quality", "hdr", "remux", "audio", "info", "mediainfo", "file_size", "created_at")
 
         /** Null when there is no synced catalog yet. Throws (CORRUPT) when its format is not the one this app reads. */
-        fun open(file: File): CatalogRepository? {
+        fun open(file: File): NebulaReader? {
             if (!file.isFile) return null
             val tables = CatalogDb.open(file).use { db ->
                 val meta = db.readMeta()
@@ -393,7 +393,7 @@ class CatalogRepository private constructor(private val conn: SQLiteConnection, 
                     (REQUIRED_LINK_COLUMNS - columns(tables.getValue("movie_links_table"))) +
                     (REQUIRED_LINK_COLUMNS + setOf("season", "episode") - columns(tables.getValue("episode_links_table")))
                 if (missing.isNotEmpty()) throw NebulaException(NebulaError.CORRUPT, "catalog format not supported, missing: $missing")
-                return CatalogRepository(conn, tables)
+                return NebulaReader(conn, tables)
             } catch (e: Throwable) {
                 conn.close()
                 throw e

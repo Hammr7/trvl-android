@@ -102,7 +102,7 @@ import kotlinx.coroutines.withContext
 /** Pushed screens, over the tabs. */
 sealed interface Route {
     data object Home : Route
-    data class Title(val card: TitleCard) : Route
+    data class Title(val card: TitleCard, val files: Boolean = false) : Route
     data class Collection(val name: String) : Route
     data class Play(val req: com.trvl.app.player.PlayRequest, val resume: Boolean = false, val next: com.trvl.app.player.PlayRequest? = null) : Route
 }
@@ -177,8 +177,8 @@ fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogSt
                     // Tablet has no overscan to push it down like TV does, so give it a similar top margin here.
                     val tablet = !isTv() && LocalConfiguration.current.screenWidthDp >= 600
                     Box(Modifier.safeDrawingPadding().tvOverscan().padding(top = if (tablet) Tokens.overscanV else 0.dp).padding(horizontal = if (isTv()) 0.dp else Tokens.s2)) { when (val c = catalog.state.value) {
-                        is CatalogState.Ready -> TitleScreen(c.repo, route.card, nav)
-                        is CatalogState.Failed -> c.repo?.let { TitleScreen(it, route.card, nav) } ?: Pending(route.card.title)
+                        is CatalogState.Ready -> TitleScreen(c.repo, route.card, nav, route.files)
+                        is CatalogState.Failed -> c.repo?.let { TitleScreen(it, route.card, nav, route.files) } ?: Pending(route.card.title)
                         else -> Pending(route.card.title)
                     } }
                 }
@@ -187,7 +187,12 @@ fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogSt
                     // Outside the key: the screen's rate outlives an episode, and goes back when the player closes.
                     val displayRate = com.trvl.app.player.rememberDisplayRate()
                     androidx.compose.runtime.key(route.req) {
-                        com.trvl.app.player.PlayScreen(route.req, route.resume, route.next, displayRate, onDone = back) { n ->
+                        com.trvl.app.player.PlayScreen(route.req, route.resume, route.next, displayRate, onDone = back, onFiles = {
+                            stack.removeAt(stack.lastIndex)
+                            if (route.req.card.tmdbId == 0L) return@PlayScreen
+                            if (stack.last() is Route.Title) stack.removeAt(stack.lastIndex)
+                            stack += Route.Title(route.req.card, files = true)
+                        }) { n ->
                             // Autoplay replaces this episode, so Back still returns to the title page.
                             val repo = (catalog.state.value as? CatalogState.Ready)?.repo
                             stack[stack.lastIndex] = Route.Play(n, next = repo?.let { nextEpisode(it, n, prefs.playback()) })

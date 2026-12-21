@@ -20,13 +20,13 @@ object LinkPrefetch {
 
     /** Ahead of an autoplay: one resolution is cheap enough to run while the player has the connection. */
     fun now(uri: String) {
-        if (Playback.isCached(uri)) return
+        if (uri.startsWith("reborn:") || Playback.isCached(uri)) return
         scope.launch { runCatching { Playback.resolveCached(uri) } }
     }
 
     /** [dwellMs]: how long it must stay the newest request before it is resolved (0 for the title's best file). */
     fun request(uri: String, dwellMs: Long = 0) {
-        if (paused || Playback.isCached(uri)) return
+        if (uri.startsWith("reborn:") || paused || Playback.isCached(uri)) return
         job?.cancel()
         job = scope.launch {
             delay(dwellMs)

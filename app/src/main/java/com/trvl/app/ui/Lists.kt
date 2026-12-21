@@ -75,13 +75,14 @@ fun SearchScreen(repo: CatalogRepository, nav: Navigator) {
     // The results and the query+filter they answer: "no results" only shows once that search has finished.
     var answer by remember { mutableStateOf(Triple("", SearchFilter(), emptyList<TitleCard>())) }
     val field = remember { FocusRequester() }
-    LaunchedEffect(query, filter) {
+    LaunchedEffect(repo, query, filter) {
         delay(SEARCH_DEBOUNCE_MS)
         answer = Triple(query, filter, if (query.isBlank()) emptyList() else withContext(Dispatchers.IO) { repo.search(query, filter) })
     }
     LaunchedEffect(repo, answer.third.isNotEmpty()) {
         if (answer.third.isNotEmpty() && genres.isEmpty()) genres = withContext(Dispatchers.IO) { runCatching { repo.allGenres() }.getOrDefault(emptyList()) }
     }
+    val separate = repo.unmatched.takeIf { it.first == query && answer.first == query }?.second.orEmpty()
     val hasFilters = query.isNotBlank()
     // Results fill the screen and scroll under the box, which fades over them (docs/ui.md, "Fade bars").
     val fieldInset = LocalStatusInset.current + SEARCH_FIELD_HEIGHT + (if (hasFilters) SEARCH_FILTERS_HEIGHT + Tokens.s1 else 0.dp) + Tokens.s2
@@ -122,6 +123,14 @@ fun SearchScreen(repo: CatalogRepository, nav: Navigator) {
                 item { FilterMenu(years[yearIndex].label, years.indices.map { it to years[it].label }, yearIndex, yearIndex != 0) { yearIndex = it } }
                 item { SelectChip("4K", uhd, { uhd = !uhd }) }
                 item { SelectChip("HDR", hdrOnly, { hdrOnly = !hdrOnly }) }
+                items(separate.size) { i ->
+                    val release = separate[i]
+                    SelectChip("Reborn · " + release.name, false, {
+                        val card = TitleCard(0,0,release.type ?: com.trvl.app.catalog.MediaType.MOVIE,
+                            release.name,null,null,null,null,com.trvl.app.catalog.Quality.UNKNOWN,false)
+                        nav.open(Route.Play(com.trvl.app.player.PlayRequest(card,"reborn:" + release.id)))
+                    })
+                }
             }
         }
         }

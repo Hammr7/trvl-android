@@ -9,6 +9,8 @@ import android.os.LocaleList
 import com.trvl.app.catalog.Quality
 import com.trvl.app.data.SubtitleStyle
 import com.trvl.app.debrid.Debrid
+import com.trvl.app.usenet.parseAccounts
+import com.trvl.app.usenet.toJson
 import com.trvl.app.nebula.ConfigImporter
 import com.trvl.app.player.BOOST_LEVELS
 import com.trvl.app.ui.isTv
@@ -142,6 +144,11 @@ class RemoteConfigServer private constructor(
         val prefs = app.userPrefs
         val sub = prefs.subtitleStyle
         return JSONObject()
+            .put("reborn", JSONObject().put("url",secrets.rebornUrl).put("enabled",secrets.rebornEnabled)
+                .put("hasKey",secrets.hasRebornKey()).put("nebula",secrets.nebulaEnabled))
+            .put("usenetLimit", secrets.usenetLimit)
+            .put("usenet", JSONArray(secrets.usenetAccounts.map { it.toJson() }))
+            .put("usenetDefaultConnections", com.trvl.app.usenet.UsenetAccount.DEFAULT_CONNECTIONS)
             .put(
                 "catalog",
                 JSONObject().put("backgroundSync", prefs.backgroundSync).put("syncing", app.catalog.syncing.value != null),
@@ -200,6 +207,26 @@ class RemoteConfigServer private constructor(
         val secrets = Playback.secrets
         val prefs = app.userPrefs
         val saves = mutableListOf<() -> Unit>()
+        if (doc.has("reborn")) {
+            val r = doc.optJSONObject("reborn") ?: throw SettingsRejected("Invalid catalog settings")
+            val url = (r.opt("url") as? String)?.trim()?.trimEnd('/') ?: throw SettingsRejected("Invalid Reborn URL")
+            val key = if (r.has("key")) r.opt("key") as? String ?: throw SettingsRejected("Invalid Reborn key") else ""
+            val enabled = bool(r,"enabled","reborn")
+            val nebula = bool(r,"nebula","reborn")
+            if (!secrets.validCatalogs(url,key,enabled)) throw SettingsRejected("Check HTTPS URL and enter the key for a new server")
+            saves += { secrets.setCatalogs(url,key,enabled,nebula); app.catalog.reload() }
+        }
+        if (doc.has("usenetLimit")) {
+            val limit = doc.opt("usenetLimit")
+            if (limit !is Int || limit !in 1..com.trvl.app.usenet.UsenetAccount.MAX_CONNECTIONS)
+                throw SettingsRejected("Invalid total Usenet connection limit")
+            saves += { secrets.setUsenetLimit(limit) }
+        }
+        if (doc.has("usenet")) {
+            val accounts = runCatching { parseAccounts(doc.getJSONArray("usenet"), secrets.usenetAccounts) }
+                .getOrElse { throw SettingsRejected("Invalid Usenet account. Enter a password for new or changed logins.") }
+            saves += { secrets.setUsenetAccounts(accounts) }
+        }
         doc.optJSONObject("provider")?.let { p ->
             val url = p.optString("url", "").trim()
             if (url.isNotBlank() && !url.startsWith("https://")) throw SettingsRejected("provider.url must start with https://")

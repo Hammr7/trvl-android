@@ -255,4 +255,26 @@
     <string name="volume_boost_short">Vol.</string>
     <string name="volume_boost_bitstream">passthrough</string>
     <string name="volume_boost_unsupported">unavailable</string>
+    <string name="usenet_help">TLS only. Parallel servers share the load. Backup servers are tried in order. Enter the password again when changing the host, port or username.</string>
+    <string name="usenet_add">Add Usenet server</string>
+    <string name="usenet_name">Display name</string>
+    <string name="usenet_host">Server hostname</string>
+    <string name="usenet_port">TLS port</string>
+    <string name="usenet_user">Username</string>
+    <string name="usenet_password">Password</string>
+    <string name="usenet_keep">Password (leave blank to keep)</string>
+    <string name="usenet_connections">Connections (1–50)</string>
+    <string name="usenet_parallel">Parallel</string>
+    <string name="usenet_backup">Backup</string>
+    <string name="usenet_enabled">Enabled</string>
+    <string name="usenet_disabled">Disabled</string>
+    <string name="usenet_missing">A required part is missing from the configured Usenet servers.</string>
+    <string name="usenet_failed">Could not download the video. Check your Usenet servers and credentials.</string>
+    <string name="usenet_packed">This release needs extraction. Choose a plain video file.</string>
+    <string name="usenet_unconfigured">Add an enabled Usenet server in Settings → Content providers.</string>
+    <string name="usenet_memory">Not enough memory to start Usenet playback. Close other apps and try again.</string>
+    <string name="usenet_total">Total Usenet connections (1–50)</string>
+    <string name="reborn_help">Select active catalogs. Enter the key again when changing the address.</string>
+    <string name="choose_video">Choose a video</string>
+    <string name="all_files">Files</string>
 </resources>

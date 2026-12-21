@@ -77,10 +77,10 @@ import kotlinx.coroutines.withContext
  * A title: details and actions over its backdrop, the poster on the right (TV); its files on request (best for this device first); picking one plays it.
  */
 @Composable
-fun TitleScreen(repo: CatalogRepository, saved: TitleCard, nav: Navigator) {
+fun TitleScreen(repo: CatalogRepository, saved: TitleCard, nav: Navigator, files: Boolean = false) {
     var detail by remember { mutableStateOf<TitleDetail?>(null) }
     var missing by remember { mutableStateOf(false) }
-    LaunchedEffect(saved) {
+    LaunchedEffect(repo,saved) {
         val d = withContext(Dispatchers.IO) {
             val id = saved.titleId.takeIf { it > 0 } ?: repo.card(saved.type, saved.tmdbId)?.titleId
             id?.let { repo.detail(it) }
@@ -92,15 +92,15 @@ fun TitleScreen(repo: CatalogRepository, saved: TitleCard, nav: Navigator) {
     when {
         missing -> EmptyView(stringResource(R.string.title_gone))
         d == null -> LoadingView()
-        else -> TitleBody(repo, d, nav)
+        else -> TitleBody(repo, d, nav, files)
     }
 }
 
 @Composable
-private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
+private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, files: Boolean) {
     val card = d.card
     LaunchedEffect(card.tmdbId) { withContext(Dispatchers.IO) { com.trvl.app.data.TmdbLogos.ensure(card.type, card.tmdbId) } }
-    val logo = com.trvl.app.data.TmdbLogos.url(card.tmdbId)
+    val logo = com.trvl.app.data.TmdbLogos.url(card.type,card.tmdbId)
     val prefsStore = LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val prefsRev = prefsStore.revision.intValue
     val prefs = prefsStore.playback()
@@ -113,11 +113,12 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
     // Season 0 (specials) exists in some titles but should not be the default; prefer the first real season.
     var season by remember { mutableStateOf(continueAt?.season ?: (d.seasons.firstOrNull { it.number > 0 } ?: d.seasons.firstOrNull())?.number) }
     var movieFiles by remember { mutableStateOf<List<Source>>(emptyList()) }
+    var names by remember(season) { mutableStateOf(emptyMap<Int,String>()) }
     var episodes by remember { mutableStateOf<List<Episode>>(emptyList()) }
     LaunchedEffect(card.titleId, season, prefs) {
         withContext(Dispatchers.IO) {
             if (card.type == MediaType.MOVIE) movieFiles = SourcePicker.rank(repo.movieSources(card.titleId), prefs, DeviceCaps())
-            else season?.let { episodes = repo.episodes(card.titleId, it) }
+            else season?.let { episodes = repo.episodes(card.titleId, it); names = repo.episodeNames(card.titleId,it) }
         }
     }
     val scope = rememberCoroutineScope()
@@ -130,7 +131,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
     }
     val tv = isTv()
     // TV: the poster on the right until the files (or episodes) are asked for; phone: always listed below.
-    var showList by remember { mutableStateOf(!tv) }
+    var showList by remember { mutableStateOf(!tv || files) }
     val playFocus = remember { FocusRequester() }
     val listAction = remember { FocusRequester() }
     val listFirst = remember { FocusRequester() }
@@ -234,10 +235,19 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
                         SourceRow(movieFiles[i], best = i == 0, focus = if (i == 0) listFirst else null, onFocused = { LinkPrefetch.request(movieFiles[i].uri, Tokens.PREFETCH_FOCUS_MS) }) { pick(movieFiles[i]) }
                     }
                 } else {
-                    items(episodes.size, key = { episodes[it].episode }) { i ->
-                        val e = episodes[i]
-                        val pickBest = SourcePicker.best(e.sources, prefs, DeviceCaps())
-                        if (pickBest != null) SourceRow(pickBest, best = false, label = "E%02d".format(e.episode), focus = if (i == 0) listFirst else null, onFocused = { LinkPrefetch.request(pickBest.uri, Tokens.PREFETCH_FOCUS_MS) }) { pick(pickBest) }
+                    val packs = repo.packs(card.titleId,season ?: -1)
+                    items(packs.size) { i ->
+                        SourceRow(packs[i],false,label = stringResource(R.string.season_n, season ?: 0),
+                            focus = if (episodes.isEmpty() && i == 0) listFirst else null) { pick(packs[i]) }
+                    }
+                    episodes.forEachIndexed { index, episode ->
+                        val ranked = SourcePicker.rank(episode.sources,prefs,DeviceCaps())
+                        item { Text("E%02d  %s".format(episode.episode,names[episode.episode].orEmpty())) }
+                        items(ranked.size) { i ->
+                            val source = ranked[i]
+                            SourceRow(source,best = i == 0,focus = if (index == 0 && i == 0) listFirst else null,
+                                onFocused = { LinkPrefetch.request(source.uri,Tokens.PREFETCH_FOCUS_MS) }) { pick(source) }
+                        }
                     }
                 }
             }
@@ -295,6 +305,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
 private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: FocusRequester?, onFocused: () -> Unit = {}, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocused() }.focusRow(onClick, focus), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
         label?.let { Text(it, fontWeight = FontWeight.Bold) }
+        Tag(if (s.uri.startsWith("reborn:")) "Reborn" else "Nebula")
         // An unknown quality shows no tag rather than a bare "?".
         if (s.quality != Quality.UNKNOWN) Tag(qualityLabel(s.quality), if (best) Tokens.accent else Tokens.surfaceHigh, if (best) Tokens.textPrimary else Tokens.textSecondary)
         if (s.hdr) Tag("HDR")

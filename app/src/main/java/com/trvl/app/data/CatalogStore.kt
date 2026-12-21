@@ -37,9 +37,18 @@ class CatalogStore(dataDir: File, userAgent: String, private val scope: Coroutin
     val syncing = mutableStateOf<SyncProgress?>(null)
     private var job: Deferred<Boolean>? = null
 
+    fun reload() {
+        scope.async {
+            job?.join()
+            val old = current
+            open()
+            old?.close()
+        }
+    }
+
     /** Opens what's on disk (no network). */
     suspend fun open() {
-        val repo = withContext(Dispatchers.IO) { runCatching { CatalogRepository.open(sync.dbFile) }.getOrNull() }
+        val repo = withContext(Dispatchers.IO) { runCatching { CatalogRepository.combined(sync.dbFile) }.getOrNull() }
         state.value = repo?.let { CatalogState.Ready(it) } ?: CatalogState.Empty
     }
 
@@ -86,7 +95,7 @@ class CatalogStore(dataDir: File, userAgent: String, private val scope: Coroutin
                     }
                 }
                 if (summary.updated || before == null) {
-                    val repo = withContext(Dispatchers.IO) { CatalogRepository.open(sync.dbFile) }
+                    val repo = withContext(Dispatchers.IO) { CatalogRepository.combined(sync.dbFile) }
                     before?.close()
                     state.value = repo?.let { CatalogState.Ready(it) } ?: CatalogState.Empty
                 }

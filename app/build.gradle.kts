@@ -55,6 +55,16 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("String", "DEBUG_REBORN_URL", quoted(localProps.getProperty("trvl.reborn.url","").trimEnd('/')))
+            buildConfigField("String", "DEBUG_REBORN_KEY", quoted(localProps.getProperty("trvl.reborn.key","")))
+            val serverKeys = listOf("host", "port", "user", "password", "connections", "role")
+            val accounts = (1..50).filter { localProps.containsKey("trvl.usenet.$it.host") }.map { index ->
+                serverKeys.associateWith { key ->
+                    val value = localProps.getProperty("trvl.usenet.$index.$key") ?: error("Missing Usenet field $index.$key")
+                    if (key == "port" || key == "connections") value.toIntOrNull() ?: error("Invalid Usenet number") else value
+                }
+            }
+            buildConfigField("String", "DEBUG_USENET", quoted(groovy.json.JsonOutput.toJson(accounts)))
             // The x86_64 phone emulator, so MPV can be tried there.
             ndk { abiFilters += "x86_64" }
             for ((key, field) in resolverKeys) buildConfigField("String", field, quoted(localProps.getProperty("trvl.resolver.$key", "").trim()))
@@ -66,6 +76,9 @@ android {
             buildConfigField("String", "DEBUG_CATALOG_ZIP", quoted(localProps.getProperty("trvl.catalog.zip", "").trim()))
         }
         release {
+            buildConfigField("String", "DEBUG_USENET", quoted("[]"))
+            buildConfigField("String", "DEBUG_REBORN_URL", quoted(""))
+            buildConfigField("String", "DEBUG_REBORN_KEY", quoted(""))
             // -Ptrvl.perf=true: a release-speed build (R8, not debuggable, Baseline Profile) for measuring on your own
             // devices. It is signed with the debug key and carries the debug resolver values, so it installs over the
             // debug build with the data kept and plays. Never distribute it.

@@ -7,6 +7,10 @@ import android.util.Base64
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.edit
 import com.trvl.app.debrid.Debrid
+import com.trvl.app.usenet.UsenetAccount
+import com.trvl.app.usenet.parseAccounts
+import com.trvl.app.usenet.toJson
+import org.json.JSONArray
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -23,6 +27,52 @@ enum class ProviderField(val pref: String) {
 }
 
 class Secrets(private val prefs: SharedPreferences) {
+    private val catalogSettings = mutableStateOf(prefs.getString("catalogSettings", "{}") ?: "{}")
+    val nebulaEnabled get() = org.json.JSONObject(catalogSettings.value).optBoolean("nebula",true)
+    val rebornUrl get() = org.json.JSONObject(catalogSettings.value).optString("url")
+    val rebornEnabled get() = org.json.JSONObject(catalogSettings.value).optBoolean("enabled")
+    fun hasRebornKey() = prefs.contains("rebornKey")
+    internal fun reborn(): com.trvl.app.reborn.Reborn? {
+        if (!rebornEnabled) return null
+        return runCatching { com.trvl.app.reborn.Reborn(rebornUrl,decrypt(prefs.getString("rebornKey",null)!!)) }.getOrNull()
+    }
+
+    fun validCatalogs(url: String, key: String, enabled: Boolean): Boolean =
+        (url.isEmpty() || com.trvl.app.reborn.validBase(url)) &&
+            key.length <= 512 && key.all { it in '!'..'~' } &&
+            (!enabled || url.isNotEmpty() && (key.isNotEmpty() || url == rebornUrl && hasRebornKey()))
+
+    @Synchronized fun setCatalogs(url: String,key: String,enabled: Boolean,nebula: Boolean) {
+        require(validCatalogs(url,key,enabled))
+        val data = org.json.JSONObject().put("url",url).put("enabled",enabled).put("nebula",nebula).toString()
+        prefs.edit {
+            if (key.isNotEmpty()) putString("rebornKey",encrypt(key)) else if (url != rebornUrl || url.isEmpty()) remove("rebornKey")
+            putString("catalogSettings",data)
+        }
+        catalogSettings.value = data
+    }
+
+    private val limit = mutableStateOf(prefs.getInt("usenetLimit", 16))
+    val usenetLimit get() = limit.value
+
+    fun setUsenetLimit(value: Int) {
+        require(value in 1..UsenetAccount.MAX_CONNECTIONS)
+        prefs.edit { putInt("usenetLimit", value) }
+        limit.value = value
+    }
+
+    private val accounts = mutableStateOf(
+        prefs.getString("usenet", null)?.let { runCatching { parseAccounts(JSONArray(decrypt(it))) }.getOrNull() }.orEmpty(),
+    )
+    val usenetAccounts: List<UsenetAccount> get() = accounts.value
+
+    @Synchronized fun setUsenetAccounts(value: List<UsenetAccount>) {
+        require(value.size <= UsenetAccount.MAX_CONNECTIONS && value.all { it.isComplete })
+        val encoded = JSONArray(value.map { it.toJson(includePassword = true) })
+        prefs.edit { if (value.isEmpty()) remove("usenet") else putString("usenet", encrypt(encoded.toString())) }
+        accounts.value = value.toList()
+    }
+
     private val configured = Debrid.entries.associateWith { mutableStateOf(prefs.contains(it.pref)) }
     private val tmdbConfigured = mutableStateOf(prefs.contains(TMDB_PREF))
 

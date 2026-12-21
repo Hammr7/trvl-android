@@ -87,8 +87,17 @@ fun HomeScreen(repo: CatalogRepository, nav: Navigator, shown: Boolean, top: Dp,
     val watching = library.watching()
     val labels = rowLabels()
     var rows by remember(repo) { mutableStateOf<List<HomeRowData>?>(null) }
-    LaunchedEffect(repo) {
+    LaunchedEffect(repo,shown) {
+        if (!shown) return@LaunchedEffect
         rows = withContext(Dispatchers.IO) { loadRows(repo, labels) }
+        if (com.trvl.app.data.Playback.secrets.rebornEnabled) {
+            for (kind in listOf(RowKind.POPULAR, RowKind.NEW_RELEASES, RowKind.RECENTLY_ADDED)) {
+                rows = withContext(Dispatchers.IO) {
+                    for (type in MediaType.entries) repo.refreshRow(kind,type)
+                    loadRows(repo,labels)
+                }
+            }
+        }
     }
     // The first posters of every row are loaded at card size as soon as the rows are known, so scrolling meets them ready.
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -278,7 +287,7 @@ private fun loadRows(repo: CatalogRepository, labels: RowLabels): List<HomeRowDa
 private fun HomeHero(top: Dp, repo: CatalogRepository) {
     val card = HomeFocus.value
     LaunchedEffect(card?.tmdbId) { card?.let { withContext(Dispatchers.IO) { com.trvl.app.data.TmdbLogos.ensure(it.type, it.tmdbId) } } }
-    val url = card?.let { com.trvl.app.data.TmdbLogos.url(it.tmdbId) }
+    val url = card?.let { com.trvl.app.data.TmdbLogos.url(it.type,it.tmdbId) }
     var failed by remember(url) { mutableStateOf(false) }
     val logo = url.takeUnless { failed }
     var overview by remember { mutableStateOf<String?>(null) }

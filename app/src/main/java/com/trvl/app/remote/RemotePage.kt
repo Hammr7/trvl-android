@@ -115,6 +115,51 @@ object RemotePage {
             ];
           })));
 
+          // A catalog poll must not replace an account form while a password is being typed.
+          const rb = doc.reborn;
+          const rbUrl = el('input', {type:'url', value:rb.url, placeholder:'HTTPS'});
+          const rbKey = el('input', {type:'password', autocomplete:'new-password', placeholder:rb.hasKey ? '(sin cambios)' : 'API key'});
+          const rbOn = el('input', {type:'checkbox', checked:rb.enabled});
+          const nbOn = el('input', {type:'checkbox', checked:rb.nebula});
+          root.append(card('Catálogos', 'Si cambias la URL, introduce la nueva clave.',
+            el('label',{}, nbOn, 'Nebula'), el('label',{}, rbOn, 'Reborn'), rbUrl, rbKey,
+            el('button',{onclick:()=>save({reborn:{url:rbUrl.value,key:rbKey.value,enabled:rbOn.checked,nebula:nbOn.checked}})},'Guardar')));
+          const servers = doc.usenet;
+          const forms = el('div', {oninput: () => clearTimeout(poll)});
+          const total = el('input', {type:'number', value:doc.usenetLimit, min:1, max:50});
+          forms.append(card('Conexiones totales', 'Máximo entre todos los servidores (1–50).', total,
+            el('button', {onclick: () => save({usenetLimit:Number(total.value)})}, 'Guardar')));
+          function serverForm(server, index) {
+            const field = (value, type = 'text') => el('input', {type, value, autocomplete: 'off'});
+            const name = field(server.name), host = field(server.host), port = field(server.port, 'number');
+            const user = field(server.user), password = field('', 'password');
+            const connections = field(server.connections, 'number');
+            const role = select([['parallel', 'Paralelo'], ['backup', 'Respaldo']], server.role, () => {});
+            const enabled = el('input', {type: 'checkbox', checked: server.enabled});
+            const submit = () => {
+              const updated = {...server, name: name.value.trim() || host.value.trim(), host: host.value.trim(),
+                port: Number(port.value), user: user.value.trim(), connections: Number(connections.value),
+                role: role.value, enabled: enabled.checked};
+              if (password.value) updated.password = password.value;
+              const usenet = servers.slice();
+              usenet[index] = updated;
+              save({usenet});
+            };
+            forms.append(card(server.name || 'Nuevo servidor Usenet', 'Solo TLS. Al cambiar servidor, puerto o usuario, introduce la contraseña de nuevo.',
+              el('label', {}, 'Nombre'), name, el('label', {}, 'Servidor'), host, el('label', {}, 'Puerto'), port,
+              el('label', {}, 'Usuario'), user, el('label', {}, server.id ? 'Contraseña (en blanco para conservar)' : 'Contraseña'), password,
+              el('label', {}, 'Conexiones'), connections, el('label', {}, 'Prioridad'), role,
+              el('label', {className: 'check'}, enabled, 'Activo'),
+              el('button', {onclick: submit}, 'Guardar'),
+              server.id ? el('button', {onclick: () => save({usenet: servers.filter(s => s.id !== server.id)})}, 'Eliminar') : ''));
+          }
+          servers.forEach(serverForm);
+          const add = el('button', {onclick: () => {
+            clearTimeout(poll);
+            add.disabled = true;
+            serverForm({name:'', host:'', port:563, user:'', connections:doc.usenetDefaultConnections, role:'parallel', enabled:true}, servers.length);
+          }}, 'Añadir servidor');
+          root.append(card('Usenet', 'Los servidores de respaldo se prueban en orden.', forms, add));
           const tmdbInput = el('input', {type: 'password', placeholder: doc.tmdb.hasKey ? '(sin cambios)' : 'API key o token Bearer'});
           root.append(card('TMDB', 'Tu propia API key de TMDB (v3) o token Bearer (v4), para los logos de los títulos.',
             tmdbInput,

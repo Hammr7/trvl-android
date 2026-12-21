@@ -34,6 +34,24 @@ class TrvlApp : Application() {
         // Debug builds may carry test keys from local.properties. Each is sealed once, exactly as if typed in Settings,
         // so Settings shows what is used and Remove sticks until the app's data is cleared.
         val prefs = getSharedPreferences("debug", MODE_PRIVATE)
+        if (BuildConfig.DEBUG && BuildConfig.DEBUG_REBORN_URL.isNotEmpty() && !prefs.getBoolean("rebornSeeded",false)) {
+            val secrets = Playback.secrets
+            if (secrets.rebornUrl.isEmpty() && secrets.validCatalogs(BuildConfig.DEBUG_REBORN_URL,BuildConfig.DEBUG_REBORN_KEY,true)) {
+                secrets.setCatalogs(BuildConfig.DEBUG_REBORN_URL,BuildConfig.DEBUG_REBORN_KEY,true,secrets.nebulaEnabled)
+                prefs.edit { putBoolean("rebornSeeded",true) }
+            }
+        }
+        if (BuildConfig.DEBUG && BuildConfig.DEBUG_USENET != "[]" && !prefs.getBoolean("usenetSeeded", false)) {
+            if (Playback.secrets.usenetAccounts.isEmpty()) {
+                val servers = org.json.JSONArray(BuildConfig.DEBUG_USENET)
+                for (i in 0 until servers.length()) {
+                    val item = servers.getJSONObject(i)
+                    item.put("enabled", true).put("name", item.getString("host"))
+                }
+                Playback.secrets.setUsenetAccounts(com.trvl.app.usenet.parseAccounts(servers))
+            }
+            prefs.edit { putBoolean("usenetSeeded", true) }
+        }
         if (BuildConfig.DEBUG_ALLDEBRID_KEY.isNotEmpty() && !prefs.getBoolean("alldebridSeeded", false)) {
             Playback.secrets.setKey(Debrid.ALLDEBRID, BuildConfig.DEBUG_ALLDEBRID_KEY)
             prefs.edit { putBoolean("alldebridSeeded", true) }

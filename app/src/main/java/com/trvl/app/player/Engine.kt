@@ -76,6 +76,7 @@ internal class ExoEngine(
     context: Context, private val req: PlayRequest, assFileStyle: Boolean, dolbyVisionConvert: Boolean,
     /** [DisplayRate] sets the screen's rate, so Media3 must not ask for one of its own (Surface.setFrameRate). */
     screenRateMatched: Boolean,
+    usenetBufferBytes: Int?,
 ) : PlaybackEngine {
     override val kind = EngineKind.EXO
     // SSA/ASS keep the file's styling through libass unless the user asked for their own style (read once per player).
@@ -110,6 +111,12 @@ internal class ExoEngine(
         val attributes = androidx.media3.common.AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
         ExoPlayer.Builder(context, renderers).setTrackSelector(selector)
+            .apply {
+                if (usenetBufferBytes != null) setLoadControl(
+                    androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                        .setTargetBufferBytes(usenetBufferBytes).build(),
+                )
+            }
             .setVideoChangeFrameRateStrategy(if (screenRateMatched) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)
             .setAudioAttributes(attributes, true).setHandleAudioBecomingNoisy(true)
             // Session "skip back/forward" (Assistant, system controls) jumps as far as the on-screen buttons.
@@ -118,7 +125,8 @@ internal class ExoEngine(
     }
 
     override fun load(link: ResolvedLink, positionMs: Long) {
-        player.setMediaSource(ProgressiveMediaSource.Factory(ParallelHttpDataSource.Factory(http), extractors).createMediaSource(mediaItem(link, req)))
+        val source = link.usenet?.let { com.trvl.app.usenet.UsenetDataSource.Factory(it) } ?: ParallelHttpDataSource.Factory(http)
+        player.setMediaSource(ProgressiveMediaSource.Factory(source, extractors).createMediaSource(mediaItem(link, req)))
         if (positionMs > 0) player.seekTo(positionMs)
         player.prepare()
         player.play()
@@ -195,11 +203,11 @@ internal class ExoEngine(
 /** libmpv ([MpvPlayer]) on a SurfaceView. mpv reads through the same parallel-range data source ([MpvStream]). */
 @OptIn(UnstableApi::class)
 @androidx.annotation.RequiresApi(26)
-internal class MpvEngine(context: Context, private val req: PlayRequest, private val assFileStyle: Boolean) : PlaybackEngine {
+internal class MpvEngine(context: Context, private val req: PlayRequest, private val assFileStyle: Boolean, usenetBufferBytes: Int?) : PlaybackEngine {
     override val kind = EngineKind.MPV
-    override val player = MpvPlayer(context)
+    override val player = MpvPlayer(context, usenetBufferBytes)
 
-    override fun load(link: ResolvedLink, positionMs: Long) = player.load(link.url, positionMs, mediaItem(link, req))
+    override fun load(link: ResolvedLink, positionMs: Long) = player.load(link.url, positionMs, mediaItem(link, req), link.usenet)
 
     // MpvPlayer reports every failure to open or read the stream as a network error, so a fresh link is resolved.
     override fun isLinkFailure(e: PlaybackException) = e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
