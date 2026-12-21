@@ -187,7 +187,10 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 
 - Subtitle style: Replayer's options and defaults (size 50-200 %, font, text colour and opacity, box colour and
   opacity; 100 %, default font, white, black at 50 %), `data/SubtitleStyle.kt`, stored by `UserPrefs.subtitleStyle`.
-  The editor (`ui/SubtitleStyleEditor.kt`: one step row per option, Left/Right or the arrows, Reset) is shown in
+  The editor (`ui/SubtitleStyleEditor.kt`: one step cell per option, Reset) is 3 rows of 2 from
+  560 dp (on TV Left/Right move between columns; OK opens a cell, which then shows its arrows, Left/Right change the value and
+  OK or Back closes it) and one column
+  below that and in the player's sheet (Left/Right or the arrows step). It is shown in
   Settings → Subtitles (`SubtitleStyleSettings()`, with a sample line) and in the player's subtitles menu under
   "Style" (compact, no sample: the video behind shows the change). Each engine's `Video` (`player/Engine.kt`) applies it.
   No "system style" option: the app never read the system CaptionManager.

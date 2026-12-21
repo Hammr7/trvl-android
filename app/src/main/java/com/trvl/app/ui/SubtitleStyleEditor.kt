@@ -1,5 +1,6 @@
 package com.trvl.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,13 +8,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,7 +25,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -49,13 +52,14 @@ import com.trvl.app.data.SubtitleStyle
 fun SubtitleStyleSettings() {
     val prefs = LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
-    SubtitleStyleEditor(prefs.subtitleStyle, { prefs.subtitleStyle = it }, Modifier.widthIn(max = 640.dp))
+    SubtitleStyleEditor(prefs.subtitleStyle, { prefs.subtitleStyle = it })
 }
 
 /**
- * Size, font, and text and box colour and opacity, one row each: Left/Right (or the arrows, by touch) step
- * through the presets and the change applies at once. [compact] (the player's narrow sheet) drops the sample
- * line, since the video behind shows the result.
+ * Size, font, and text and box colour and opacity; a change applies at once. In one column Left/Right (or the
+ * arrows, by touch) step through the presets. With room for it, 3 rows of 2: there a remote's Left/Right move
+ * between the columns, so OK opens a cell for them to change and OK or Back closes it. [compact] (the player's narrow sheet) is always one column and drops the
+ * sample line, since the video behind shows the result.
  */
 @Composable
 fun SubtitleStyleEditor(
@@ -63,15 +67,23 @@ fun SubtitleStyleEditor(
     firstFocus: FocusRequester? = null, compact: Boolean = false,
 ) {
     val colours = SubtitleStyle.COLOURS.keys.toList()
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
-        if (!compact) SubtitlePreview(style)
-        StepRow(stringResource(R.string.subtitle_size), "${style.size} %", SubtitleStyle.SIZES, style.size, { onChange(style.copy(size = it)) }, compact, focusRequester = firstFocus)
-        StepRow(stringResource(R.string.subtitle_font), fontName(style.font), SubtitleStyle.FONTS.keys.toList(), style.font, { onChange(style.copy(font = it)) }, compact)
-        StepRow(stringResource(R.string.subtitle_text_colour), colourName(style.text), colours, style.text, { onChange(style.copy(text = it)) }, compact, swatch = style.text)
-        StepRow(stringResource(R.string.subtitle_text_opacity), "${style.textOpacity} %", SubtitleStyle.TEXT_OPACITIES, style.textOpacity, { onChange(style.copy(textOpacity = it)) }, compact)
-        StepRow(stringResource(R.string.subtitle_background_colour), colourName(style.background), colours, style.background, { onChange(style.copy(background = it)) }, compact, swatch = style.background)
-        StepRow(stringResource(R.string.subtitle_background_opacity), "${style.backgroundOpacity} %", SubtitleStyle.BACKGROUND_OPACITIES, style.backgroundOpacity, { onChange(style.copy(backgroundOpacity = it)) }, compact)
-        ResetRow(enabled = style != SubtitleStyle()) { onChange(SubtitleStyle()) }
+    BoxWithConstraints(modifier) {
+        val grid = !compact && maxWidth >= 560.dp
+        val cells = listOf<@Composable (Modifier) -> Unit>(
+            { m -> StepRow(stringResource(R.string.subtitle_size), "${style.size} %", SubtitleStyle.SIZES, style.size, { onChange(style.copy(size = it)) }, compact, grid, m, focusRequester = firstFocus) },
+            { m -> StepRow(stringResource(R.string.subtitle_font), fontName(style.font), SubtitleStyle.FONTS.keys.toList(), style.font, { onChange(style.copy(font = it)) }, compact, grid, m) },
+            { m -> StepRow(stringResource(R.string.subtitle_text_colour), colourName(style.text), colours, style.text, { onChange(style.copy(text = it)) }, compact, grid, m, swatch = style.text) },
+            { m -> StepRow(stringResource(R.string.subtitle_text_opacity), "${style.textOpacity} %", SubtitleStyle.TEXT_OPACITIES, style.textOpacity, { onChange(style.copy(textOpacity = it)) }, compact, grid, m) },
+            { m -> StepRow(stringResource(R.string.subtitle_background_colour), colourName(style.background), colours, style.background, { onChange(style.copy(background = it)) }, compact, grid, m, swatch = style.background) },
+            { m -> StepRow(stringResource(R.string.subtitle_background_opacity), "${style.backgroundOpacity} %", SubtitleStyle.BACKGROUND_OPACITIES, style.backgroundOpacity, { onChange(style.copy(backgroundOpacity = it)) }, compact, grid, m) },
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+            if (!compact) SubtitlePreview(style)
+            if (grid) cells.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) { pair.forEach { it(Modifier.weight(1f)) } }
+            } else cells.forEach { it(Modifier.fillMaxWidth()) }
+            ResetRow(enabled = style != SubtitleStyle()) { onChange(SubtitleStyle()) }
+        }
     }
 }
 
@@ -96,6 +108,7 @@ private fun SubtitlePreview(style: SubtitleStyle) {
     }
 }
 
+/** Always focusable: disabling it on press would throw the remote's focus to the top of the screen. */
 @Composable
 private fun ResetRow(enabled: Boolean, onReset: () -> Unit) {
     val source = remember { MutableInteractionSource() }
@@ -107,47 +120,52 @@ private fun ResetRow(enabled: Boolean, onReset: () -> Unit) {
         modifier = Modifier.fillMaxWidth()
             .background(if (focused) Tokens.focusRing else Color.Transparent, RoundedCornerShape(Tokens.radius))
             .border(1.dp, if (focused) Color.Transparent else Tokens.outline, RoundedCornerShape(Tokens.radius))
-            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onReset)
+            .clickable(interactionSource = source, indication = null, onClick = onReset)
             .padding(horizontal = Tokens.s2, vertical = Tokens.s1 + Tokens.s1 / 2),
     )
 }
 
 @Composable
 private fun <T> StepRow(
-    label: String, value: String, options: List<T>, current: T, onPick: (T) -> Unit, compact: Boolean,
-    swatch: String? = null, focusRequester: FocusRequester? = null,
+    label: String, value: String, options: List<T>, current: T, onPick: (T) -> Unit, compact: Boolean, grid: Boolean,
+    modifier: Modifier, swatch: String? = null, focusRequester: FocusRequester? = null,
 ) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val i = options.indexOf(current).coerceAtLeast(0)
     fun step(by: Int) = onPick(options[(i + by).mod(options.size)])
     val fg = if (focused) Color.Black else Color.White
+    // On a TV's grid Left/Right move between the columns until OK opens the cell; the arrows show when they step.
+    val opens = grid && isTv()
+    var editing by remember { mutableStateOf(false) }
+    if (!focused && editing) editing = false
+    BackHandler(enabled = editing) { editing = false }
+    val arrows = !opens || editing
     val selector: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = fg, modifier = Modifier.size(28.dp).clickable { step(-1) })
+            if (arrows) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = fg, modifier = Modifier.size(28.dp).clickable { step(-1) })
             if (swatch != null) Box(
                 Modifier.padding(end = Tokens.s1 / 2).size(16.dp)
                     .background(Color(0xFF000000.toInt() or (SubtitleStyle.COLOURS[swatch] ?: 0)), CircleShape)
                     .border(1.dp, if (focused) Color.Black else Tokens.outline, CircleShape),
             )
             Text(value, color = fg, style = MaterialTheme.typography.titleSmall)
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = fg, modifier = Modifier.size(28.dp).clickable { step(1) })
+            if (arrows) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = fg, modifier = Modifier.size(28.dp).clickable { step(1) })
         }
     }
-    val box = Modifier
-        .fillMaxWidth()
+    val box = modifier
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         .onPreviewKeyEvent { e ->
             val by = when (e.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
-            if (by == 0) false else { if (e.type == KeyEventType.KeyDown) step(by); true }
+            if (by == 0 || (opens && !editing)) false else { if (e.type == KeyEventType.KeyDown) step(by); true }
         }
         .background(if (focused) Tokens.focusRing else Tokens.surfaceHigh, RoundedCornerShape(Tokens.radius))
-        .clickable(interactionSource = source, indication = null) { step(1) }
+        .clickable(interactionSource = source, indication = null) { if (opens) editing = !editing else step(1) }
     // Compact (the player's narrow sheet): label above the selector.
     if (compact) Column(box.padding(horizontal = Tokens.s2, vertical = Tokens.s1)) {
         Text(label, color = fg, style = MaterialTheme.typography.titleSmall)
         selector()
-    } else Row(box.padding(start = Tokens.s2, end = Tokens.s1, top = Tokens.s1, bottom = Tokens.s1), verticalAlignment = Alignment.CenterVertically) {
+    } else Row(box.padding(start = Tokens.s2, end = if (arrows) Tokens.s1 else Tokens.s2, top = Tokens.s1, bottom = Tokens.s1).heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = fg, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         selector()
     }
