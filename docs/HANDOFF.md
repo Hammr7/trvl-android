@@ -12,9 +12,17 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-21)
 
-Last release: 0.2.1 (`v0.2.1`, versionCode 10), published and marked Latest, without Trakt. `main` is ahead of it:
-no on-screen Back in the TV player, subtitle style options as 3 rows of 2, shorter setting chips, and the TV home rows
-(`docs/ui.md`, TV home screen). A build of it is on the user's TV, still named 0.2.1. Not pushed.
+Last release: 0.2.1 (`v0.2.1`, versionCode 10), published and marked Latest, without Trakt. `main` is ahead of it,
+not pushed and without a version bump; the user wants no new release yet. Since 0.2.1:
+- no on-screen Back in the TV player; picture format and volume boost as icons
+- subtitle style options as 3 rows of 2, shorter setting chips
+- TV home rows (`docs/ui.md`, TV home screen; Google TV hides them); the position is saved on leaving mid-video
+- bigger logo and shadows on the title page
+- info panel note when HDMI only takes stereo (never seen live: the fault can't be forced)
+- Configure from phone repaired and tested, Android 17 included (`docs/remote-config.md`); not with a real phone camera
+- focus comes back when the remote follows a touch or click
+
+A production build of it is on the user's TV, still named 0.2.1.
 
 | Branch | Worktree | State |
 |---|---|---|
