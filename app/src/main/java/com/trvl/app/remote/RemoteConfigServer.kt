@@ -292,7 +292,7 @@ class RemoteConfigServer private constructor(
             }
             val importUrl = c.optString("importUrl", "").trim()
             refresh = importUrl.isNotEmpty() || c.optBoolean("refresh", false)
-            if (importUrl.isEmpty() && refresh && prefs.catalogBoot == null) throw SettingsRejected("no catalog imported yet: import the addon ZIP first")
+            if (importUrl.isEmpty() && refresh && prefs.catalogBoot == null) throw SettingsRejected("no catalog imported yet: import the addon first")
             if (refresh && app.catalog.syncing.value != null) throw SettingsRejected("the catalog is already updating; try again when it finishes")
             if (importUrl.isNotEmpty()) {
                 // Last check, as it costs a download: everything else in the document is already known to be valid.

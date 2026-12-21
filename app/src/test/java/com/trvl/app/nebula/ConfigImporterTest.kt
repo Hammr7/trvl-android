@@ -11,6 +11,24 @@ import org.junit.Test
 
 class ConfigImporterTest {
     @Test
+    fun findsTheListingOfASiteButKeepsAZipUrl() {
+        for (site in listOf("https://site.test", "https://site.test/", "https://site.test/repo", "https://site.test/repo/")) {
+            assertEquals("https://site.test/repo/", ConfigImporter.listingUrl(site))
+        }
+        assertEquals("https://site.test:8443/a/repo/", ConfigImporter.listingUrl("https://site.test:8443/a"))
+        assertNull(ConfigImporter.listingUrl("https://site.test/repo/plugin.video.nebula-0.1.5.zip"))
+    }
+
+    @Test
+    fun picksTheNewestPackageByNumber() {
+        val listing = """<a href="repository.nebula-1.0.0.zip">r</a> <a href="plugin.video.nebula-0.1.10.zip">b</a>
+            <a href="plugin.video.nebula-0.1.9.zip">a</a> <a href="plugin.video.nebula-9.0.0.zip.sha256">sum</a>
+            <a href="other-plugin.video.nebula-8.0.0.zip">x</a>"""
+        assertEquals("plugin.video.nebula-0.1.10.zip", ConfigImporter.newestPackage(listing))
+        assertNull(ConfigImporter.newestPackage("<html>nothing here</html>"))
+    }
+
+    @Test
     fun importsCatalogAndResolverSettingsFromAddonZip() {
         val result = ConfigImporter.parseZip(
             archive(

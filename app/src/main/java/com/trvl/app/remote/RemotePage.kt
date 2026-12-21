@@ -75,9 +75,9 @@ object RemotePage {
           // While the TV syncs the catalog, refresh this page until it's done.
           if (doc.catalog.syncing) poll = setTimeout(() => api('GET').then(render).catch(() => {}), 3000);
 
-          const zip = el('input', {placeholder: 'https://…/plugin.video….zip', inputMode: 'url'});
-          root.append(card('Catálogo', 'Importa el catálogo y el proveedor desde el ZIP de un addon de Kodi. El addon no se instala ni se ejecuta.',
-            el('label', {}, 'URL del ZIP del addon (https)'), zip,
+          const zip = el('input', {placeholder: 'https://…', inputMode: 'url'});
+          root.append(card('Catálogo', 'Importa el catálogo y el proveedor desde un addon de Kodi. Basta la dirección de la web: se usa la versión más reciente. El addon no se instala ni se ejecuta.',
+            el('label', {}, 'Dirección de la web o del ZIP del addon (https)'), zip,
             el('button', {disabled: doc.catalog.syncing, onclick: () => { if (zip.value.trim()) save({catalog: {importUrl: zip.value}}, 'Importando…'); }}, 'Importar y actualizar'),
             el('button', {className: 'secondary', disabled: doc.catalog.syncing, onclick: () => save({catalog: {refresh: true}})},
               doc.catalog.syncing ? 'Actualizando…' : 'Actualizar ahora'),

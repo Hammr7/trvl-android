@@ -49,7 +49,7 @@ your own configuration (see [Configuration](#configuration)).
 
 Everything is set in **Settings**, or from a phone through the QR code on the TV:
 
-1. **Catalog**: import a Kodi addon ZIP over HTTPS. trvl only reads its `sync.json` (catalog location, mirrors and key
+1. **Catalog**: import a Kodi addon over HTTPS, from its site's address (newest version in `repo/`) or its ZIP URL. trvl only reads its `sync.json` (catalog location, mirrors and key
    documents) and never installs or runs the addon. The catalog then syncs at startup and, optionally, once a day in the
    background (Wi-Fi only, battery not low).
 2. **Resolver** (optional fields): URL, User-Agent, client headers and HMAC secret. Empty by default; blank fields send
