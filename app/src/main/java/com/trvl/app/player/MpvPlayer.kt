@@ -14,6 +14,9 @@ import android.os.Looper
 import android.util.Log
 import android.view.SurfaceHolder
 import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -107,6 +110,8 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
         opt("vo", "gpu"); opt("gpu-context", "android"); opt("opengl-es", "yes"); opt("force-window", "no")
         opt("hwdec", "mediacodec,mediacodec-copy"); opt("hwdec-codecs", "all")
         opt("ao", "audiotrack,opensles"); opt("audio-spdif", spdif)
+        // Room for the volume boost (mpvBoostVolume); mpv's default max is 130.
+        opt("volume-max", "$MPV_VOLUME_MAX")
         // Network: TLS verified against Android's system CAs; trvl's own User-Agent; a RAM cache, nothing on disk.
         opt("tls-verify", "yes"); opt("tls-ca-file", writeSystemCas(context).path)
         opt("user-agent", "trvl-android/${BuildConfig.VERSION_NAME}")
@@ -202,13 +207,29 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
     }
 
     override fun eventProperty(property: String) {
+        // A string property with no value (audio not started, or stopped) arrives here.
+        if (property == AUDIO_OUT_FORMAT) { main.post { outputBitstream = null }; return }
         if (property != "track-list") return
         val list = readTracks()
         main.post { tracks = list; logTracks(list); invalidateIfAlive() }
     }
 
     override fun eventProperty(property: String, value: Long) {}
-    override fun eventProperty(property: String, value: String) {}
+    override fun eventProperty(property: String, value: String) {
+        if (property == AUDIO_OUT_FORMAT) main.post { outputBitstream = mpvOutputBitstream(value) }
+    }
+
+    /**
+     * Whether mpv's audio output is passthrough (`spdif-*`) rather than PCM, from mpv's own `audio-out-params`;
+     * null before audio starts. Compose state.
+     */
+    var outputBitstream by mutableStateOf<Boolean?>(null)
+        private set
+
+    /** Volume boost as mpv's software volume ([mpvBoostVolume]); it can't act on a passthrough track. */
+    fun setVolumeBoost(percent: Int) {
+        if (!released) runCatching { mpv.setPropertyInt("volume", mpvBoostVolume(percent)) }
+    }
 
     override fun event(eventId: Int) {
         main.post {
@@ -379,6 +400,7 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
     companion object {
         private const val EARLY_EOF_MS = 30_000L
 
+        private const val AUDIO_OUT_FORMAT = "audio-out-params/format"
         private val OBSERVED = listOf(
             "time-pos" to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
             "duration" to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
@@ -388,6 +410,7 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
             "seeking" to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
             "eof-reached" to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
             "track-list" to MPVLib.MpvFormat.MPV_FORMAT_NONE,
+            AUDIO_OUT_FORMAT to MPVLib.MpvFormat.MPV_FORMAT_STRING,
         )
 
         private val COMMANDS = Player.Commands.Builder().addAll(

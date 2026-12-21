@@ -124,10 +124,12 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   also in Settings → Playback and on the phone page; one global preference (`UserPrefs.volumeBoost`, default 100 %),
   so the player's button changes it too. A platform `LoudnessEnhancer` on the player's audio session (re-attached
   when the session id changes, released with the player); gain = 10·log2(level/100) dB, its limiter keeps peaks.
+  On MPV the same gain is mpv's own software `volume` (cubic: 125 % → 113, 150 % → 125, `volume-max` 150), with
+  no limiter: mpv applies its volume after any user audio filter, so a limiter can't follow it; at +5.8 dB at most
+  loud peaks may clip.
   It only acts on PCM the app outputs: when the audio sink is configured for an encoded format
-  (`AudioRoute.bitstream`, the same fact the audio menu shows) the button is disabled and reads "Vol. passthrough";
-  if the device refuses the effect, or the engine is MPV (no audio session to attach to yet), it reads
-  "Vol. unavailable". Never shown as active when it can't act.
+  (`AudioRoute.bitstream` on ExoPlayer, mpv's `audio-out-params/format` = `spdif-*` on MPV) the button is disabled
+  and reads "Vol. passthrough"; if the device refuses the effect it reads "Vol. unavailable". Never shown as active when it can't act.
 
 - Subtitle delay: a row at the bottom of the player's subtitles menu (label and value, −/+ buttons in 100 ms steps,
   Reset; ±30 s; `+0.3 s` = subtitles show later). Remembered per file with the track pick (`TrackPick`). Done by

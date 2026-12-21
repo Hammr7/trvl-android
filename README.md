@@ -25,7 +25,7 @@ your own configuration (see [Configuration](#configuration)).
 - Styled ASS/SSA subtitles (anime fansubs, signs, karaoke) drawn by libass with the file's own fonts, positions and
   effects, or in your own style if you prefer, on both engines.
 - Subtitle style editor and subtitle delay (±30 s), speed 0.25–4×, picture Fit / Zoom / Cinema / Stretch, volume
-  boost up to 150 % (decoded audio, ExoPlayer).
+  boost up to 150 % (decoded audio, both engines).
 - Dolby Vision profile 7 files play as profile 8.1 on devices that only decode 8.1 (ExoPlayer).
 - Media session: Google TV's now-playing card, Bluetooth/headset buttons and Assistant control the player.
 - Audio: surround (Dolby, Atmos, DTS) passed through untouched when the TV or receiver supports it, otherwise decoded
@@ -112,7 +112,7 @@ Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout,
 
 ## Possible next steps
 
-- **MPV follow-ups.** The MediaSession already wraps MPV. Not on MPV yet: volume boost, an audio-output setting
+- **MPV follow-ups.** The MediaSession already wraps MPV. Not on MPV yet: an audio-output setting
   (`audio-spdif` / `audio-channels=stereo` are the mpv equivalents), HDR/Dolby Vision passthrough (`vo=gpu`
   tone-maps, so those files go to ExoPlayer), reading through the parallel-range data source.
 - **Audio output setting** (`auto` / `bitstream` / `pcm` / `stereo`): designed, not built; today both engines behave

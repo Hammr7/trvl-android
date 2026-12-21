@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlin.math.log2
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** Volume boost levels in percent; 100 is off. */
@@ -21,6 +22,18 @@ fun nextBoost(current: Int): Int = BOOST_LEVELS[(BOOST_LEVELS.indexOf(current) +
  * from clipping hard at these gains.
  */
 fun boostGainMb(level: Int): Int = if (level <= 100) 0 else (1000 * log2(level / 100.0)).roundToInt()
+
+/**
+ * The same gain as mpv's `volume` property. mpv's software volume is cubic: amplitude = (volume/100)³, i.e.
+ * 60·log10(volume/100) dB, so volume = 100·10^(dB/60): 125 % → 113 (+3.2 dB), 150 % → 125 (+5.8 dB).
+ */
+fun mpvBoostVolume(level: Int): Int = if (level <= 100) 100 else (100 * 10.0.pow(boostGainMb(level) / 6000.0)).roundToInt()
+
+/** mpv's `volume-max`: room for [mpvBoostVolume] of the top level. */
+const val MPV_VOLUME_MAX = 150
+
+/** mpv's `audio-out-params/format`: `spdif-<codec>` when mpv sends the track out encoded, null before audio starts. */
+fun mpvOutputBitstream(format: String?): Boolean? = if (format.isNullOrEmpty()) null else format.startsWith("spdif")
 
 /**
  * Whether the boost can act on the current audio. It works only on PCM the app hands to the output; a track sent
