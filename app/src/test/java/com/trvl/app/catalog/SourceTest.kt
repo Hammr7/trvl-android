@@ -15,6 +15,9 @@ class SourceTest {
         assertEquals("mediainfo wins over the audio text", listOf("en", "es"), SourceInfo.languages("spa", probe))
         assertEquals(6, SourceInfo.probe(probe)!!.channels)
         assertEquals("hevc", SourceInfo.probe(probe)!!.videoCodec)
+        assertNull(SourceInfo.probe(probe)!!.fps)
+        assertEquals(23.976, SourceInfo.probe("""{"video":{"fps":23.976}}""")!!.fps!!, 0.0)
+        assertNull(SourceInfo.probe("""{"video":{"fps":"?"}}"""))
         assertNull(SourceInfo.probe("{}")?.channels)
         assertNull(SourceInfo.probe("not json"))
     }
