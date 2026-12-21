@@ -6,9 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
-import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -70,8 +68,6 @@ class MpvPlayer(private val context: Context, usenetBufferBytes: Int? = null) : 
     }
 
 
-    /** Codecs this output takes untouched, asked of the hardware at start (Media3 mime types), for the audio menu. */
-    val bitstreamMimes: Set<String>
 
     /** The system font files linked for libass (see [prepareFonts]). */
     private val fontFiles: List<String>
@@ -106,17 +102,14 @@ class MpvPlayer(private val context: Context, usenetBufferBytes: Int? = null) : 
     private var error: PlaybackException? = null
 
     init {
-        val spdif = mpvSpdif { codec -> directPlayback(codec) }
-        bitstreamMimes = spdif.split(',').filter { it.isNotEmpty() }.mapNotNull {
-            when (it) { "dts-hd" -> "audio/vnd.dts.hd"; else -> mpvCodecMime("audio", it) }
-        }.toSet() + (if ("eac3" in spdif) setOf("audio/eac3-joc") else emptySet())
         fun opt(name: String, value: String) { mpv.setOptionString(name, value) }
         // Nothing from outside the app: no config files, scripts, youtube-dl hook or default key bindings.
         opt("config", "no"); opt("load-scripts", "no"); opt("ytdl", "no"); opt("input-default-bindings", "no")
         opt("idle", "yes"); opt("keep-open", "yes")
         opt("vo", "gpu"); opt("gpu-context", "android"); opt("opengl-es", "yes"); opt("force-window", "no")
         opt("hwdec", "mediacodec,mediacodec-copy"); opt("hwdec-codecs", "all")
-        opt("ao", "audiotrack,opensles"); opt("audio-spdif", spdif)
+        // audio-spdif stays off: with it this libmpv shows one frame and waits for audio that never comes (docs/ui.md).
+        opt("ao", "audiotrack,opensles")
         // Room for the volume boost (mpvBoostVolume); mpv's default max is 130.
         opt("volume-max", "$MPV_VOLUME_MAX")
         // Network: TLS verified against Android's system CAs; trvl's own User-Agent; a RAM cache, nothing on disk.
@@ -230,7 +223,7 @@ class MpvPlayer(private val context: Context, usenetBufferBytes: Int? = null) : 
         if (property == AUDIO_OUT_FORMAT) { main.post { outputBitstream = null }; return }
         if (property != "track-list") return
         val list = readTracks()
-        main.post { tracks = list; logTracks(list); invalidateIfAlive() }
+        main.post { tracks = list; video = list.firstOrNull { it.type == "video" && it.selected }; logTracks(list); invalidateIfAlive() }
     }
 
     override fun eventProperty(property: String, value: Long) {}
@@ -243,6 +236,10 @@ class MpvPlayer(private val context: Context, usenetBufferBytes: Int? = null) : 
      * null before audio starts. Compose state.
      */
     var outputBitstream by mutableStateOf<Boolean?>(null)
+        private set
+
+    /** The video track playing, for the size of its surface. Compose state. */
+    var video by mutableStateOf<MpvTrack?>(null)
         private set
 
     /** Volume boost as mpv's software volume ([mpvBoostVolume]); it can't act on a passthrough track. */
@@ -401,25 +398,6 @@ class MpvPlayer(private val context: Context, usenetBufferBytes: Int? = null) : 
     private fun logTracks(list: List<MpvTrack>) = list.forEach {
         Log.i("trvl.tracks", "mpv ${if (it.selected) "*" else " "} ${it.type} ${it.codec} ${it.profile ?: ""} " +
             "${it.width ?: 0}x${it.height ?: 0} ${it.channels ?: 0}ch ${it.sampleRate ?: 0}Hz lang=${it.lang} title=${it.title}")
-    }
-
-    /** Whether the output takes [codec] (an mpv audio-spdif name) untouched, asked of the device as DeviceAudio does. */
-    private fun directPlayback(codec: String): Boolean {
-        if (android.os.Build.VERSION.SDK_INT < 29) return false
-        val encoding = when (codec) {
-            "ac3" -> AudioFormat.ENCODING_AC3
-            "eac3" -> AudioFormat.ENCODING_E_AC3
-            "dts" -> AudioFormat.ENCODING_DTS
-            "dts-hd" -> AudioFormat.ENCODING_DTS_HD
-            "truehd" -> AudioFormat.ENCODING_DOLBY_TRUEHD
-            else -> return false
-        }
-        val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()
-        return runCatching {
-            AudioTrack.isDirectPlaybackSupported(
-                AudioFormat.Builder().setEncoding(encoding).setSampleRate(48_000).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build(), attrs,
-            )
-        }.getOrDefault(false)
     }
 
     companion object {

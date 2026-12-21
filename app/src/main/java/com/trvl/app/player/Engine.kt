@@ -203,6 +203,27 @@ internal class ExoEngine(
     override fun release() = player.release()
 }
 
+/** How many real pixels of the screen one of the app's covers, across: 2 on a 4K TV with a 1080p interface, 1 on phones. */
+private fun screenPixelsPerPixel(view: android.view.View): Float {
+    val display = view.display ?: return 1f
+    val app = android.graphics.Point().also { @Suppress("DEPRECATION") display.getRealSize(it) }
+    // The mode is in the panel's own orientation: long side against long side.
+    val real = maxOf(display.mode.physicalWidth, display.mode.physicalHeight)
+    return real.toFloat() / maxOf(app.x, app.y).coerceAtLeast(1)
+}
+
+/**
+ * TVs lay the app out at 1080p on a 4K screen. MediaCodec draws at the video's size whatever the view's; mpv draws at the
+ * surface's, so a 4K video lost its detail. A smaller one keeps the view's size: mpv enlarging it to 4K itself showed
+ * 8 frames a second on the Streamer, and the screen's hardware does it for free.
+ */
+private fun sizeSurface(view: SurfaceView, video: MpvTrack?) {
+    val scale = screenPixelsPerPixel(view)
+    if (scale > 1f && view.width > 0 && ((video?.width ?: 0) > view.width || (video?.height ?: 0) > view.height)) {
+        view.holder.setFixedSize((view.width * scale).toInt(), (view.height * scale).toInt())
+    } else view.holder.setSizeFromLayout()
+}
+
 /** libmpv ([MpvPlayer]) on a SurfaceView. mpv reads through the same parallel-range data source ([MpvStream]). */
 @OptIn(UnstableApi::class)
 @androidx.annotation.RequiresApi(26)
@@ -225,7 +246,7 @@ internal class MpvEngine(context: Context, private val req: PlayRequest, private
     override val outputBitstream: Boolean? get() = player.outputBitstream
     override fun setVolumeBoost(percent: Int) = player.setVolumeBoost(percent)
 
-    override fun bitstreams(f: Format) = f.sampleMimeType in player.bitstreamMimes
+    override fun bitstreams(f: Format) = false // mpv decodes everything
 
     override fun audioNote(ctx: Context, f: Format, supported: Boolean, selected: Boolean): String? = when {
         !selected -> null
@@ -237,7 +258,8 @@ internal class MpvEngine(context: Context, private val req: PlayRequest, private
     override fun Video(fit: VideoFit, controlsVisible: Boolean, style: SubtitleStyle, modifier: Modifier) {
         AndroidView(
             factory = { SurfaceView(it).apply { holder.addCallback(player); keepScreenOn = true } },
-            update = {
+            update = { view ->
+                sizeSurface(view, player.video)
                 player.setProperties(mpvFitProperties(fit) + mpvSubtitleProperties(style, controlsVisible, player.fontFamily(style.font), assFileStyle))
             },
             modifier = modifier,

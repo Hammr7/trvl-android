@@ -102,13 +102,6 @@ fun mpvCodecMime(type: String, codec: String?, profile: String? = null): String?
     else -> null
 }
 
-/**
- * The `audio-spdif` value: the codecs mpv sends out untouched (IEC 61937), only those the output takes directly.
- * [direct] answers per mpv codec name, from the hardware (AudioTrack.isDirectPlaybackSupported). Empty: decode all.
- */
-fun mpvSpdif(direct: (String) -> Boolean): String =
-    listOf("ac3", "eac3", "dts", "dts-hd", "truehd").filter(direct).joinToString(",")
-
 /** One entry of mpv's `track-list`. [srcId]: the container's own id (MKV TrackNumber), as ExoPlayer's Format.id. */
 data class MpvTrack(
     val id: Int,

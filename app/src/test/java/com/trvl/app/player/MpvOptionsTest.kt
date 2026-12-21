@@ -58,11 +58,6 @@ class MpvOptionsTest {
         assertNull(mpvCodecMime("audio", null))
     }
 
-    @Test fun spdifListsOnlyWhatTheOutputTakes() {
-        assertEquals("ac3,eac3", mpvSpdif { it == "ac3" || it == "eac3" })
-        assertEquals("", mpvSpdif { false })
-    }
-
     @Test fun onlyHttpReachesMpv() {
         assertTrue(isPlayableUrl("https://cdn.example/v.mkv"))
         assertTrue(isPlayableUrl("http://cdn.example/v.mkv"))

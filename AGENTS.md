@@ -181,9 +181,8 @@ editable. Never hardcode another client's identity or secret.
   libmpv-android copies mpv's own log to logcat; it can't
   carry the URL, which mpv never has. Every open/read failure is reported as a network error, so the re-resolve
   rule applies (a failed read is flagged; a stream ending more than 30 s before its duration also counts).
-  Passthrough: `audio-spdif` lists only the
-  codecs `AudioTrack.isDirectPlaybackSupported` accepts; there is no audio-output setting yet, so only `auto` exists
-  on both engines. No Dolby Vision or HDR passthrough on MPV (`vo=gpu` tone-maps).
+  Audio is always decoded: with `audio-spdif` this libmpv (1.1.0, mpv 0.42) shows one frame and waits for audio for
+  ever, whatever the codec or options (Streamer, 2026-12-21); try again when bumping it. No Dolby Vision or HDR passthrough on MPV (`vo=gpu` tone-maps).
 - Subtitles on MPV are rendered by libass from the same `SubtitleStyle` (`mpvSubtitleProperties`); the rule is in
   `docs/ui.md` → Player.
 - Language: ES/EN, automatic, overridable in Settings through Android's per-app language (13+).
