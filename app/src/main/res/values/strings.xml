@@ -16,8 +16,8 @@
     <string name="row_top_rated">Top rated %1$s</string>
     <string name="kind_movie">Movie</string>
     <string name="kind_series">Series</string>
-    <string name="catalog_not_configured">No catalog yet. Import it in Settings → Catalog with your addon\'s ZIP.</string>
-    <string name="catalog_not_configured_tv">No catalog yet. Import it in Settings → Catalog with your addon\'s ZIP, or from your phone with Settings → Configure from phone.</string>
+    <string name="catalog_not_configured">No catalog yet. Import it in Settings → Catalog with your addon\'s address.</string>
+    <string name="catalog_not_configured_tv">No catalog yet. Import it in Settings → Catalog with your addon\'s address, or from your phone with Settings → Configure from phone.</string>
     <string name="sync_first">Downloading the catalog</string>
     <string name="sync_checking">Checking for updates…</string>
     <string name="sync_code">Getting today’s key…</string>
@@ -176,8 +176,8 @@
     <string name="catalog_background_on">Daily, on Wi-Fi and when the battery is not low</string>
     <string name="catalog_update">Update now</string>
     <string name="catalog_updating">Updating…</string>
-    <string name="catalog_import_help">Import the catalog and provider settings from a Kodi addon ZIP. The addon is not installed or run.</string>
-    <string name="catalog_import_url">Addon ZIP URL (HTTPS)</string>
+    <string name="catalog_import_help">Import the catalog and provider settings from a Kodi addon. The site\'s address is enough: its newest version is used. The addon is not installed or run.</string>
+    <string name="catalog_import_url">Site or addon ZIP address (HTTPS)</string>
     <string name="catalog_import_button">Import and update</string>
     <string name="catalog_importing">Downloading and importing…</string>
     <string name="catalog_import_done">Settings imported and catalog updated.</string>

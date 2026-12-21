@@ -39,7 +39,8 @@ Build setup and conventions follow `../replayer-android`.
 Same format as the Kodi addon. Boot document (`f` fingerprint, `m` mirrors, `ku` key-document URLs, optional `c`
 day code). **Nothing is built in**: no catalog location, provider, key or addon URL ships in the app; a fresh install
 shows "no catalog yet" until the user imports. Settings (or the phone page) can import a Kodi addon ZIP over HTTPS
-(`ConfigImporter`, one code path for both): it reads only
+(`ConfigImporter`, one code path for both), given its URL or just the site's, whose `repo/` listing is searched for the
+highest `plugin.video.nebula-x.y.z.zip`: it reads only
 `plugin.video.nebula/resources/sync.json`, persists `f`/`m`/`ku` and configures resolver URL `r` (optional HMAC
 secret `rs`) without installing or running the addon. Requests identify as trvl. The saved boot config is used for
 startup, manual, and background syncs. A sync:
@@ -116,7 +117,7 @@ no extra headers or signature. Never hardcode another client's identity or secre
 - Test keys in `local.properties` (`trvl.*.key`) reach debug and perf builds only, through BuildConfig. Each is sealed
   into the Keystore once on first launch, the same path as a key typed in Settings, so Settings shows what is used and
   Remove sticks. Never a read-time fallback. Those APKs carry the keys in plain text: never share them.
-  `trvl.catalog.zip` (the Kodi addon ZIP URL) works the same way: imported once on first launch when no catalog is set.
+  `trvl.catalog.zip` (the Kodi addon's site or ZIP URL) works the same way: imported once on first launch when no catalog is set.
 - Configure from phone over HTTPS (Keystore self-signed cert, one-time key in the QR's `#fragment`), passwords write-only.
   **Every Settings field must also be settable from the phone page** (`remote/`): a TV never needs the remote's
   keyboard. A new setting is added to both. The API validates the whole request before saving any of it.

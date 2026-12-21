@@ -22,10 +22,22 @@ object ConfigImporter {
     private const val MAX_EXPANDED_BYTES = 16L * 1024 * 1024
     private const val MAX_CONFIG_BYTES = 64 * 1024
     private const val MAX_ENTRIES = 256
+    private const val MAX_LISTING_BYTES = 256L * 1024
+    private val PACKAGE_NAME = Regex("""(?<![A-Za-z0-9._-])plugin\.video\.nebula-(\d{1,9})\.(\d{1,9})\.(\d{1,9})\.zip(?![A-Za-z0-9._-])""")
 
-    /** Blocking: call off the main thread. */
+    /**
+     * [url] is the addon ZIP itself, or the site that publishes it: then the newest package listed in its `repo/`
+     * is used, so the address survives new addon versions. Blocking: call off the main thread.
+     */
     fun download(url: String): ImportedNebulaConfig {
-        val source = validatePackageUrl(url)
+        val address = validatePackageUrl(url)
+        val listing = listingUrl(address)
+        val source = if (listing == null) address else {
+            val page = httpGet(listing, MAX_LISTING_BYTES)
+            if (page.status !in 200..299) throw IOException("HTTP ${page.status} reading the package list")
+            // Only the name comes from the page: the package is always fetched from the address the user gave.
+            listing + (newestPackage(page.body.toString(Charsets.UTF_8)) ?: throw IOException("no addon package found in repo/"))
+        }
         val response = httpGet(source, MAX_ARCHIVE_BYTES)
         if (response.status !in 200..299) throw IOException("HTTP ${response.status} downloading package")
         return parseZip(response.body)
@@ -94,6 +106,19 @@ object ConfigImporter {
         }
         return ImportedNebulaConfig(boot, resolverUrl, secret)
     }
+
+    /** The `repo/` listing of a site address, or null when [url] already points at a ZIP. */
+    internal fun listingUrl(url: String): String? {
+        val uri = URI(url)
+        val path = uri.rawPath.orEmpty().trimEnd('/')
+        if (path.endsWith(".zip", ignoreCase = true)) return null
+        return "https://${uri.rawAuthority}" + (if (path.endsWith("/repo")) path else "$path/repo") + "/"
+    }
+
+    /** File name of the highest version in a listing (compared as numbers: 0.1.10 is newer than 0.1.9). */
+    internal fun newestPackage(listing: String): String? = PACKAGE_NAME.findAll(listing)
+        .maxWithOrNull(compareBy({ it.groupValues[1].toInt() }, { it.groupValues[2].toInt() }, { it.groupValues[3].toInt() }))
+        ?.value
 
     private fun validatePackageUrl(value: String): String {
         val url = value.trim()

@@ -16,8 +16,8 @@
     <string name="row_top_rated">%1$s mejor valoradas</string>
     <string name="kind_movie">Película</string>
     <string name="kind_series">Serie</string>
-    <string name="catalog_not_configured">Todavía no hay catálogo. Impórtalo en Ajustes → Catálogo con el ZIP de tu addon.</string>
-    <string name="catalog_not_configured_tv">Todavía no hay catálogo. Impórtalo en Ajustes → Catálogo con el ZIP de tu addon, o desde el móvil con Ajustes → Configurar desde el móvil.</string>
+    <string name="catalog_not_configured">Todavía no hay catálogo. Impórtalo en Ajustes → Catálogo con la dirección de tu addon.</string>
+    <string name="catalog_not_configured_tv">Todavía no hay catálogo. Impórtalo en Ajustes → Catálogo con la dirección de tu addon, o desde el móvil con Ajustes → Configurar desde el móvil.</string>
     <string name="sync_first">Descargando el catálogo</string>
     <string name="sync_checking">Buscando actualizaciones…</string>
     <string name="sync_code">Obteniendo la clave del día…</string>
@@ -174,8 +174,8 @@
     <string name="catalog_background_on">Cada día, con Wi-Fi y batería no baja</string>
     <string name="catalog_update">Actualizar ahora</string>
     <string name="catalog_updating">Actualizando…</string>
-    <string name="catalog_import_help">Importa el catálogo y el proveedor desde el ZIP de un addon de Kodi. El addon no se instala ni se ejecuta.</string>
-    <string name="catalog_import_url">URL del ZIP del addon (HTTPS)</string>
+    <string name="catalog_import_help">Importa el catálogo y el proveedor desde un addon de Kodi. Basta la dirección de la web: se usa la versión más reciente. El addon no se instala ni se ejecuta.</string>
+    <string name="catalog_import_url">Dirección de la web o del ZIP del addon (HTTPS)</string>
     <string name="catalog_import_button">Importar y actualizar</string>
     <string name="catalog_importing">Descargando e importando…</string>
     <string name="catalog_import_done">Configuración importada y catálogo actualizado.</string>
