@@ -96,7 +96,11 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   a key event) closes an open player menu through a `BackHandler`.
 - Button row: on a phone narrower than 600 dp (the same rule as the phone title page), speed, fit, volume boost and info move into a
   ⋮ menu (`DropdownMenu`, as the Browse filters); landscape, tablet and TV keep the full row.
-  The info panel turns into one scrolling column there too.
+  The info panel turns into one column there too.
+- Info panel on a phone (shorter side < 600 dp, either orientation): mostly opaque (`infoPanelBackgroundPhone`, the
+  rail pill's fill) because it sits over a small, often bright picture; it stops `playerControlsClearPhone` above the
+  bottom so the seek bar and buttons stay visible and usable, and scrolls inside that space. Tablet and TV keep the
+  translucent, unscrolled two-column panel.
 - Picture (`player/VideoFit.kt`): Fit, Zoom, Cinema, Stretch, cycled by one button. Media3's content frame always lays
   out with FIT and each mode is a centred scale of it (`videoScale`, unit-tested): Zoom fills the screen keeping
   proportions, Cinema crops the black bars of a 2.39:1 film baked into a 16:9 file (×1.33 on a 16:9 screen), Stretch
