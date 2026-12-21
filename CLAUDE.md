@@ -99,6 +99,9 @@ no extra headers or signature. Never hardcode another client's identity or secre
   in-process Media3 `DataSource` (parallel Range requests, RAM window) instead of Usenet. No local proxy, no open port.
 - Plain http allowed for video only. Android cannot allow cleartext per unknown host, so the platform allows it
   app-wide and `net/Http.kt` refuses it everywhere except the player.
+- HDR/Dolby Vision always plays on ExoPlayer whatever engine is chosen (MPV tone-maps): catalog `Source.hdr` first,
+  else MPV's decoded `video-params/gamma` (`pq`/`hlg`) hands over; MPV stays the start-failure fallback. Rule in
+  `player/EngineChoice.kt`, details in `docs/ui.md`.
 - Expired link (403/404/410/429/5xx from the CDN): up to 2 silent re-resolves at the same position, then an error
   with Retry.
 - Extras: speed 0.25–4×, subtitle delay ±30 s, picture Fit/Zoom/Cinema/Stretch (`player/VideoFit.kt`, one mode list

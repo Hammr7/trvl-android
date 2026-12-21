@@ -137,9 +137,15 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   not shifted, or the player would never end.
 
 - Engines: ExoPlayer (default) or MPV, Settings → Playback → Player engine (also on the phone page). The controls,
-  menus, info panel layout and keys are the same on both; the info panel's Video section names the engine on MPV.
+  menus, info panel layout and keys are the same on both; the info panel's Video section names the engine in use.
   If the chosen engine fails before playback starts, for a reason other than the link, the other engine tries once
   from the same position, silently.
+- **HDR rule** (`player/EngineChoice.kt`, no setting): HDR10/HDR10+/HLG/Dolby Vision always play on ExoPlayer,
+  because MPV renders through OpenGL and tone-maps to SDR (and only ExoPlayer converts DV profile 7). Decided before
+  starting from the catalog's `Source.hdr` (carried in `PlayRequest.hdr`); when the catalog doesn't say (Continue
+  watching, untagged files), MPV reads its decoded `video-params/gamma` and hands `pq`/`hlg` streams to ExoPlayer at
+  the same position. If ExoPlayer then can't start the file, MPV is the fallback anyway (tone-mapped beats nothing).
+  The Engine row says why: "ExoPlayer 1.x (HDR: always ExoPlayer)", "MPV … (the other engine could not start this file)".
 
 - Subtitle style: Replayer's options and defaults (size 50-200 %, font, text colour and opacity, box colour and
   opacity; 100 %, default font, white, black at 50 %), `data/SubtitleStyle.kt`, stored by `UserPrefs.subtitleStyle`.

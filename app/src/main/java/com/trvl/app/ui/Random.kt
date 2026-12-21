@@ -73,7 +73,7 @@ fun randomEpisodeOf(repo: CatalogRepository, library: Library, prefs: PlaybackPr
         val episodes = repo.episodes(card.titleId, season.number)
         val e = (episodes.filter { (it.season to it.episode) !in watched }.ifEmpty { episodes }).randomOrNull() ?: return@repeat
         val best = SourcePicker.best(e.sources, prefs, DeviceCaps()) ?: return@repeat
-        return PlayRequest(card, best.uri, e.season, e.episode)
+        return PlayRequest(card, best.uri, e.season, e.episode, best.hdr)
     }
     return null
 }
