@@ -26,6 +26,8 @@ fun boostGainMb(level: Int): Int = if (level <= 100) 0 else (1000 * log2(level /
 /**
  * The same gain as mpv's `volume` property. mpv's software volume is cubic: amplitude = (volume/100)³, i.e.
  * 60·log10(volume/100) dB, so volume = 100·10^(dB/60): 125 % → 113 (+3.2 dB), 150 % → 125 (+5.8 dB).
+ * Source: mpv 0.42 `audio_get_gain()`, `gain = pow(volume / 100, 3)`
+ * (https://github.com/mpv-player/mpv/blob/v0.42.0/player/audio.c); the manual only says 130 is "about double" (2.2×).
  */
 fun mpvBoostVolume(level: Int): Int = if (level <= 100) 100 else (100 * 10.0.pow(boostGainMb(level) / 6000.0)).roundToInt()
 
