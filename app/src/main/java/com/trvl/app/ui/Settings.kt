@@ -262,7 +262,7 @@ private fun SubtitleSection() {
     @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
     SettingsSection(stringResource(R.string.subtitles), stringResource(R.string.subtitles_help)) {
         SubtitleStyleSettings()
-        SettingRow(stringResource(R.string.subtitles_ass)) {
+        SettingRow(stringResource(R.string.subtitles_ass), stringResource(R.string.subtitles_ass_help)) {
             Chips {
                 SelectChip(stringResource(R.string.subtitles_ass_file_style), prefs.assFileStyle, { prefs.assFileStyle = !prefs.assFileStyle })
             }
@@ -333,7 +333,7 @@ private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore) {
         TvButton(onClick = { boot?.let { catalog.refresh(it) } }, enabled = !busy && boot != null) {
             Text(stringResource(if (busy) R.string.catalog_updating else R.string.catalog_update))
         }
-        SettingRow(stringResource(R.string.catalog_background)) {
+        SettingRow(stringResource(R.string.catalog_background), stringResource(R.string.catalog_background_help)) {
             Chips {
                 SelectChip(stringResource(R.string.catalog_background_on), prefs.backgroundSync, {
                     prefs.backgroundSync = !prefs.backgroundSync

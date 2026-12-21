@@ -179,13 +179,15 @@
     <string name="matching_screen_paused">Matching the screen to the video… It will start paused.</string>
     <string name="subtitles_help">How they look while playing.</string>
     <string name="subtitles_ass">ASS/SSA subtitles</string>
-    <string name="subtitles_ass_file_style">Keep the file\'s own style (fonts, positions, effects); off: use the style above</string>
+    <string name="subtitles_ass_file_style">Keep the file\'s style</string>
+    <string name="subtitles_ass_help">Fonts, positions and effects from the file. Off: the style above is used.</string>
     <string name="subtitle_size">Size</string>
     <string name="subtitle_style">Style</string>
     <string name="catalog">Catalog</string>
     <string name="catalog_help">The catalog is stored on this device and updated when the app starts.</string>
     <string name="catalog_background">Update the catalog in the background</string>
-    <string name="catalog_background_on">Daily, on Wi-Fi and when the battery is not low</string>
+    <string name="catalog_background_on">Daily</string>
+    <string name="catalog_background_help">On Wi-Fi and when the battery is not low.</string>
     <string name="catalog_update">Update now</string>
     <string name="catalog_updating">Updating…</string>
     <string name="catalog_import_help">Import the catalog and provider settings from a Kodi addon. The site\'s address is enough: its newest version is used. The addon is not installed or run.</string>

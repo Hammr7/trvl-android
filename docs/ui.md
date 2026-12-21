@@ -240,7 +240,8 @@ showing as a box.
 One titled section per topic (General/Language, Playback, Subtitles, Catalog, Catalog provider, one per debrid account (all on the "Content providers" tab, also a new service's),
 then the version line), each a title and help above a hairline card (`SettingsSection`) whose rows are
 `SettingRow`: label and help left, control right (`Chips` of `SelectChip`, a button), stacked when the row is narrower
-than 560 dp. Text fields sit full width in the card (they are `surface`, the card is outlined, not filled, so they
+than 560 dp. A chip holds a short value (a few words); any explanation goes in the row's help, because a long chip
+squeezes the label. Text fields sit full width in the card (they are `surface`, the card is outlined, not filled, so they
 stay visible). Content is capped at 720 dp and left-aligned beside the rail on tablets and TV; phones use the `s2`
 margin. The list fills the screen and takes the bars' heights as content padding (`LocalStatusInset` on top, pill +
 `LocalNavInset` at the bottom on phones), so it scrolls under the fade bars and the last row clears the pill.

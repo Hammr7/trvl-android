@@ -177,13 +177,15 @@
     <string name="matching_screen_paused">Ajustando la pantalla al vídeo… Empezará en pausa.</string>
     <string name="subtitles_help">Cómo se ven al reproducir.</string>
     <string name="subtitles_ass">Subtítulos ASS/SSA</string>
-    <string name="subtitles_ass_file_style">Mantener el estilo del archivo (fuentes, posiciones, efectos); desactivado: usar el estilo de arriba</string>
+    <string name="subtitles_ass_file_style">Mantener el del archivo</string>
+    <string name="subtitles_ass_help">Fuentes, posiciones y efectos del archivo. Desactivado: se usa el estilo de arriba.</string>
     <string name="subtitle_size">Tamaño</string>
     <string name="subtitle_style">Estilo</string>
     <string name="catalog">Catálogo</string>
     <string name="catalog_help">El catálogo se guarda en este dispositivo y se actualiza al abrir la app.</string>
     <string name="catalog_background">Actualizar el catálogo en segundo plano</string>
-    <string name="catalog_background_on">Cada día, con Wi-Fi y batería no baja</string>
+    <string name="catalog_background_on">Cada día</string>
+    <string name="catalog_background_help">Con Wi-Fi y cuando la batería no está baja.</string>
     <string name="catalog_update">Actualizar ahora</string>
     <string name="catalog_updating">Actualizando…</string>
     <string name="catalog_import_help">Importa el catálogo y el proveedor desde un addon de Kodi. Basta la dirección de la web: se usa la versión más reciente. El addon no se instala ni se ejecuta.</string>
