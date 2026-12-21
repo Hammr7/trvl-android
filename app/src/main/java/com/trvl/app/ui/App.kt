@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -92,8 +93,11 @@ import com.trvl.app.data.Library
 import com.trvl.app.nebula.NebulaError
 import com.trvl.app.nebula.NebulaException
 import com.trvl.app.nebula.SyncProgress
+import com.trvl.app.work.TitleRef
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Pushed screens, over the tabs. */
 sealed interface Route {
@@ -141,11 +145,24 @@ val LocalPrefs = staticCompositionLocalOf<com.trvl.app.data.UserPrefs> { error("
  * TV), a bottom bar on phones; pushed screens over them on a stack. Rules: docs/ui.md.
  */
 @Composable
-fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogStore) {
+fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogStore, requested: MutableState<TitleRef?>) {
     val stack = remember { mutableStateListOf<Route>(Route.Home) }
     val nav = Navigator { stack += it }
     val back: () -> Unit = { stack.removeAt(stack.lastIndex) }
     BackHandler(enabled = stack.size > 1) { back() }
+    // A card pressed on the TV's home screen: its title page over Home, once the catalog is open. It takes the place
+    // of whatever was on screen, a paused player included (that saves its position on closing).
+    val asked = requested.value
+    val repo = catalog.repo()
+    LaunchedEffect(asked, repo) {
+        if (asked == null || repo == null) return@LaunchedEffect
+        val card = withContext(Dispatchers.IO) { repo.card(asked.type, asked.tmdbId) }
+        if (card == null && repo.isClosed) return@LaunchedEffect // a sync swapped it: asked again with the new one
+        requested.value = null
+        if (card == null) return@LaunchedEffect // gone from the catalog: the app just opens
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        stack += Route.Title(card)
+    }
     CompositionLocalProvider(LocalLibrary provides library, LocalPrefs provides prefs) {
         Surface(Modifier.fillMaxSize(), color = Tokens.background, contentColor = Tokens.textPrimary) {
             val route = stack.last()
@@ -200,11 +217,7 @@ private fun NoCatalogYet(loading: String? = null) {
 }
 
 /** The catalog to read, once there is one (also while a later sync runs or after one failed). */
-private fun CatalogStore.repo(): CatalogRepository? = when (val c = state.value) {
-    is CatalogState.Ready -> c.repo
-    is CatalogState.Failed -> c.repo
-    else -> null
-}
+private fun CatalogStore.repo(): CatalogRepository? = current
 
 @Composable
 private fun Pending(name: String) = EmptyView(stringResource(R.string.coming_soon, name))

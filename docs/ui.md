@@ -238,6 +238,23 @@ Movies, Series, My List and Search span the full width: the tab adds no side or 
 bar apply `LocalContentStart` / `LocalContentEnd` themselves, so the fade bar bleeds to the screen edges instead of
 showing as a box.
 
+## TV home screen
+
+`work/HomeRows.kt`, through Android's TV provider (no library; the platform's `TvContract`). TVs with Android 8 or later.
+- **Continue watching goes to the system's own row** (Watch Next: "Play Next"), up to 20 titles, one per series, with the
+  position. **trvl's one row holds recommendations** ("Recommended"): the catalog's popular films and series by turns,
+  without what is being watched or has been watched. Not personalised. The two never repeat each other.
+- Published when the app leaves the screen, and after the daily background sync. Only cards that changed are touched.
+- A card opens its title page, as Home's do. It replaces whatever the app had open; Back goes to Home.
+- What the user removes there is respected (launchers hide the card or delete it, so the app remembers what it published): a Continue watching card comes back only when that title is played again, a
+  recommendation not while it is still recommended, and trvl's row is never asked for a second time.
+- No setting in trvl: the launcher's own "Customize channels" turns the rows on and off.
+- **Limits.** Google TV's home (checked on a Google TV Streamer, Android 14, 2026-12-21) accepts the cards and shows neither row:
+  its Continue watching is for apps approved by Google, and it leaves trvl's row hidden. The app can't detect that. It
+  publishes there too, for other launchers that read the same data (not tested). The Android TV home (emulator) shows
+  both. Before Android 8 there are no such rows, and Fire TV is not tested. Google drops Watch Next on Google TV in the second half of 2027
+  for its Engage SDK, which needs Google's approval and is a proprietary library (a licence question for a GPL app).
+
 ## Settings
 
 One titled section per topic (General/Language, Playback, Subtitles, Catalog, Catalog provider, one per debrid account (all on the "Content providers" tab, also a new service's),

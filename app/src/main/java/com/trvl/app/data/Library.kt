@@ -24,7 +24,7 @@ data class ResumePoint(val positionMs: Long, val durationMs: Long) {
 data class Playing(val card: TitleCard, val uri: String, val season: Int? = null, val episode: Int? = null)
 
 /** An unfinished film or episode. */
-data class Watching(val key: String, val playing: Playing, val point: ResumePoint)
+data class Watching(val key: String, val playing: Playing, val point: ResumePoint, val at: Instant)
 
 /** A file's audio and subtitle choice: track ids, subtitle "off" for none; [subtitleDelayMs] > 0 shows them later. */
 data class TrackPick(val audio: String?, val subtitle: String?, val subtitleDelayMs: Int = 0)
@@ -68,7 +68,7 @@ class Library(json: String?, private val persist: (String) -> Unit) {
 
     /** Unfinished films and episodes, most recent first; one per title (a series shows its latest episode). */
     @Synchronized fun watching(): List<Watching> = resume.entries
-        .mapNotNull { (k, v) -> playing[k]?.let { Watching(k, it, v.first) to v.second } }
+        .mapNotNull { (k, v) -> playing[k]?.let { Watching(k, it, v.first, v.second) to v.second } }
         .sortedByDescending { it.second }.map { it.first }
         .distinctBy { it.playing.card.type to it.playing.card.tmdbId }
 

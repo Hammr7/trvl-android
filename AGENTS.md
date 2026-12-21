@@ -90,6 +90,12 @@ never run two syncs; it first waits for the launch-time `TrvlApp.startup`. Failu
 `Result.retry()` (WorkManager backoff); nothing is logged beyond the phase timings. The live database is only ever
 replaced by atomic rename, so a killed worker leaves the previous catalog.
 
+### TV home screen
+`work/HomeRows.kt` publishes Continue watching (system row) and recommendations (trvl's row) through `TvContract`
+(Android 8+, TVs only) when the activity stops and after a background sync. Google TV's home hides both; rules and
+limits: `docs/ui.md` (TV home screen). `MainActivity` is `singleTop` so a card reaches the open app; its intent is
+untrusted input (`HomeRows.requested`).
+
 ## Nebula resolver
 `nebula://<id>` → `GET <base>/api/v1/public/resolve/<id>` (no system proxy) → `{url, filename}` or `{error|status}`.
 The original posed as the official Kodi addon (its User-Agent, `X-Nebula-Client: kodi`, `X-Nebula-Version`, and an

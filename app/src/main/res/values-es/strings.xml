@@ -10,6 +10,7 @@
     <string name="nav_settings">Ajustes</string>
     <string name="coming_soon">%1$s: llega en el siguiente paso</string>
     <string name="row_watching">Seguir viendo</string>
+    <string name="home_recommended">Recomendaciones</string>
     <string name="row_popular">%1$s populares</string>
     <string name="row_new_releases">%1$s: estrenos</string>
     <string name="row_recently_added">%1$s añadidas recientemente</string>

@@ -9,7 +9,10 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.trvl.app.TrvlApp
+import com.trvl.app.data.Library
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 /** What the periodic catalog update does when the user's switch changes. */
@@ -46,14 +49,19 @@ object CatalogWork {
     }
 }
 
-/** Runs the app's own sync ([com.trvl.app.data.CatalogStore.refresh]); a failure just waits for the next try. */
+/** Runs the app's own sync ([com.trvl.app.data.CatalogStore.refresh]), then renews the TV's home rows; a failure just waits for the next try. */
 class CatalogWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as TrvlApp
         return try {
             app.startup.join() // the catalog on disk is opened first
             val boot = app.userPrefs.catalogBoot ?: return Result.success() // nothing imported yet: nothing to update
-            if (app.catalog.refresh(boot).await()) Result.success() else Result.retry()
+            if (!app.catalog.refresh(boot).await()) return Result.retry()
+            // Read only: the app's own copy, if it is open, is the one that writes.
+            withContext(Dispatchers.IO) {
+                HomeRows.update(app, app.catalog.current) { Library(app.getSharedPreferences("library", Context.MODE_PRIVATE).getString("json", null)) {} }
+            }
+            Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

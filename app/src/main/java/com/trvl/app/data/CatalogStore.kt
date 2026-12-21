@@ -43,7 +43,8 @@ class CatalogStore(dataDir: File, userAgent: String, private val scope: Coroutin
         state.value = repo?.let { CatalogState.Ready(it) } ?: CatalogState.Empty
     }
 
-    private val current: CatalogRepository?
+    /** The catalog that can be read now, also while a sync runs or after one failed. */
+    val current: CatalogRepository?
         get() = when (val s = state.value) {
             is CatalogState.Ready -> s.repo
             is CatalogState.Failed -> s.repo

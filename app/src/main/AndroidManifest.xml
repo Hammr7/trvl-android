@@ -4,6 +4,8 @@
     <!-- MPV is optional. Engine selection and fallback are restricted to ExoPlayer below API 26. -->
     <uses-sdk tools:overrideLibrary="dev.jdtech.mpv" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Rows on the TV's home screen (work/HomeRows.kt). -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <!-- One APK for TVs (no touchscreen) and phones. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -22,6 +24,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|density|colorMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

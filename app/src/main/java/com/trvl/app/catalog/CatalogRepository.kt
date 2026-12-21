@@ -49,6 +49,7 @@ class CatalogRepository private constructor(private val conn: SQLiteConnection, 
 
     /** True once [close] has run: a screen may still hold this repo (captured before [CatalogStore] swapped it for the fresh one after a sync); every read below answers [default] instead of crashing on the closed connection. */
     private var closed = false
+    val isClosed: Boolean @Synchronized get() = closed
 
     private inline fun <T> guarded(default: T, body: () -> T): T {
         if (closed) return default
