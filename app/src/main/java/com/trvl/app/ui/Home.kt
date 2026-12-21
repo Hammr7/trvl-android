@@ -89,12 +89,17 @@ fun HomeScreen(repo: CatalogRepository, nav: Navigator, shown: Boolean, top: Dp,
     var rows by remember(repo) { mutableStateOf<List<HomeRowData>?>(null) }
     LaunchedEffect(repo, labels.text, shown) {
         if (!shown) return@LaunchedEffect
-        rows = withContext(Dispatchers.IO) { loadRows(repo, labels) }
+        // The first time each row shows as soon as it is read; later the old ones stay until all are.
+        val first = rows == null
+        rows = withContext(Dispatchers.IO) { loadRows(repo, labels) { if (first) rows = it } }
         if (com.trvl.app.data.Playback.secrets.rebornEnabled) {
             for (kind in listOf(RowKind.POPULAR, RowKind.NEW_RELEASES, RowKind.RECENTLY_ADDED)) {
                 rows = withContext(Dispatchers.IO) {
                     for (type in MediaType.entries) repo.refreshRow(kind, type)
-                    loadRows(repo, labels)
+                    val fresh = titleRows(repo, labels, kind).associateBy { it.id }
+                    val shownRows = rows.orEmpty()
+                    // A row that was empty until now has a place of its own: only a full load knows it.
+                    if (shownRows.map { it.id }.containsAll(fresh.keys)) shownRows.map { fresh[it.id] ?: it } else loadRows(repo, labels)
                 }
             }
         }
@@ -102,11 +107,12 @@ fun HomeScreen(repo: CatalogRepository, nav: Navigator, shown: Boolean, top: Dp,
     // The first posters of every row are loaded at card size as soon as the rows are known, so scrolling meets them ready.
     val context = androidx.compose.ui.platform.LocalContext.current
     val cardPx = with(androidx.compose.ui.platform.LocalDensity.current) { homeCardWidth().roundToPx() }
+    val prefetched = remember(cardPx) { HashSet<String>() }
     LaunchedEffect(rows) {
         val loader = coil3.SingletonImageLoader.get(context)
         rows?.forEach { row ->
             row.cards.take(Tokens.PREFETCH_HOME_CARDS).forEach { c ->
-                TmdbImages.poster(c.posterPath)?.let { loader.enqueue(coil3.request.ImageRequest.Builder(context).data(it).size(cardPx, cardPx * 3 / 2).build()) }
+                TmdbImages.poster(c.posterPath)?.takeIf(prefetched::add)?.let { loader.enqueue(coil3.request.ImageRequest.Builder(context).data(it).size(cardPx, cardPx * 3 / 2).build()) }
             }
         }
     }
@@ -258,20 +264,26 @@ private fun rowLabels(): RowLabels {
 }
 
 /** Popular first, as it is what most people pick; then what's new, then the best rated; then the categories. */
-private fun loadRows(repo: CatalogRepository, labels: RowLabels): List<HomeRowData> {
-    val out = ArrayList<HomeRowData>()
-    fun add(id: String, kind: RowKind, type: MediaType) {
-        val cards = repo.row(kind, type)
-        if (cards.isNotEmpty()) out += HomeRowData(id, labels.text.getValue(id), cards)
+private val ROW_KINDS = listOf(
+    "popular" to RowKind.POPULAR, "new" to RowKind.NEW_RELEASES, "added" to RowKind.RECENTLY_ADDED, "top" to RowKind.TOP_RATED,
+)
+
+/** The rows of one [kind], films then series; an empty one is left out. */
+private fun titleRows(repo: CatalogRepository, labels: RowLabels, kind: RowKind): List<HomeRowData> {
+    val name = ROW_KINDS.first { it.second == kind }.first
+    return listOf("movie" to MediaType.MOVIE, "series" to MediaType.SERIES).mapNotNull { (suffix, type) ->
+        val id = "$name:$suffix"
+        repo.row(kind, type).takeIf { it.isNotEmpty() }?.let { HomeRowData(id, labels.text.getValue(id), it) }
     }
-    add("popular:movie", RowKind.POPULAR, MediaType.MOVIE)
-    add("popular:series", RowKind.POPULAR, MediaType.SERIES)
-    add("new:movie", RowKind.NEW_RELEASES, MediaType.MOVIE)
-    add("new:series", RowKind.NEW_RELEASES, MediaType.SERIES)
-    add("added:movie", RowKind.RECENTLY_ADDED, MediaType.MOVIE)
-    add("added:series", RowKind.RECENTLY_ADDED, MediaType.SERIES)
-    add("top:movie", RowKind.TOP_RATED, MediaType.MOVIE)
-    add("top:series", RowKind.TOP_RATED, MediaType.SERIES)
+}
+
+/** [onProgress] gets the rows read so far, each time there are more. */
+private fun loadRows(repo: CatalogRepository, labels: RowLabels, onProgress: (List<HomeRowData>) -> Unit = {}): List<HomeRowData> {
+    val out = ArrayList<HomeRowData>()
+    for ((_, kind) in ROW_KINDS) {
+        out += titleRows(repo, labels, kind)
+        if (out.isNotEmpty()) onProgress(out.toList())
+    }
     // Categories other than plain films: the catalog's own names (Anime, Documental, Dibujo…).
     for (c in repo.categories().filter { it != "Película" && it != "General" }) {
         val cards = repo.category(c)

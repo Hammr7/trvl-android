@@ -18,6 +18,12 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -424,16 +430,27 @@ private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: Fo
     }
     Column {
         Row(
-            Modifier.onFocusChanged { focused = it.isFocused }.focusCard(onClick, focus, zoom = false).padding(horizontal = Tokens.s2, vertical = Tokens.s1),
+            Modifier.onFocusChanged { focused = it.isFocused }.focusCard(onClick, focus, zoom = false)
+                .then(if (reading) Modifier.readingSweep() else Modifier).padding(horizontal = Tokens.s2, vertical = Tokens.s1),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1),
         ) {
             SourceLine(s, best, label, Modifier.weight(1f))
-            Box(Modifier.size(Tokens.fileStatusSize)) {
-                if (reading) CircularProgressIndicator(Modifier.fillMaxSize(), strokeWidth = 2.dp)
-                else if (failed) Icon(Icons.Rounded.ErrorOutline, stringResource(R.string.file_unreadable), Modifier.fillMaxSize(), Tokens.danger)
-            }
+            if (failed) Icon(Icons.Rounded.ErrorOutline, stringResource(R.string.file_unreadable), Modifier.size(Tokens.fileStatusSize), Tokens.danger)
         }
         HorizontalDivider(color = Tokens.outline)
+    }
+}
+
+/** The row itself as a progress bar without a known end: a band of the accent crossing it. */
+@Composable
+private fun Modifier.readingSweep(): Modifier {
+    val at = rememberInfiniteTransition(label = "reading").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(Tokens.READING_SWEEP_MS, easing = LinearEasing)), label = "reading",
+    )
+    return drawBehind {
+        val band = size.width * Tokens.READING_BAND_SHARE
+        val x = at.value * (size.width + band) - band
+        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Tokens.accent.copy(alpha = 0.6f), Color.Transparent), startX = x, endX = x + band))
     }
 }
 

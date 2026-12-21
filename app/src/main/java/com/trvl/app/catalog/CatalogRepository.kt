@@ -247,7 +247,8 @@ class NebulaReader private constructor(private val conn: SQLiteConnection, table
     /** The playable title a saved card (My List, Continue watching) points at, or null when it left the catalog. */
     @Synchronized
     fun card(type: MediaType, tmdbId: Long): TitleCard? = guarded(null) {
-        cards("SELECT $cardColumns FROM $t t WHERE t.media_type = ? AND t.tmdb_id = ? AND $playable ORDER BY t.popularity DESC LIMIT 1") {
+        // The + keeps SQLite off the popularity index: with it, a title that isn't here costs a read of the whole table.
+        cards("SELECT $cardColumns FROM $t t WHERE t.media_type = ? AND t.tmdb_id = ? AND $playable ORDER BY +t.popularity DESC LIMIT 1") {
             bindText(1, type.db); bindText(2, tmdbId.toString())
         }.firstOrNull()
     }
