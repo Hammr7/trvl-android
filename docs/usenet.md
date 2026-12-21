@@ -36,12 +36,14 @@ Replayer. A broken connection is
 retried up to three times per article (after 0.25, 1 and 3 s) once every account had its turn; a missing article is not.
 A connection refused while the account has others open lowers its count to those for 30 s. Missing parts stop playback when requested. A failed speculative fetch alone does not stop it.
 
-The NZB input limit follows Replayer (32 MiB). Separate limits of 4,096 files, 250,000 video segments
+The NZB input limit follows Replayer (32 MiB). Separate limits of 4,096 files
 and 16 XML levels bound expansion. Only plain videos with contiguous numbering starting at 1 are
 supported. The first decoded part defines the stride. All subsequent parts must match their yEnc
 position, length and total size. Only the last may be shorter. Check part CRCs when supplied.
 The raw article limit is 2 MiB, twice the previous initial read buffer. NNTP payload lines are
-limited to 4 KiB. These limits can reject oversized releases.
+limited to 4 KiB. These limits can reject oversized releases. Segments have no count limit: the index budget below is the real one
+(a 194 GB file has 272,782). A release with no video by extension still plays if one file without an extension outweighs
+the rest together (`nzbName`); the player goes by its content.
 
 ## Memory and performance
 

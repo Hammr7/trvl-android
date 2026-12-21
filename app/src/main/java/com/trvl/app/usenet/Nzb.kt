@@ -25,7 +25,18 @@ class NzbFile internal constructor(val filename: String, val segments: List<NzbS
 
 private val mediaName = Regex("""(?:^|["\s])([^"]+?\.(?:mkv|mp4|m4v|mov|avi|ts|m2ts|webm))(?=["\s]|$)""", RegexOption.IGNORE_CASE)
 private val packed = Regex("""\.(?:rar|r\d\d|7z|zip|\d{3})(?=["\s.]|$)""", RegexOption.IGNORE_CASE)
+private val extra = Regex("""\.(?:par2|nfo|sfv|nzb|srr|srs|txt|url|exe|jpe?g|png|srt|ass|sub|idx)\s*$""", RegexOption.IGNORE_CASE)
 private val sample = Regex("""\bsample\b""", RegexOption.IGNORE_CASE)
+
+internal enum class NzbName { VIDEO, UNNAMED, OTHER }
+
+/** UNNAMED: an obfuscated release may hide the video behind a name without an extension; the player looks at the content. */
+internal fun nzbName(filename: String): NzbName = when {
+    packed.containsMatchIn(filename) || sample.containsMatchIn(filename) -> NzbName.OTHER
+    mediaName.containsMatchIn(filename) -> NzbName.VIDEO
+    filename.isBlank() || extra.containsMatchIn(filename) -> NzbName.OTHER
+    else -> NzbName.UNNAMED
+}
 
 private class LimitedNzb(input: InputStream) : FilterInputStream(input) {
     private var remaining = MAX_NZB_BYTES
@@ -56,9 +67,10 @@ fun parseNzb(input: InputStream): List<NzbFile> {
     val indexBudget = minOf(runtime.maxMemory() / 3, headroom / 2)
     var indexBytes = 0L
     val videos = ArrayList<NzbFile>()
+    val unnamed = ArrayList<NzbFile>()
+    var kind = NzbName.OTHER
     var archiveSeen = false
     var fileCount = 0
-    var segmentCount = 0
     var name: String? = null
     var parts = ArrayList<NzbSegment>()
     var size = 0L
@@ -75,16 +87,19 @@ fun parseNzb(input: InputStream): List<NzbFile> {
                     val subject = xml.getAttributeValue(null, "subject").orEmpty()
                     require(subject.length <= 2048 && subject.none { it.isISOControl() })
                     val filename = subject.substringAfter('"', subject).substringBefore('"')
-                    val archive = packed.containsMatchIn(filename)
-                    archiveSeen = archiveSeen || archive
-                    name = if (archive || sample.containsMatchIn(filename)) null
-                        else mediaName.find(filename)?.groupValues?.get(1)
+                    archiveSeen = archiveSeen || packed.containsMatchIn(filename)
+                    kind = nzbName(filename)
+                    name = when (kind) {
+                        NzbName.VIDEO -> mediaName.find(filename)?.groupValues?.get(1)
+                        NzbName.UNNAMED -> filename.takeIf { videos.isEmpty() }
+                        NzbName.OTHER -> null
+                    }
                     size = 0
                     parts = ArrayList()
                 }
                 xml.depth == 3 && xml.name == "segments" -> inSegments = true
                 xml.name == "segment" && name != null -> {
-                    require(xml.depth == 4 && inSegments && ++segmentCount <= 250_000)
+                    require(xml.depth == 4 && inSegments)
                     val index = requireNotNull(xml.getAttributeValue(null, "number")?.toIntOrNull())
                     val bytes = requireNotNull(xml.getAttributeValue(null, "bytes")?.toIntOrNull())
                     require(index > 0 && bytes in 1..MAX_ARTICLE)
@@ -104,7 +119,7 @@ fun parseNzb(input: InputStream): List<NzbFile> {
                     val video = name
                     if (video != null && parts.isNotEmpty()) {
                         parts.sortBy { it.number }
-                        videos.add(NzbFile(video, parts, size))
+                        (if (kind == NzbName.VIDEO) videos else unnamed).add(NzbFile(video, parts, size))
                     }
                     name = null
                 }
@@ -114,6 +129,9 @@ fun parseNzb(input: InputStream): List<NzbFile> {
     }
     if (videos.isEmpty()) {
         if (archiveSeen) throw PackedRelease()
+        // One file that outweighs the rest together is the video; many alike are the volumes of an archive.
+        val main = unnamed.maxByOrNull { it.approxBytes }
+        if (main != null && main.approxBytes > unnamed.sumOf { it.approxBytes } / 2) return listOf(main)
         throw IOException("No playable file in NZB")
     }
     return videos.sortedByDescending { it.approxBytes }

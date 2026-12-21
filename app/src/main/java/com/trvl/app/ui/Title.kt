@@ -475,7 +475,7 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
         if (!s.playable) Tag(stringResource(R.string.file_unplayable), textColor = Tokens.danger)
         if (s.hdr) Tag(s.hdrFormat ?: "HDR", textColor = Tokens.textPrimary)
         if (s.atmos) Tag("Atmos", textColor = Tokens.textPrimary)
-        if (s.remux) Tag("Remux", textColor = Tokens.textPrimary)
+        if (s.remux && s.playable) Tag("Remux", textColor = Tokens.textPrimary)
     }
     // The one part that may be cut short: the size always stays whole.
     val audio: @Composable (Modifier) -> Unit = { m ->
@@ -486,7 +486,7 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
         }
         Box(m) {
             Row(cut, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
-                if (s.audioTracks.isEmpty()) text(s.audioCodecs.map { it.removeSuffix(" Atmos") }.distinct().joinToString(" · "))
+                if (s.audioTracks.isEmpty()) text(s.audioCodecs.map { it.removeSuffix("Atmos").trim() }.filter { it.isNotEmpty() }.distinct().joinToString(" · "))
                 s.audioTracks.byLanguage().forEach { (language, names) ->
                     if (language != null) LanguageTag(languageBadges(listOf(language)))
                     text(names.joinToString(" · "))
