@@ -98,7 +98,7 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   ⋮ menu (`DropdownMenu`, as the Browse filters); landscape, tablet and TV keep the full row.
   The info panel turns into one column there too.
 - Info panel on a phone (shorter side < 600 dp, either orientation): mostly opaque (`infoPanelBackgroundPhone`, the
-  rail pill's fill) because it sits over a small, often bright picture; it stops `playerControlsClearPhone` above the
+  rail pill's fill) because it sits over a small, often bright picture; it starts below the title row (`playerTitleClearPhone`) and stops `playerControlsClearPhone` above the
   bottom so the seek bar and buttons stay visible and usable, and scrolls inside that space. Tablet and TV keep the
   translucent, unscrolled two-column panel.
 - The title row and the side sheets (audio, subtitles, style) start below the status bar on phones and tablets, read
@@ -147,7 +147,8 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 - Engines: ExoPlayer (default) or MPV (always labelled "MPV (experimental)" where it is chosen), Settings → Playback → Player engine (also on the phone page). The controls,
   menus, info panel layout and keys are the same on both; the info panel's Video section names the engine in use.
   If the chosen engine fails before playback starts, for a reason other than the link, the other engine tries once
-  from the same position, silently.
+  from the same position, silently. A video format the device can't decode counts as such a failure on ExoPlayer, which
+  would otherwise play the sound alone.
 - **HDR rule** (`player/EngineChoice.kt`, no setting): HDR10/HDR10+/HLG/Dolby Vision always play on ExoPlayer,
   because MPV renders through OpenGL and tone-maps to SDR (and only ExoPlayer converts DV profile 7). Decided before
   starting from the catalog's `Source.hdr` (carried in `PlayRequest.hdr`); when the catalog doesn't say (Continue

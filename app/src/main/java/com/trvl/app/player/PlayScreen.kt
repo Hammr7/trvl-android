@@ -155,7 +155,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next:
     androidx.compose.runtime.key(choice) {
         EnginePlayer(req, link, resumeAt, choice, viewer, next, onDone, onNext, onStartFailed = { at, current, linkFailure ->
             val other = fallbackEngine(choice.kind, everReady = false, alreadyFellBack = fellBack, linkFailure = linkFailure)
-            if (other != null) { fellBack = true; viewer.paused = false; resumeAt = at; link = current; choice = EngineChoice(other, EngineReason.FALLBACK) }
+            if (other != null) { fellBack = true; resumeAt = at; link = current; choice = EngineChoice(other, EngineReason.FALLBACK) }
             other != null
         }, onHdrStream = { at, current, paused -> viewer.paused = paused; resumeAt = at; link = current; choice = EngineChoice(EngineKind.EXO, EngineReason.HDR) })
     }
@@ -240,6 +240,11 @@ private fun EnginePlayer(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
+    /** Hands this file to the other engine, as playing or paused as it is now; false when there is none left to try. */
+    fun startFailed(linkFailure: Boolean): Boolean {
+        viewer.paused = !player.playWhenReady
+        return onStartFailed(player.currentPosition.coerceAtLeast(startAtMs), current, linkFailure)
+    }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -262,9 +267,15 @@ private fun EnginePlayer(
                         delay(DECODER_RETRY_DELAY_MS)
                         engine.load(current, at)
                     }
-                } else if (!everReady && onStartFailed(player.currentPosition.coerceAtLeast(startAtMs), current, linkFailure)) {
+                } else if (!everReady && startFailed(linkFailure)) {
                     Unit // The other engine takes over.
                 } else failure = error
+            }
+            // A video format this device can't decode is no error to ExoPlayer: it would play the sound alone.
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                if (engine.kind == EngineKind.EXO && !everReady && tracks.containsType(C.TRACK_TYPE_VIDEO) && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO)) {
+                    startFailed(linkFailure = false)
+                }
             }
             override fun onPlaybackParametersChanged(p: androidx.media3.common.PlaybackParameters) { viewer.speed = p.speed }
             override fun onPlaybackStateChanged(state: Int) {
