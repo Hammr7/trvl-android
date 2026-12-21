@@ -67,12 +67,14 @@ background. `danger` only for errors and risky settings. Text: `textPrimary`, `t
 - Coming back from a pushed screen, grids (`rememberFocusRestore()`) and Home restore the focused cell.
 - Title cards have one secondary action set, opened by long press (touch) or long OK (remote): `PosterCard(onLongClick)`
   → `CardMenu`, drawn once by `App` (`ui/CardActions.kt`): mark watched / not watched (a series: every episode with
-  files) and add to / remove from My List. The title page has the same two toggles as buttons.
+  files), add to / remove from My List and, while the title is in Continue watching, remove it from there. The title page has the first two as buttons.
 
 ## Watched and Continue watching
 - Watched = past 90 % of the runtime, or marked by hand. Marking takes the title (a series: all its resume points)
   out of Continue watching. A finished episode leaves the next one there at its start (`Library.upNext`, position 0,
   no resume question), and the series page's Play starts the episode Continue watching shows.
+- "Remove from Continue watching" forgets the resume point (a series: every episode's, or an older one would take its
+  place) and leaves the watched marks alone.
 
 ## Text fields
 Use `TextInput` (Components.kt), never a bare Material text field: with a D-pad, focus rings the field and OK opens the

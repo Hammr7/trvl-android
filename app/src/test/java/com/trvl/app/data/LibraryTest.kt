@@ -103,6 +103,24 @@ class LibraryTest {
     }
 
     @Test
+    fun removedFromContinueWatchingKeepsWatchedMarks() {
+        val l = lib()
+        val show = card(7, MediaType.SERIES)
+        l.setWatched(episodeKey(7, 1, 1), true)
+        for (ep in 2..3) {
+            l.notePlaying(episodeKey(7, 1, ep), Playing(show, "nebula://e$ep", 1, ep))
+            l.savePosition(episodeKey(7, 1, ep), 60_000, 600_000)
+        }
+        l.notePlaying(movieKey(7), Playing(card(7), "nebula://film"))
+        l.savePosition(movieKey(7), 60_000, 600_000)
+        l.removeFromWatching(show)
+        assertEquals("the film with the same id stays", "nebula://film", lib().watching().single().playing.uri)
+        assertTrue(l.isWatched(episodeKey(7, 1, 1)))
+        l.removeFromWatching(card(7))
+        assertTrue(lib().watching().isEmpty())
+    }
+
+    @Test
     fun aSeriesRemembersItsTracks() {
         val l = lib()
         l.saveSeriesTracks(7) { it.copy(audio = TrackTraits("ja", null)) }

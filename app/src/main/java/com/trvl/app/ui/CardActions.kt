@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -70,7 +71,7 @@ fun rememberWatchedToggle(repo: CatalogRepository, card: TitleCard): WatchedTogg
     }
 }
 
-/** Long press (touch) or long OK (remote) on a title card: mark watched or not, add to or remove from My List. */
+/** Long press (touch) or long OK (remote) on a title card: mark watched or not, add to or remove from My List, out of Continue watching. */
 @Composable
 fun CardMenuDialog(repo: CatalogRepository) {
     val card = CardMenu.value ?: return
@@ -78,6 +79,7 @@ fun CardMenuDialog(repo: CatalogRepository) {
     @Suppress("UNUSED_VARIABLE") val rev = library.revision.intValue
     val w = rememberWatchedToggle(repo, card)
     val listed = library.inMyList(card.type, card.tmdbId)
+    val watching = library.watching().any { it.playing.card.type == card.type && it.playing.card.tmdbId == card.tmdbId }
     val first = remember { FocusRequester() }
     LaunchedEffect(card, w.watched != null) { withFrameNanos { }; runCatching { first.requestFocus() } }
     val close = { CardMenu.value = null }
@@ -105,6 +107,11 @@ fun CardMenuDialog(repo: CatalogRepository) {
                 TvTextButton({ library.setInMyList(card, !listed); close() }, Modifier.fillMaxWidth()) {
                     Icon(if (listed) Icons.Rounded.Remove else Icons.Rounded.Add, null, Modifier.padding(end = Tokens.s1))
                     Text(stringResource(if (listed) R.string.remove_from_my_list else R.string.add_to_my_list))
+                    Spacer(Modifier.weight(1f))
+                }
+                if (watching) TvTextButton({ library.removeFromWatching(card); close() }, Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Close, null, Modifier.padding(end = Tokens.s1))
+                    Text(stringResource(R.string.remove_from_watching))
                     Spacer(Modifier.weight(1f))
                 }
             }

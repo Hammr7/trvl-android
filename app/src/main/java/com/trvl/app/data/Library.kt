@@ -137,6 +137,14 @@ class Library(json: String?, private val persist: (String) -> Unit) {
         save()
     }
 
+    /** Out of Continue watching without marking anything watched; a series forgets every episode's resume point. */
+    @Synchronized
+    fun removeFromWatching(card: TitleCard) {
+        if (card.type == MediaType.MOVIE) resume.remove(movieKey(card.tmdbId))
+        else resume.keys.removeAll { it.startsWith("s:${card.tmdbId}:") }
+        save()
+    }
+
     @Synchronized fun inMyList(type: MediaType, tmdbId: Long) = (type to tmdbId) in myList
 
     /** Newest first. */

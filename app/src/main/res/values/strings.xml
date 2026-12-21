@@ -158,6 +158,7 @@
     <string name="add_to_my_list">Add to My List</string>
     <string name="in_my_list">In My List</string>
     <string name="remove_from_my_list">Remove from My List</string>
+    <string name="remove_from_watching">Remove from Continue watching</string>
     <string name="mark_watched">Mark as watched</string>
     <string name="mark_unwatched">Mark as not watched</string>
     <string name="watched">Watched</string>
