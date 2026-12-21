@@ -19,6 +19,11 @@
     <string name="kind_series">Series</string>
     <string name="catalog_not_configured">No active catalog. Add or enable a provider in Settings → Catalog.</string>
     <string name="catalog_not_configured_tv">No active catalog. Add or enable a provider in Settings → Catalog, or from your phone with Settings → Configure from phone.</string>
+    <string name="catalog_none">There is no catalog yet.</string>
+    <string name="catalog_add">Add catalog</string>
+    <string name="catalog_notice_title">Third-party catalogs</string>
+    <string name="catalog_notice">trvl neither includes nor hosts any content. Catalogs belong to third parties unrelated to trvl. Only use content you have the right to watch.</string>
+    <string name="catalog_notice_accept">Accept</string>
     <string name="sync_first">Downloading the catalog</string>
     <string name="sync_checking">Checking for updates…</string>
     <string name="sync_code">Getting today’s key…</string>

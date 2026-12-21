@@ -269,6 +269,10 @@ showing as a box.
 
 ## Settings
 
+Without any provider, the screens that need a catalog show "Add catalog" (Settings → Catalog with its form open) and, on
+TV, "Configure from phone" (`FirstCatalog`). The first provider ever added asks to accept a notice that catalogs are third
+parties' (`CatalogNotice`, `UserPrefs.catalogNotice`).
+
 One titled section per topic (General/Language, Playback, Subtitles, Catalog (a row per provider with chips only, never chips mixed with buttons; "Add provider" opens one form with a type, its address, and a key if the type has one; a new type goes there, never in its own section), one per debrid account (all on the "Content providers" tab, also a new service's),
 then the version line), each a title and help above a hairline card (`SettingsSection`) whose rows are
 `SettingRow`: label and help left, control right (`Chips` of `SelectChip`, a button), stacked when the row is narrower

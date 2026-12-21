@@ -68,6 +68,7 @@ object RemotePage {
         };
         const card = (title, hint, ...children) =>
           el('div', {className: 'card'}, el('h2', {}, title), hint ? el('p', {className: 'hint'}, hint) : '', ...children);
+        const NOTICE = 'trvl no incluye ni aloja contenido. Los catálogos son de terceros, sin relación con trvl. Usa solo contenido al que tengas derecho.';
         const COLOURS = {white: 'Blanco', yellow: 'Amarillo', cyan: 'Cian', green: 'Verde', magenta: 'Magenta', red: 'Rojo', blue: 'Azul', black: 'Negro'};
         const FONTS = {default: 'Normal', condensed: 'Estrecha', serif: 'Serif', mono: 'Monoespaciada', casual: 'Informal'};
         // What has been typed and not saved yet, by field: the page is rebuilt after every save, and this survives it.
@@ -135,8 +136,10 @@ object RemotePage {
             ...(nebula ? [] : [el('label', {}, 'Clave API'), prKey]),
             el('button', {id: 'add-provider', onclick: () => {
               if (!prUrl.value.trim()) return;
-              if (nebula) save({catalog: {importUrl: prUrl.value}}, ['prUrl'], 'Añadiendo…');
-              else save({reborn: {url: prUrl.value, key: prKey.value.trim(), enabled: true, nebula: rb.nebula}}, ['prUrl', 'prKey']);
+              // Asked once, as on the TV, which refuses to add a catalog without it.
+              if (!last.catalog.noticeAccepted && !confirm(NOTICE)) return;
+              if (nebula) save({catalog: {importUrl: prUrl.value, acceptNotice: true}}, ['prUrl'], 'Añadiendo…');
+              else save({reborn: {url: prUrl.value, key: prKey.value.trim(), enabled: true, nebula: rb.nebula}, catalog: {acceptNotice: true}}, ['prUrl', 'prKey']);
             }}, 'Añadir proveedor'),
           ));
 

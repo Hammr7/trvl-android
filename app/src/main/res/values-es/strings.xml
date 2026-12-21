@@ -19,6 +19,11 @@
     <string name="kind_series">Serie</string>
     <string name="catalog_not_configured">No hay ningún catálogo activo. Añade o activa un proveedor en Ajustes → Catálogo.</string>
     <string name="catalog_not_configured_tv">No hay ningún catálogo activo. Añade o activa un proveedor en Ajustes → Catálogo, o desde el móvil con Ajustes → Configurar desde el móvil.</string>
+    <string name="catalog_none">Todavía no hay ningún catálogo.</string>
+    <string name="catalog_add">Añadir catálogo</string>
+    <string name="catalog_notice_title">Catálogos de terceros</string>
+    <string name="catalog_notice">trvl no incluye ni aloja contenido. Los catálogos son de terceros, sin relación con trvl. Usa solo contenido al que tengas derecho.</string>
+    <string name="catalog_notice_accept">Aceptar</string>
     <string name="sync_first">Descargando el catálogo</string>
     <string name="sync_checking">Buscando actualizaciones…</string>
     <string name="sync_code">Obteniendo la clave del día…</string>

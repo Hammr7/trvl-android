@@ -58,6 +58,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -216,11 +217,29 @@ private fun Modifier.hidden(): Modifier = graphicsLayer { alpha = 0f }
 /** Stand-in for a screen not built yet. */
 /** No catalog to show: still downloading one, or no provider on (nothing is built in), which says where to add it. */
 @Composable
-private fun NoCatalogYet(loading: String? = null) {
+private fun NoCatalogYet(loading: String? = null, onAdd: (() -> Unit)? = null, phone: PhoneConfig? = null) {
     val prefs = LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
-    if (prefs.catalogBoot == null || !com.trvl.app.data.Playback.secrets.nebulaEnabled) EmptyView(stringResource(if (isTv()) R.string.catalog_not_configured_tv else R.string.catalog_not_configured))
+    if (onAdd != null && prefs.catalogBoot == null && com.trvl.app.data.Playback.secrets.rebornUrl.isEmpty()) FirstCatalog(onAdd, phone)
+    else if (prefs.catalogBoot == null || !com.trvl.app.data.Playback.secrets.nebulaEnabled) EmptyView(stringResource(if (isTv()) R.string.catalog_not_configured_tv else R.string.catalog_not_configured))
     else if (loading != null) LoadingView(loading) else LoadingView()
+}
+
+/** A fresh install: straight to the form that adds a catalog or, on TV, to the phone's keyboard. */
+@Composable
+private fun FirstCatalog(onAdd: () -> Unit, phone: PhoneConfig?) {
+    val first = remember { FocusRequester() }
+    Column(
+        // The rail is centred, so its Right would land on whichever button is level with it.
+        Modifier.fillMaxSize().padding(horizontal = Tokens.s4).focusProperties { onEnter = { first.requestFocus() } }.focusGroup(),
+        verticalArrangement = Arrangement.spacedBy(Tokens.s2, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.catalog_none), color = Tokens.textMuted, textAlign = TextAlign.Center)
+        TvButton(onAdd, Modifier.focusRequester(first)) { Text(stringResource(R.string.catalog_add)) }
+        if (phone != null) TvOutlinedButton(phone.open) { Text(stringResource(R.string.remote_configure)) }
+        if (phone?.denied == true) Text(stringResource(R.string.remote_permission), color = Tokens.danger, textAlign = TextAlign.Center)
+    }
 }
 
 /** The catalog to read, once there is one (also while a later sync runs or after one failed). */
@@ -248,6 +267,11 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
             if (t !in opened) opened += t
         }
     }
+    // Asked from a screen without a catalog, answered by Settings: opens its form to add one.
+    val addCatalog = remember { mutableStateOf(false) }
+    val onAdd = { addCatalog.value = true; tab = Tab.SETTINGS }
+    // Up here, not in the empty screen: that goes away as soon as the phone adds a catalog, and the phone isn't done yet.
+    val phoneConfig = if (tv) rememberPhoneConfig() else null
     val homeFocus = remember { FocusRequester() }
     // Back never leaves the app from inside it: from the content it goes up to the bar's current tab, from
     // another tab back to Home; only from Home's bar does it close the app, as Android TV apps do.
@@ -297,16 +321,16 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
                                     }
                                 }
                             is CatalogState.Syncing -> Box(Modifier.padding(start = inset)) { LoadingView(syncText(c.progress)) }
-                            CatalogState.Empty -> Box(Modifier.padding(start = inset)) { NoCatalogYet(stringResource(R.string.sync_first)) }
+                            CatalogState.Empty -> Box(Modifier.padding(start = inset)) { NoCatalogYet(stringResource(R.string.sync_first), onAdd, phoneConfig) }
                         }
                     }
                 }
-                Tab.SETTINGS -> SettingsScreen(nav, catalog)
-                Tab.MOVIES -> catalog.repo()?.let { BrowseScreen(it, MediaType.MOVIE, nav) } ?: NoCatalogYet()
-                Tab.SERIES -> catalog.repo()?.let { BrowseScreen(it, MediaType.SERIES, nav) } ?: NoCatalogYet()
+                Tab.SETTINGS -> SettingsScreen(nav, catalog, addCatalog)
+                Tab.MOVIES -> catalog.repo()?.let { BrowseScreen(it, MediaType.MOVIE, nav) } ?: NoCatalogYet(null, onAdd, phoneConfig)
+                Tab.SERIES -> catalog.repo()?.let { BrowseScreen(it, MediaType.SERIES, nav) } ?: NoCatalogYet(null, onAdd, phoneConfig)
                 Tab.MY_LIST -> MyListScreen(nav)
-                Tab.RANDOM -> catalog.repo()?.let { RandomScreen(it, nav) } ?: NoCatalogYet()
-                Tab.SEARCH -> catalog.repo()?.let { SearchScreen(it, nav) } ?: NoCatalogYet()
+                Tab.RANDOM -> catalog.repo()?.let { RandomScreen(it, nav) } ?: NoCatalogYet(null, onAdd, phoneConfig)
+                Tab.SEARCH -> catalog.repo()?.let { SearchScreen(it, nav) } ?: NoCatalogYet(null, onAdd, phoneConfig)
                 else -> Pending(stringResource(t.label))
             }
           }
@@ -347,7 +371,8 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
             Row(Modifier.fillMaxHeight()) {
                 NavRail(
                     tab, onSelect = { tab = it },
-                    right = if (tab == Tab.HOME) homeFocus else tabEntry, current = currentTab, onFocused = { barFocused = it },
+                    // Home without a catalog has buttons, not the cards homeFocus remembers.
+                    right = if (tab == Tab.HOME && catalog.repo() != null) homeFocus else tabEntry, current = currentTab, onFocused = { barFocused = it },
                     modifier = Modifier.padding(start = Tokens.railMarginTv).width(Tokens.railColumnTv - Tokens.railMarginTv),
                 )
             }

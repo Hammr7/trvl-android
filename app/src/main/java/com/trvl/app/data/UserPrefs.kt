@@ -101,6 +101,11 @@ class UserPrefs(private val sp: SharedPreferences) {
         get() = sp.getString("update_declined", null)
         set(v) = put { putString("update_declined", v) }
 
+    /** The user accepted, once, that catalogs are other people's ([com.trvl.app.ui] asks before the first one is added). */
+    var catalogNotice: Boolean
+        get() = sp.getBoolean("catalog_notice", false)
+        set(v) = put { putBoolean("catalog_notice", v) }
+
     /** Catalog location imported from the provider's addon package; null until one is imported (nothing is built in). */
     var catalogBoot: Boot?
         get() = sp.getString("catalog_boot", null)?.let { Boot.parse(JSONObject(it)) }

@@ -178,7 +178,8 @@ class RemoteConfigServer private constructor(
             .put(
                 "catalog",
                 JSONObject().put("backgroundSync", prefs.backgroundSync).put("syncing", app.catalog.syncing.value != null)
-                    .put("failed", app.catalog.state.value is CatalogState.Failed).put("nebula", prefs.catalogBoot != null),
+                    .put("failed", app.catalog.state.value is CatalogState.Failed).put("nebula", prefs.catalogBoot != null)
+                    .put("noticeAccepted", prefs.catalogNotice),
             )
             .put(
                 "debrid",
@@ -228,6 +229,11 @@ class RemoteConfigServer private constructor(
         val secrets = Playback.secrets
         val prefs = app.userPrefs
         val saves = mutableListOf<() -> Unit>()
+        val accepts = doc.optJSONObject("catalog")?.let { it.has("acceptNotice") && bool(it, "acceptNotice", "catalog") } == true
+        if (accepts) saves += { prefs.catalogNotice = true }
+        fun requireNotice() {
+            if (!accepts && !prefs.catalogNotice) throw SettingsRejected("catalog.acceptNotice is needed before adding a catalog")
+        }
         if (doc.has("reborn")) {
             val r = doc.optJSONObject("reborn") ?: throw SettingsRejected("Invalid catalog settings")
             val url = (r.opt("url") as? String)?.trim()?.trimEnd('/') ?: throw SettingsRejected("Invalid Reborn URL")
@@ -235,6 +241,7 @@ class RemoteConfigServer private constructor(
             val enabled = bool(r, "enabled", "reborn")
             val nebula = bool(r, "nebula", "reborn")
             if (!secrets.validCatalogs(url, key, enabled)) throw SettingsRejected("Check HTTPS URL and enter the key for a new server")
+            if (url.isNotEmpty() && url != secrets.rebornUrl) requireNotice()
             saves += { secrets.setCatalogs(url, key, enabled, nebula); app.catalog.reload() }
         }
         if (doc.has("usenetLimit")) {
@@ -344,6 +351,7 @@ class RemoteConfigServer private constructor(
             if ((refresh || remove) && app.catalog.syncing.value != null) throw SettingsRejected("the catalog is already updating; try again when it finishes")
             if (remove) saves += { ConfigImporter.remove(prefs); app.catalog.reload() }
             if (importUrl.isNotEmpty()) {
+                requireNotice()
                 // Last check, as it costs a download: everything else in the document is already known to be valid.
                 val imported = try {
                     ConfigImporter.download(importUrl)

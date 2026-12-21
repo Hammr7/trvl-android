@@ -39,7 +39,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,14 +81,14 @@ private class SettingsPage(val title: String, val content: @Composable () -> Uni
  * cards). Tablet and TV: tabs across the top, the cards from the rail to the right margin.
  */
 @Composable
-fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore) {
+fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore, addCatalog: MutableState<Boolean>) {
     val tv = isTv()
     val phone = !tv && LocalConfiguration.current.screenWidthDp < 600
     val bottom = if (phone) Tokens.bottomBarHeight + Tokens.s1 + LocalNavInset.current else Tokens.s1
     val pages = buildList {
         // On TV, typing the other fields with a remote is painful: offer the phone shortcut before anything else.
         if (tv) add(SettingsPage(stringResource(R.string.remote_configure)) { RemoteConfigSection() })
-        add(SettingsPage(stringResource(R.string.catalog)) { CatalogSection(catalog) })
+        add(SettingsPage(stringResource(R.string.catalog)) { CatalogSection(catalog, addCatalog) })
         add(SettingsPage(stringResource(R.string.content_providers)) {
             Debrid.entries.forEach { DebridSection(it) }
             UsenetSection()
@@ -94,13 +99,15 @@ fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore) {
         add(SettingsPage(stringResource(R.string.subtitles)) { SubtitleSection() })
         add(SettingsPage(stringResource(R.string.settings_about)) { AboutSection() })
     }
-    if (phone) PagedSettings(pages, bottom) else TabbedSettings(pages, bottom)
+    val shown = remember { mutableStateOf<Int?>(null) }
+    if (addCatalog.value) LaunchedEffect(Unit) { shown.value = if (tv) 1 else 0 } // the catalog's place in the list above
+    if (phone) PagedSettings(pages, bottom, shown) else TabbedSettings(pages, bottom, shown)
 }
 
 /** Phone: a button per section; tapping one opens it alone, with a back button to return to the list. */
 @Composable
-private fun PagedSettings(pages: List<SettingsPage>, bottom: androidx.compose.ui.unit.Dp) {
-    var open by remember { mutableStateOf<Int?>(null) }
+private fun PagedSettings(pages: List<SettingsPage>, bottom: androidx.compose.ui.unit.Dp, shown: MutableState<Int?>) {
+    var open by shown
     androidx.activity.compose.BackHandler(enabled = open != null) { open = null }
     val page = open
     if (page == null) {
@@ -147,8 +154,8 @@ private fun SettingsNavRow(title: String, onClick: () -> Unit) {
 
 /** Tablet and TV: a chip per section in one scrollable row, like the filter bars elsewhere, the selected one's content below. */
 @Composable
-private fun TabbedSettings(pages: List<SettingsPage>, bottom: androidx.compose.ui.unit.Dp) {
-    var selected by remember { mutableStateOf(0) }
+private fun TabbedSettings(pages: List<SettingsPage>, bottom: androidx.compose.ui.unit.Dp, shown: MutableState<Int?>) {
+    val selected = shown.value ?: 0
     Column(Modifier.fillMaxHeight().fillMaxWidth().padding(bottom = bottom)) {
         LazyRow(
             Modifier.fillMaxWidth().padding(bottom = Tokens.s2),
@@ -156,7 +163,7 @@ private fun TabbedSettings(pages: List<SettingsPage>, bottom: androidx.compose.u
             contentPadding = PaddingValues(horizontal = Tokens.s1),
             horizontalArrangement = Arrangement.spacedBy(Tokens.s1),
         ) {
-            itemsIndexed(pages) { i, p -> SelectChip(p.title, selected == i, { selected = i }) }
+            itemsIndexed(pages) { i, p -> SelectChip(p.title, selected == i, { shown.value = i }) }
         }
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Tokens.s1),
@@ -282,19 +289,29 @@ private fun SubtitleSection() {
 /** Opens [RemoteConfigDialog]: TV-only, first in the list since typing keys with a remote is the main pain point here. */
 @Composable
 private fun RemoteConfigSection() {
+    val phone = rememberPhoneConfig()
+    SettingsSection(stringResource(R.string.remote_configure), stringResource(R.string.remote_configure_help)) {
+        if (phone.denied) Text(stringResource(R.string.remote_permission), color = MaterialTheme.colorScheme.error)
+        TvButton(phone.open) { Text(stringResource(R.string.remote_configure)) }
+    }
+}
+
+/** [open] shows the QR code, asking first for what Android needs; [denied]: the user refused it. */
+class PhoneConfig(val denied: Boolean, val open: () -> Unit)
+
+/** Holds [RemoteConfigDialog]: the page works for as long as the caller stays on screen. */
+@Composable
+fun rememberPhoneConfig(): PhoneConfig {
     var open by remember { mutableStateOf(false) }
     var denied by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> open = granted; denied = !granted }
-    SettingsSection(stringResource(R.string.remote_configure), stringResource(R.string.remote_configure_help)) {
-        if (denied) Text(stringResource(R.string.remote_permission), color = MaterialTheme.colorScheme.error)
-        TvButton(onClick = {
-            // Android 17 lets nobody on the network reach the page without it.
-            if (Build.VERSION.SDK_INT < 37 || context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) open = true
-            else ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-        }) { Text(stringResource(R.string.remote_configure)) }
-    }
     if (open) RemoteConfigDialog(onDismiss = { open = false })
+    return PhoneConfig(denied) {
+        // Android 17 lets nobody on the network reach the page without it.
+        if (Build.VERSION.SDK_INT < 37 || context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) open = true
+        else ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    }
 }
 
 /** The catalogs a provider can bring; the app shows all the enabled ones as one. */
@@ -302,7 +319,7 @@ private enum class ProviderType(val label: String) { NEBULA("Nebula"), REBORN("R
 
 /** The catalog providers added so far, each a row of chips, and a button that opens the form to add one. */
 @Composable
-private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore) {
+private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore, addCatalog: MutableState<Boolean>) {
     val busy = catalog.syncing.value != null
     val secrets = Playback.secrets
     val prefs = LocalPrefs.current
@@ -311,6 +328,7 @@ private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore) {
     val boot = prefs.catalogBoot
     val rebornUrl = secrets.rebornUrl
     var adding by remember { mutableStateOf(false) }
+    if (addCatalog.value) LaunchedEffect(Unit) { adding = true; addCatalog.value = false }
     var message by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
     // What had the focus goes away when a row is removed or the form closes: it moves to the button, not to nowhere.
@@ -416,6 +434,19 @@ private fun AddProviderForm(catalog: com.trvl.app.data.CatalogStore, onClose: (S
         }
     }
 
+    fun add() {
+        when (type) {
+            ProviderType.NEBULA -> addNebula()
+            ProviderType.REBORN -> {
+                secrets.setCatalogs(base, key.trim(), true, secrets.nebulaEnabled)
+                catalog.reload()
+                onClose(doneText, false)
+            }
+        }
+    }
+    var notice by remember { mutableStateOf(false) }
+    if (notice) CatalogNotice(onAccept = { notice = false; prefs.catalogNotice = true; add() }, onDismiss = { notice = false })
+
     SettingRow(stringResource(R.string.provider_add), stringResource(R.string.provider_add_help)) {
         Chips {
             ProviderType.entries.forEach { t ->
@@ -430,25 +461,35 @@ private fun AddProviderForm(catalog: com.trvl.app.data.CatalogStore, onClose: (S
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(),
     )
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    Chips {
+    val canAdd = when (type) {
+        ProviderType.NEBULA -> !busy && !syncing && url.isNotBlank()
+        ProviderType.REBORN -> secrets.validCatalogs(base, key.trim(), true)
+    }
+    val confirm = remember { FocusRequester() }
+    // Down from a field as wide as the card would land on Cancel, the button nearest to its middle.
+    Box(Modifier.focusProperties { onEnter = { if (canAdd) confirm.requestFocus() } }.focusGroup()) { Chips {
         TvButton(
-            onClick = {
-                when (type) {
-                    ProviderType.NEBULA -> addNebula()
-                    ProviderType.REBORN -> {
-                        secrets.setCatalogs(base, key.trim(), true, secrets.nebulaEnabled)
-                        catalog.reload()
-                        onClose(doneText, false)
-                    }
-                }
-            },
-            enabled = when (type) {
-                ProviderType.NEBULA -> !busy && !syncing && url.isNotBlank()
-                ProviderType.REBORN -> secrets.validCatalogs(base, key.trim(), true)
-            },
+            onClick = { if (prefs.catalogNotice) add() else notice = true },
+            modifier = Modifier.focusRequester(confirm),
+            enabled = canAdd,
         ) { Text(stringResource(if (busy) R.string.provider_adding else R.string.provider_add_confirm)) }
         TvOutlinedButton(onClick = { onClose(null, false) }, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-    }
+    } }
+}
+
+/** Before the first catalog is added, once: whose they are and what may be watched. The phone page asks the same. */
+@Composable
+private fun CatalogNotice(onAccept: () -> Unit, onDismiss: () -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.catalog_notice_title)) },
+        text = { Text(stringResource(R.string.catalog_notice)) },
+        confirmButton = { TvTextButton(onAccept, Modifier.focusRequester(first)) { Text(stringResource(R.string.catalog_notice_accept)) } },
+        dismissButton = { TvTextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+        containerColor = Tokens.surface,
+    )
 }
 
 /**

@@ -16,7 +16,8 @@ field, so a TV never needs the remote's keyboard. Code: `remote/RemoteConfigServ
 - **A field left out stays as it is; an empty one is cleared.** The page leaves out an empty secret (unchanged).
 - **Updates:** `app.updateCheck`, absent in builds that can't update themselves.
 - **Catalog providers:** `catalog.importUrl` adds Nebula, `catalog.removeNebula` forgets it; `reborn` holds Reborn's address
-  and key (an empty `url` removes it) and both on/off switches (`enabled` for Reborn, `nebula`).
+  and key (an empty `url` removes it) and both on/off switches (`enabled` for Reborn, `nebula`). Adding either needs `catalog.acceptNotice: true` once
+  (`catalog.noticeAccepted` says whether it was given), the same notice as in Settings.
 
 ## The page
 - Rebuilt from the API's answer after each save. Text typed and not yet saved survives that (`drafts`), and so does focus.
