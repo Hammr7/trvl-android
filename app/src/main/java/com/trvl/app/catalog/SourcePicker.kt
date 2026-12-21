@@ -14,7 +14,7 @@ data class PlaybackPrefs(
 )
 
 /**
- * Orders a title's files, best first, for the Play button. In order of importance:
+ * Orders a title's files, best first, for the Play button. Files known not to play here go last; then, by importance:
  * 1. Audio language: the first preferred language beats the second; a file that does not say counts as Spanish (the
  *    catalog is), so a 4K file isn't passed over for a labelled 1080p one; other languages last.
  * 2. Resolution: the highest that does not exceed the device (and the user's cap); above-cap files go last.
@@ -32,7 +32,8 @@ object SourcePicker {
             return if (i >= 0) i else wanted.size
         }
         return sources.sortedWith(
-            compareBy<Source> { language(it) }
+            compareBy<Source> { !it.playable }
+                .thenBy { language(it) }
                 .thenBy { if (it.quality.rank > cap) 1 else 0 }
                 .thenByDescending { it.quality.rank }
                 .thenBy { it.languages.isEmpty() }

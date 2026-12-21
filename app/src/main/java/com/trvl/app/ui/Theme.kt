@@ -107,6 +107,10 @@ object Tokens {
     /** TV title page: the fixed details column on the left. */
     val titleInfoWidthTv = 320.dp
     /** The title page's action buttons (Play, Files): one width, so they read as a list. */
+    /** A file's line: the columns for its quality ("1080p") and its size ("124,3 GB"). */
+    val fileQualityWidth = 56.dp
+    val fileSizeWidth = 76.dp
+    val fileStatusSize = 18.dp
     val titleActionsWidthTv = 460.dp
     /** Tablet title page: widest the text column grows (a readable measure), poster at its right. */
     val titleColumnMaxWide = 640.dp

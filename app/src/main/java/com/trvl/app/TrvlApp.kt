@@ -30,6 +30,7 @@ class TrvlApp : Application() {
         super.onCreate()
         userPrefs = com.trvl.app.data.UserPrefs(getSharedPreferences("settings", MODE_PRIVATE))
         Playback.secrets = Secrets(getSharedPreferences("secrets", MODE_PRIVATE))
+        com.trvl.app.player.FileFactsStore.init(this)
         Playback.displays = getSystemService(android.hardware.display.DisplayManager::class.java)
         com.trvl.app.data.TmdbLogos.init(this)
         // Debug builds may carry test keys from local.properties. Each is sealed once, exactly as if typed in Settings,

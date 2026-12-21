@@ -113,6 +113,11 @@ data class Source(
     val fps: Double? = null,
     val season: Int? = null,
     val episode: Int? = null,
+    /** "HDR10", "HLG", "DV 8": read from the file itself ([com.trvl.app.player.FileFacts]), as are the next two. */
+    val hdrFormat: String? = null,
+    val subtitles: List<String> = emptyList(),
+    /** False once the file was read and this device can't decode its video. */
+    val playable: Boolean = true,
 )
 
 data class Episode(val season: Int, val episode: Int, val sources: List<Source>)

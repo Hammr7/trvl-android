@@ -168,10 +168,10 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, di
             }
         }
         (e as? ResolveException)?.error == ResolveError.NOT_CONFIGURED ->
-            ErrorView(stringResource(R.string.resolver_missing), stringResource(R.string.resolver_missing_detail), stringResource(R.string.all_files), onRetry = onFiles)
+            PlaybackError(req.card, stringResource(R.string.resolver_missing), stringResource(R.string.resolver_missing_detail), stringResource(R.string.all_files), onRetry = onFiles)
         (e as? DebridException)?.code == Playback.NO_DEBRID ->
-            ErrorView(stringResource(R.string.debrid_missing), stringResource(R.string.debrid_missing_detail), stringResource(R.string.all_files), onRetry = onFiles)
-        e != null -> ErrorView(stringResource(R.string.playback_failed), resolveErrorText(e), onFiles = onFiles) { attempt++ }
+            PlaybackError(req.card, stringResource(R.string.debrid_missing), stringResource(R.string.debrid_missing_detail), stringResource(R.string.all_files), onRetry = onFiles)
+        e != null -> PlaybackError(req.card, stringResource(R.string.playback_failed), resolveErrorText(e), onFiles = onFiles) { attempt++ }
         l == null -> Box(Modifier.fillMaxSize()) { TitleBackdrop(req.card); Box(Modifier.safeDrawingPadding()) { LoadingView(stringResource(R.string.resolving)) } }
         !screenReady -> ScreenRateGate(req, l, displayRate!!, matchRate) { paused -> startPaused = paused; screenReady = true }
         else -> Player(req, l, startAt!!, startPaused, next, onDone, onFiles, onRestart = { at ->
@@ -232,6 +232,15 @@ private fun ScreenRateGate(req: PlayRequest, link: ResolvedLink, rate: DisplayRa
     Box(Modifier.fillMaxSize()) {
         TitleBackdrop(req.card)
         Box(Modifier.safeDrawingPadding()) { LoadingView(stringResource(if (paused) R.string.matching_screen_paused else R.string.matching_screen)) }
+    }
+}
+
+/** An [ErrorView] over the title's artwork, like every other screen of the player without a picture. */
+@Composable
+private fun PlaybackError(card: TitleCard, title: String, error: String, actionLabel: String = stringResource(R.string.retry), onFiles: (() -> Unit)? = null, onRetry: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        TitleBackdrop(card)
+        ErrorView(title, error, actionLabel, onFiles = onFiles, onRetry = onRetry)
     }
 }
 
@@ -341,7 +350,7 @@ private fun EnginePlayer(
     if (engine == null) {
         var switching by remember { mutableStateOf(true) }
         LaunchedEffect(Unit) { switching = onStartFailed(startAtMs, first, false) }
-        if (!switching) ErrorView(stringResource(R.string.playback_failed), created.exceptionOrNull()?.message ?: stringResource(R.string.unknown_error), stringResource(R.string.all_files), onRetry = onFiles)
+        if (!switching) PlaybackError(req.card, stringResource(R.string.playback_failed), created.exceptionOrNull()?.message ?: stringResource(R.string.unknown_error), stringResource(R.string.all_files), onRetry = onFiles)
         return
     }
     engine.subtitleDelayMs = subtitleDelayMs
@@ -484,16 +493,16 @@ private fun EnginePlayer(
     if (f != null) {
         val downloadError = current.usenet?.failure
         if (downloadError != null) {
-            ErrorView(stringResource(R.string.playback_stopped), resolveErrorText(downloadError), onFiles = onFiles) {
+            PlaybackError(req.card, stringResource(R.string.playback_stopped), resolveErrorText(downloadError), onFiles = onFiles) {
                 onRestart(player.currentPosition.coerceAtLeast(0))
             }
             return
         }
         if (f.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED) {
-            ErrorView(stringResource(R.string.playback_failed), stringResource(R.string.video_unsupported), stringResource(R.string.all_files), onRetry = onFiles)
+            PlaybackError(req.card, stringResource(R.string.playback_failed), stringResource(R.string.video_unsupported), stringResource(R.string.all_files), onRetry = onFiles)
             return
         }
-        ErrorView(stringResource(R.string.playback_stopped), stringResource(R.string.unknown_error), onFiles = onFiles) {
+        PlaybackError(req.card, stringResource(R.string.playback_stopped), stringResource(R.string.unknown_error), onFiles = onFiles) {
             failure = null; recoveries = 0; player.prepare(); player.play()
         }
         return

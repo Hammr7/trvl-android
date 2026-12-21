@@ -53,7 +53,7 @@ unwatched episodes preferred. Code: `ui/Random.kt`.
   `Playback.resolveCached` (10-minute cache): the title's best file as its page opens, a file/episode row or a
   Continue-watching card after `Tokens.PREFETCH_FOCUS_MS` of focus, and the next episode in the last two minutes of
   one. One at a time, newest request wins, nothing while the player is open.
-- The resolving screen, the resume dialog and the player before its first frame show the title's backdrop, never black.
+- The resolving screen, the resume dialog, the playback errors and the player before its first frame show the title's backdrop, never black.
 
 ## Colour
 `background` < `surface` < `surfaceHigh`. `accent`: selection and primary actions. `accent2`: text on the dark
@@ -283,7 +283,9 @@ margin. The list fills the screen and takes the bars' heights as content padding
 Phones: full width, no poster, the whole synopsis (no truncation). Tablets (>= 600 dp, not TV): a text column capped at
 `Tokens.titleColumnMaxWide` (640 dp, a readable measure) with title, meta, synopsis and buttons, then the files or
 season chips and episodes below it, and the poster at the right as on TV. TV keeps its own two-column design, opens the files
-or episodes in a centred dialog (`FilesDialog`, one line per file: only the audio list may be cut short), and the
+or episodes in a centred dialog (`FilesDialog`: focus starts on the first file; one line per file, only the audio list may be cut
+short; on top, optional filters (`SourceFilter`), only those that would leave some files out. Resting on a file (`PREFETCH_FOCUS_MS`) reads its
+header, once ever, with a spinner at the end of the line meanwhile; after a failure, resting on it again retries: `FileFactsStore` keeps the result on the device and it replaces what the catalog says), and the
 4-line synopsis (D-pad, 10-foot). On phones and tablets the details block scrolls once it passes
 `Tokens.TITLE_HERO_MAX_SHARE` (60 %) of the height, so the file list always keeps the rest and Play stays reachable.
 

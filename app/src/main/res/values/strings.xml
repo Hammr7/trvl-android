@@ -282,6 +282,11 @@
     <string name="reborn_key_keep">Reborn API key (leave blank to keep)</string>
     <string name="reborn_help">Select active catalogs. Enter the key again when changing the address.</string>
     <string name="video_unsupported">This device can\'t play this file\'s video format. Choose another file.</string>
+    <string name="filter_spanish">Spanish</string>
+    <string name="filter_english">English</string>
+    <string name="no_files_match">No file matches these filters</string>
+    <string name="file_unreadable">The file could not be read</string>
+    <string name="file_unplayable">Not playable here</string>
     <string name="choose_video">Choose a video</string>
     <string name="all_files">Files</string>
 </resources>

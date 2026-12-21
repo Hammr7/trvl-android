@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,16 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
@@ -70,9 +81,12 @@ import com.trvl.app.catalog.MediaType
 import com.trvl.app.catalog.PlaybackPrefs
 import com.trvl.app.catalog.Quality
 import com.trvl.app.catalog.Source
+import com.trvl.app.catalog.SourceFilter
 import com.trvl.app.catalog.SourcePicker
+import com.trvl.app.catalog.filteredBy
 import com.trvl.app.catalog.TitleCard
 import com.trvl.app.catalog.TitleDetail
+import com.trvl.app.player.FileFactsStore
 import com.trvl.app.player.PlayRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -141,6 +155,8 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
     val playFocus = remember { FocusRequester() }
     val listAction = remember { FocusRequester() }
     val listFirst = remember { FocusRequester() }
+    var filters by remember { mutableStateOf(emptySet<SourceFilter>()) }
+    val caps = remember { Playback.deviceCaps() }
     val best = if (card.type == MediaType.MOVIE) movieFiles.firstOrNull()
         else episodes.firstOrNull { it.season == continueAt?.season && it.episode == continueAt.episode }?.let { SourcePicker.best(it.sources, prefs, Playback.deviceCaps()) }
             ?: episodes.firstNotNullOfOrNull { SourcePicker.best(it.sources, prefs, Playback.deviceCaps()) }
@@ -233,23 +249,47 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
                     }
                 }
             }
-            LazyColumn(Modifier.weight(1f, fill = !tv), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+            val packs = if (card.type == MediaType.SERIES) repo.packs(card.titleId, season ?: -1) else emptyList()
+            val all = if (card.type == MediaType.MOVIE) movieFiles else packs + episodes.flatMap { it.sources }
+            val listed = all.map(FileFactsStore::apply) // Read again here: one may have been read since the page opened.
+            val useful = remember(listed) { SourceFilter.useful(listed) }
+            // Those chosen for another season may not exist in this one.
+            val chosen = filters.intersect(useful.toSet())
+            if (tv && useful.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s1), modifier = Modifier.padding(bottom = Tokens.s2)) {
+                    items(useful, key = { it.name }) { f -> SelectChip(filterLabel(f), f in chosen, { filters = SourceFilter.toggle(chosen, f) }) }
+                }
+            }
+            if (chosen.isNotEmpty() && listed.filteredBy(chosen).isEmpty()) {
+                Text(stringResource(R.string.no_files_match), color = Tokens.textMuted, modifier = Modifier.padding(vertical = Tokens.s3))
+            }
+            val position = rememberLazyListState()
+            // Rows have keys, so without this the list would stay at the row it had on top.
+            LaunchedEffect(chosen) { position.scrollToItem(0) }
+            LazyColumn(Modifier.weight(1f, fill = !tv), position, verticalArrangement = Arrangement.spacedBy(if (tv) 0.dp else Tokens.s1)) {
                 if (card.type == MediaType.MOVIE) {
-                    items(movieFiles.size, key = { movieFiles[it].linkId }) { i ->
-                        SourceRow(movieFiles[i], best = i == 0, focus = if (i == 0) listFirst else null, onFocused = { LinkPrefetch.request(movieFiles[i].uri, Tokens.PREFETCH_FOCUS_MS) }) { pick(movieFiles[i]) }
+                    val shown = listed.filteredBy(chosen)
+                    items(shown.size, key = { shown[it].linkId }) { i ->
+                        SourceRow(shown[i], best = shown[i].uri == movieFiles.first().uri, focus = if (i == 0) listFirst else null, onFocused = { LinkPrefetch.request(shown[i].uri, Tokens.PREFETCH_FOCUS_MS) }) { pick(shown[i]) }
                     }
                 } else {
-                    val packs = repo.packs(card.titleId, season ?: -1)
-                    items(packs.size) { i ->
-                        SourceRow(packs[i], false, label = stringResource(R.string.season_n, season ?: 0),
-                            focus = if (episodes.isEmpty() && i == 0) listFirst else null) { pick(packs[i]) }
+                    val shownPacks = packs.map(FileFactsStore::apply).filteredBy(chosen)
+                    val shownEpisodes = episodes.map { it to it.sources.map(FileFactsStore::apply).filteredBy(chosen) }.filter { it.second.isNotEmpty() }
+                    items(shownPacks.size) { i ->
+                        SourceRow(shownPacks[i], false, label = stringResource(R.string.season_n, season ?: 0),
+                            focus = if (i == 0) listFirst else null) { pick(shownPacks[i]) }
                     }
-                    episodes.forEachIndexed { index, episode ->
-                        val ranked = SourcePicker.rank(episode.sources, prefs, Playback.deviceCaps())
-                        item { Text("E%02d  %s".format(episode.episode, names[episode.episode].orEmpty())) }
+                    shownEpisodes.forEachIndexed { index, (episode, sources) ->
+                        val ranked = SourcePicker.rank(sources, prefs, caps)
+                        item {
+                            Text(
+                                "E%02d  %s".format(episode.episode, names[episode.episode].orEmpty()), Modifier.padding(top = Tokens.s2, bottom = Tokens.s1),
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                         items(ranked.size) { i ->
                             val source = ranked[i]
-                            SourceRow(source, best = i == 0, focus = if (index == 0 && i == 0) listFirst else null,
+                            SourceRow(source, best = i == 0, focus = if (shownPacks.isEmpty() && index == 0 && i == 0) listFirst else null,
                                 onFocused = { LinkPrefetch.request(source.uri, Tokens.PREFETCH_FOCUS_MS) }) { pick(source) }
                         }
                     }
@@ -304,10 +344,10 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
     FocusOnce(playFocus, best != null)
     if (tv && showList) FilesDialog(
         card.title + " · " + if (card.type == MediaType.MOVIE) stringResource(R.string.files_n, movieFiles.size) else stringResource(R.string.episodes),
-        onDismiss = { showList = false; runCatching { listAction.requestFocus() } },
+        onDismiss = { showList = false; filters = emptySet(); runCatching { listAction.requestFocus() } },
     ) {
         list(Modifier)
-        FocusOnce(listFirst, movieFiles.isNotEmpty() || episodes.isNotEmpty())
+        FocusOnce(listFirst, movieFiles.isNotEmpty() || episodes.isNotEmpty() || (season != null && repo.packs(card.titleId, season ?: -1).isNotEmpty()))
     }
 }
 
@@ -333,23 +373,94 @@ private fun FilesDialog(title: String, onDismiss: () -> Unit, content: @Composab
 /** For text drawn straight on the backdrop; not for labels on a filled surface (Play, tags, file rows). */
 private fun TextStyle.overArt() = copy(shadow = Tokens.textShadow)
 
+/**
+ * One file. On the TV: a thin line under each, close together. Resting on one reads its header, once ever
+ * ([FileFactsStore]), for what the catalog doesn't say; that also leaves its link or NZB ready for Play.
+ */
 @Composable
 private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: FocusRequester?, onFocused: () -> Unit = {}, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocused() }.focusRow(onClick, focus), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+    if (!isTv()) return SourceLine(s, best, label, Modifier.onFocusChanged { if (it.isFocused) onFocused() }.focusRow(onClick, focus))
+    val context = LocalContext.current
+    val done = FileFactsStore.has(s)
+    var focused by remember { mutableStateOf(false) }
+    var reading by remember(s.uri) { mutableStateOf(false) }
+    var failed by remember(s.uri) { mutableStateOf(false) }
+    LaunchedEffect(s.uri, focused) {
+        if (done) { if (focused) onFocused(); return@LaunchedEffect }
+        // Leaving the row stops it; coming back to one that failed tries again.
+        if (!focused) return@LaunchedEffect
+        delay(Tokens.PREFETCH_FOCUS_MS)
+        reading = true
+        failed = false
+        try {
+            FileFactsStore.read(context, s)
+        } catch (e: TimeoutCancellationException) {
+            failed = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed = true
+        } finally {
+            reading = false
+        }
+    }
+    Column {
+        Row(
+            Modifier.onFocusChanged { focused = it.isFocused }.focusCard(onClick, focus, zoom = false).padding(horizontal = Tokens.s2, vertical = Tokens.s1),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1),
+        ) {
+            SourceLine(s, best, label, Modifier.weight(1f))
+            Box(Modifier.size(Tokens.fileStatusSize)) {
+                if (reading) CircularProgressIndicator(Modifier.fillMaxSize(), strokeWidth = 2.dp)
+                else if (failed) Icon(Icons.Rounded.ErrorOutline, stringResource(R.string.file_unreadable), Modifier.fillMaxSize(), Tokens.danger)
+            }
+        }
+        HorizontalDivider(color = Tokens.outline)
+    }
+}
+
+@Composable
+private fun SourceLine(s: Source, best: Boolean, label: String?, modifier: Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
         label?.let { Text(it, fontWeight = FontWeight.Bold) }
-        // An unknown quality shows no tag rather than a bare "?".
-        if (s.quality != Quality.UNKNOWN) Tag(qualityLabel(s.quality), if (best) Tokens.accent else Tokens.surfaceHigh, if (best) Tokens.textPrimary else Tokens.textSecondary)
-        if (s.hdr) Tag("HDR")
-        if (s.remux) Tag("REMUX")
+        // The quality in a column of its own, so every line starts alike; empty when unknown, never a bare "?".
+        Text(
+            if (s.quality == Quality.UNKNOWN) "" else qualityLabel(s.quality), Modifier.width(Tokens.fileQualityWidth),
+            if (best) Tokens.accent2 else Tokens.textPrimary, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+        )
+        if (!s.playable) Tag(stringResource(R.string.file_unplayable), textColor = Tokens.danger)
+        if (s.hdr) Tag(s.hdrFormat ?: "HDR", textColor = Tokens.textPrimary)
+        if (s.atmos) Tag("Atmos", textColor = Tokens.textPrimary)
+        if (s.remux) Tag("Remux", textColor = Tokens.textPrimary)
         // The one part that may be cut short: the size at the end always stays whole.
         Text(
-            s.audioCodecs.joinToString(", ") { it.replace(",", ", ") }, Modifier.weight(1f), Tokens.textSecondary,
-            style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            s.audioCodecs.map { it.removeSuffix(" Atmos") }.distinct().joinToString(" · ") +
+                (if (s.subtitles.isEmpty()) "" else "   CC " + s.subtitles.joinToString(" ") { it.uppercase() }), Modifier.weight(1f), Tokens.textSecondary,
+            style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         if (s.languages.isNotEmpty()) LanguageTag(languageBadges(s.languages))
-        Tag(if (s.uri.startsWith("reborn:")) "Reborn" else "Nebula")
-        if (s.sizeBytes > 0) Text("%.1f GB".format(s.sizeBytes / 1e9), color = Tokens.textMuted, maxLines = 1, softWrap = false)
+        Text(if (s.uri.startsWith("reborn:")) "Reborn" else "Nebula", color = Tokens.textMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false)
+        Text(
+            if (s.sizeBytes > 0) "%.1f GB".format(s.sizeBytes / 1e9) else "", Modifier.widthIn(min = Tokens.fileSizeWidth),
+            Tokens.textPrimary, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
+        )
     }
+}
+
+@Composable
+private fun filterLabel(f: SourceFilter) = when (f) {
+    SourceFilter.UHD -> "4K"
+    SourceFilter.FHD -> "1080p"
+    SourceFilter.HD -> "720p"
+    SourceFilter.HDR -> "HDR"
+    SourceFilter.TRUEHD -> "TrueHD"
+    SourceFilter.DTS -> "DTS"
+    SourceFilter.DDP -> "DD+"
+    SourceFilter.DD -> "DD"
+    SourceFilter.ATMOS -> "Atmos"
+    SourceFilter.REMUX -> "Remux"
+    SourceFilter.SPANISH -> stringResource(R.string.filter_spanish)
+    SourceFilter.ENGLISH -> stringResource(R.string.filter_english)
 }
 
 private fun qualityLabel(q: Quality) = when (q) {

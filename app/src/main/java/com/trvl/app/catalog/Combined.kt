@@ -3,6 +3,7 @@ package com.trvl.app.catalog
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.trvl.app.data.Playback
 import com.trvl.app.data.TmdbLogos
+import com.trvl.app.player.FileFactsStore
 import com.trvl.app.reborn.*
 import org.json.JSONObject
 import org.json.JSONArray
@@ -207,10 +208,10 @@ class CatalogRepository private constructor(
 
     private fun files(id: Long) = synchronized(opened) { opened[id].orEmpty() }
     fun packs(id: Long, season: Int) = files(id).filter { it.season == season && it.episode == null }
-    fun movieSources(titleId: Long) = nebula?.movieSources(titleId).orEmpty()+files(titleId)
+    fun movieSources(titleId: Long) = (nebula?.movieSources(titleId).orEmpty() + files(titleId)).map(FileFactsStore::apply)
     fun episodes(titleId: Long, season: Int): List<Episode> {
         val all = nebula?.episodes(titleId, season).orEmpty().flatMap { it.sources } + files(titleId).filter { it.season == season }
-        return all.filter { it.episode != null }.groupBy { it.episode!! }.toSortedMap().map { (e, s) -> Episode(season, e, s) }
+        return all.filter { it.episode != null }.groupBy { it.episode!! }.toSortedMap().map { (e, s) -> Episode(season, e, s.map(FileFactsStore::apply)) }
     }
 
     fun episodeNames(id: Long, season: Int): Map<Int, String> {
