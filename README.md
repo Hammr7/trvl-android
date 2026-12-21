@@ -32,12 +32,12 @@ You need Android 7.0 or later, a debrid account to play video and a TMDB API key
 1. Download the APK from [Releases](https://github.com/Hammr7/trvl-android/releases) and install it. The same file works
    on TVs, tablets and phones.
 2. Open **Settings**. On a TV, choose *Configure from phone* and scan the QR code: no typing with the remote.
-3. **Catalog**: enter the HTTPS address of a Kodi addon's site, or of its ZIP. trvl only reads the catalog's location
-   from it and never installs or runs the addon.
+3. **Catalog → Add provider**: *Nebula* takes the HTTPS address of a Kodi addon's site, or of its ZIP (trvl only reads the
+   catalog's location from it and never installs or runs the addon); *Reborn* takes an address and an API key.
 4. **Content providers** and **TMDB**: enter your AllDebrid or TorBox key and your TMDB key.
 
 The catalog then updates each time the app opens and, optionally, once a day in the background (Wi-Fi only, battery not
-low). The **resolver** fields (URL, User-Agent, client headers, HMAC secret) are optional and empty by default.
+low).
 
 ## Features
 

@@ -13,28 +13,20 @@ import java.net.URI
 
 /** Turning a catalog file (`nebula://…`) or a loose hoster link into something to play: resolver → debrid → URL. */
 object Playback {
-    /**
-     * Debug builds take the resolver from local.properties (see app/build.gradle.kts); release builds have none
-     * until Settings can set it.
-     */
-    private val buildConfig = ResolverConfig(
-        baseUrl = BuildConfig.RESOLVER_URL,
-        userAgent = BuildConfig.RESOLVER_USER_AGENT,
-        client = BuildConfig.RESOLVER_CLIENT,
-        version = BuildConfig.RESOLVER_VERSION,
-        secret = BuildConfig.RESOLVER_SECRET,
-    )
-
     private val userAgent = "trvl-android/${BuildConfig.VERSION_NAME}"
-    /** What Settings → Catalog provider saved, over what the build brought (local.properties in debug builds). */
+
+    /**
+     * The address and secret the Nebula provider brought, over the build's (local.properties in debug builds). The
+     * identity is trvl's own at its running version, never stored, so it can't go stale after an app update.
+     */
     fun resolverConfig(): ResolverConfig {
         fun pick(f: ProviderField, default: String) = secrets.provider(f) ?: default
         return ResolverConfig(
-            baseUrl = pick(ProviderField.URL, buildConfig.baseUrl),
-            userAgent = pick(ProviderField.USER_AGENT, buildConfig.userAgent),
-            client = pick(ProviderField.CLIENT, buildConfig.client),
-            version = pick(ProviderField.VERSION, buildConfig.version),
-            secret = pick(ProviderField.SECRET, buildConfig.secret),
+            baseUrl = pick(ProviderField.URL, BuildConfig.RESOLVER_URL),
+            userAgent = userAgent,
+            client = "trvl",
+            version = BuildConfig.VERSION_NAME,
+            secret = pick(ProviderField.SECRET, BuildConfig.RESOLVER_SECRET),
         )
     }
 

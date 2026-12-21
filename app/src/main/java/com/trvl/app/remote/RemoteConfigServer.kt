@@ -2,7 +2,6 @@ package com.trvl.app.remote
 
 import com.trvl.app.data.Playback
 import com.trvl.app.player.EngineKind
-import com.trvl.app.data.ProviderField
 import android.app.LocaleManager
 import android.os.Build
 import android.os.LocaleList
@@ -45,7 +44,7 @@ internal const val MAX_BODY_BYTES = 64 * 1024
 /** A request must say its size, and it must fit. */
 internal fun bodySizeOk(contentLength: String?): Boolean = contentLength?.trim()?.toLongOrNull()?.let { it in 0..MAX_BODY_BYTES } == true
 
-private val SECTIONS = setOf("catalog", "reborn", "provider", "debrid", "tmdb", "playback", "subtitles", "language")
+private val SECTIONS = setOf("catalog", "reborn", "debrid", "tmdb", "playback", "subtitles", "language")
 
 /** The request as JSON, its sections objects. */
 internal fun parseSettings(body: String?): JSONObject {
@@ -59,7 +58,7 @@ internal fun parseSettings(body: String?): JSONObject {
  * The phone-config server (docs/remote-config.md): open only while Settings shows its QR code, on a random
  * port, answering only requests that carry [key] (fresh each start) as a Bearer token. Same model as Replayer:
  * self-signed HTTPS, the key lives in the URL fragment (never sent to the server), the page reads/writes the
- * same fields as every Settings section (catalog, provider, debrid, TMDB, language, playback, subtitles) through a
+ * same fields as every Settings section (catalog providers, debrid, TMDB, language, playback, subtitles) through a
  * small JSON API, so a TV never needs the remote's keyboard.
  */
 class RemoteConfigServer private constructor(
@@ -168,7 +167,6 @@ class RemoteConfigServer private constructor(
     /** Settings as the phone page sees them: secrets never leave the TV, only whether they're set. */
     private fun settingsDocument(): JSONObject {
         val secrets = Playback.secrets
-        val provider = Playback.resolverConfig()
         val prefs = app.userPrefs
         val sub = prefs.subtitleStyle
         return JSONObject()
@@ -180,14 +178,7 @@ class RemoteConfigServer private constructor(
             .put(
                 "catalog",
                 JSONObject().put("backgroundSync", prefs.backgroundSync).put("syncing", app.catalog.syncing.value != null)
-                    .put("failed", app.catalog.state.value is CatalogState.Failed),
-            )
-            .put(
-                "provider",
-                JSONObject()
-                    .put("url", provider.baseUrl).put("userAgent", provider.userAgent)
-                    .put("client", provider.client).put("version", provider.version)
-                    .put("hasSecret", provider.secret.isNotBlank()),
+                    .put("failed", app.catalog.state.value is CatalogState.Failed).put("nebula", prefs.catalogBoot != null),
             )
             .put(
                 "debrid",
@@ -255,19 +246,6 @@ class RemoteConfigServer private constructor(
             val accounts = runCatching { parseAccounts(doc.getJSONArray("usenet"), secrets.usenetAccounts) }
                 .getOrElse { throw SettingsRejected("Invalid Usenet account. Enter a password for new or changed logins.") }
             saves += { secrets.setUsenetAccounts(accounts) }
-        }
-        doc.optJSONObject("provider")?.let { p ->
-            val url = p.optString("url", "").trim()
-            if (url.isNotBlank() && !url.startsWith("https://")) throw SettingsRejected("provider.url must start with https://")
-            val agent = p.optString("userAgent", ""); val client = p.optString("client", ""); val version = p.optString("version", "")
-            val secret = if (p.has("secret")) p.optString("secret", "").takeIf { it.isNotBlank() } else null
-            saves += {
-                secrets.setProvider(ProviderField.URL, url)
-                secrets.setProvider(ProviderField.USER_AGENT, agent)
-                secrets.setProvider(ProviderField.CLIENT, client)
-                secrets.setProvider(ProviderField.VERSION, version)
-                if (p.has("secret")) secrets.setProvider(ProviderField.SECRET, secret)
-            }
         }
         doc.optJSONObject("debrid")?.let { d ->
             for (entry in Debrid.entries) {
@@ -356,8 +334,11 @@ class RemoteConfigServer private constructor(
             }
             val importUrl = c.optString("importUrl", "").trim()
             refresh = importUrl.isNotEmpty() || c.optBoolean("refresh", false)
-            if (importUrl.isEmpty() && refresh && prefs.catalogBoot == null) throw SettingsRejected("no catalog imported yet: import the addon first")
-            if (refresh && app.catalog.syncing.value != null) throw SettingsRejected("the catalog is already updating; try again when it finishes")
+            if (importUrl.isEmpty() && refresh && prefs.catalogBoot == null) throw SettingsRejected("no Nebula provider yet: add it first")
+            val remove = c.has("removeNebula") && bool(c, "removeNebula", "catalog")
+            if (remove && refresh) throw SettingsRejected("catalog.removeNebula cannot go with an import or an update")
+            if ((refresh || remove) && app.catalog.syncing.value != null) throw SettingsRejected("the catalog is already updating; try again when it finishes")
+            if (remove) saves += { ConfigImporter.remove(prefs); app.catalog.reload() }
             if (importUrl.isNotEmpty()) {
                 // Last check, as it costs a download: everything else in the document is already known to be valid.
                 val imported = try {

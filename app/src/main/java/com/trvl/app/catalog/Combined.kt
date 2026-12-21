@@ -44,6 +44,8 @@ class CatalogRepository private constructor(
         const val RECENT_LINKS = NebulaReader.RECENT_LINKS
     }
 
+    val hasNebula get() = nebula != null
+
     private val db = file?.let { BundledSQLiteDriver().open(it.path) }
     private val origin = api?.base.orEmpty()
     @Volatile var isClosed = false

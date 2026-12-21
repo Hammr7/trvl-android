@@ -8,8 +8,8 @@ import java.io.IOException
 import java.util.Locale
 
 /**
- * How trvl talks to a Nebula resolver. **Every field is user configuration, empty by default**: trvl never ships
- * another client's identity (User-Agent, client/version headers) or its HMAC secret. With [baseUrl] empty the
+ * How trvl talks to a Nebula resolver. [baseUrl] and [secret] come from the provider the user adds, empty by default;
+ * the identity (User-Agent, client/version headers) is trvl's own, never another client's. With [baseUrl] empty the
  * resolver is off and `nebula://` links cannot be played. [secret] is stored sealed by the Keystore, never logged.
  */
 data class ResolverConfig(

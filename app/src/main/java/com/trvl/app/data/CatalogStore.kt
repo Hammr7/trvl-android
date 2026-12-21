@@ -94,7 +94,8 @@ class CatalogStore(dataDir: File, userAgent: String, private val scope: Coroutin
                         android.util.Log.i(TAG, "sync total: ${ms(start)} ms, updated=${it.updated}")
                     }
                 }
-                if (summary.updated || before == null) {
+                // Also when Nebula was just added again and its catalog on disk was already the newest.
+                if (summary.updated || before == null || Playback.secrets.nebulaEnabled && !before.hasNebula) {
                     val repo = withContext(Dispatchers.IO) { CatalogRepository.combined(sync.dbFile) }
                     before?.close()
                     state.value = repo?.let { CatalogState.Ready(it) } ?: CatalogState.Empty

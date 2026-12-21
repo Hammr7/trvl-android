@@ -13,8 +13,9 @@ field, so a TV never needs the remote's keyboard. Code: `remote/RemoteConfigServ
 - **All or nothing:** the whole request is validated before any of it is saved. A refusal is a 400 with a reason that
   names the field and never repeats what was sent. Unexpected failures are a 500, logged by class name only.
 - **Size:** a request must announce its length, at most 64 KB, checked before the body is read.
-- **A field left out stays as it is; an empty one is cleared.** The page leaves out an empty secret (unchanged) and
-  sends every provider field empty for "Restablecer".
+- **A field left out stays as it is; an empty one is cleared.** The page leaves out an empty secret (unchanged).
+- **Catalog providers:** `catalog.importUrl` adds Nebula, `catalog.removeNebula` forgets it; `reborn` holds Reborn's address
+  and key (an empty `url` removes it) and both on/off switches (`enabled` for Reborn, `nebula`).
 
 ## The page
 - Rebuilt from the API's answer after each save. Text typed and not yet saved survives that (`drafts`), and so does focus.

@@ -77,16 +77,19 @@ object RemotePage {
           e.oninput = () => { drafts[id] = e.value; };
           return e;
         };
-        let poll = null, last = null;
+        let poll = null, last = null, providerType = 'nebula';
 
         // While the TV syncs the catalog only this card changes, so nobody is interrupted while typing.
         function showSync(catalog) {
           clearTimeout(poll);
           last.catalog = catalog;
-          document.getElementById('import').disabled = catalog.syncing;
+          document.getElementById('add-provider').disabled = catalog.syncing;
+          // Only there once a Nebula provider is.
           const refresh = document.getElementById('refresh');
-          refresh.disabled = catalog.syncing;
-          refresh.textContent = catalog.syncing ? 'Actualizando…' : 'Actualizar ahora';
+          if (refresh) {
+            refresh.disabled = document.getElementById('remove-nebula').disabled = catalog.syncing;
+            refresh.textContent = catalog.syncing ? 'Actualizando…' : 'Actualizar ahora';
+          }
           document.getElementById('sync-error').textContent =
             catalog.failed && !catalog.syncing ? 'La última actualización del catálogo ha fallado.' : '';
           const again = () => { poll = setTimeout(() => api('GET').then(d => showSync(d.catalog)).catch(again), 3000); };
@@ -99,37 +102,42 @@ object RemotePage {
           const focused = document.activeElement && document.activeElement.id;
           root.innerHTML = '';
 
-          const zip = input('zip', '', {placeholder: 'https://…', inputMode: 'url'});
-          root.append(card('Catálogo', 'Importa el catálogo y el proveedor desde un addon de Kodi. Basta la dirección de la web: se usa la versión más reciente. El addon no se instala ni se ejecuta.',
-            el('label', {}, 'Dirección de la web o del ZIP del addon (https)'), zip,
-            el('button', {id: 'import', onclick: () => { if (zip.value.trim()) save({catalog: {importUrl: zip.value}}, ['zip', ...PROVIDER], 'Importando…'); }}, 'Importar y actualizar'),
-            el('button', {id: 'refresh', className: 'secondary', onclick: () => save({catalog: {refresh: true}})}),
+          const rb = doc.reborn;
+          const catalogs = change => save({reborn: {url: rb.url, enabled: rb.enabled, nebula: rb.nebula, ...change}});
+          const none = !doc.catalog.nebula && !rb.url;
+          root.append(card('Catálogo', 'Los proveedores activos se muestran como un solo catálogo.',
+            none ? el('p', {}, 'Todavía no hay ningún proveedor.') : '',
+            ...(doc.catalog.nebula ? [
+              el('label', {}, 'Nebula'),
+              check('Activo', rb.nebula, v => catalogs({nebula: v})),
+              el('button', {id: 'refresh', onclick: () => save({catalog: {refresh: true}})}),
+              el('button', {id: 'remove-nebula', className: 'secondary', onclick: () => save({catalog: {removeNebula: true}})}, 'Quitar'),
+            ] : []),
+            ...(rb.url ? [
+              el('label', {}, 'Reborn · ' + rb.url),
+              check('Activo', rb.enabled, v => catalogs({enabled: v})),
+              el('button', {className: 'secondary', onclick: () => catalogs({url: '', enabled: false})}, 'Quitar'),
+            ] : []),
             el('p', {id: 'sync-error', className: 'error'}),
-            el('label', {}, ''),
-            check('Actualizar en segundo plano (cada día, con Wi-Fi y batería no baja)', doc.catalog.backgroundSync,
-              v => save({catalog: {backgroundSync: v}})),
+            ...(doc.catalog.nebula ? [
+              check('Actualizar en segundo plano (cada día, con Wi-Fi y batería no baja)', doc.catalog.backgroundSync,
+                v => save({catalog: {backgroundSync: v}})),
+            ] : []),
           ));
 
-          const provider = doc.provider;
-          const url = input('url', provider.url, {placeholder: 'https://…'});
-          const agent = input('agent', provider.userAgent);
-          const client = input('client', provider.client);
-          const version = input('version', provider.version);
-          const secret = input('secret', '', {type: 'password', placeholder: provider.hasSecret ? '(sin cambios)' : ''});
-          root.append(card('Proveedor del catálogo', 'El servicio que convierte los enlaces del catálogo en archivos reproducibles. Lo guardado se almacena cifrado.',
-            el('label', {}, 'Dirección (https://…)'), url,
-            el('label', {}, 'Nombre del cliente'), client,
-            el('label', {}, 'Versión del cliente'), version,
-            el('label', {}, 'User-Agent'), agent,
-            el('label', {}, 'Secreto'), secret,
-            el('button', {onclick: () => {
-              const body = {url: url.value, userAgent: agent.value, client: client.value, version: version.value};
-              if (secret.value.trim()) body.secret = secret.value;
-              save({provider: body}, PROVIDER);
-            }}, 'Guardar'),
-            // As in the app: every field, the secret included.
-            provider.url || provider.userAgent || provider.client || provider.version || provider.hasSecret
-              ? el('button', {className: 'secondary', onclick: () => save({provider: {url: '', userAgent: '', client: '', version: '', secret: ''}}, PROVIDER)}, 'Restablecer') : '',
+          const prUrl = input('prUrl', '', {placeholder: 'https://…', inputMode: 'url'});
+          const prKey = input('prKey', '', {type: 'password', autocomplete: 'new-password', placeholder: 'API key'});
+          const nebula = providerType === 'nebula';
+          root.append(card('Añadir proveedor', 'Añadir otro del mismo tipo sustituye al anterior.',
+            el('label', {}, 'Tipo'),
+            select([['nebula', 'Nebula'], ['reborn', 'Reborn']], providerType, v => { providerType = v; render(last); }),
+            el('label', {}, 'Dirección (https)'), prUrl,
+            ...(nebula ? [] : [el('label', {}, 'Clave API'), prKey]),
+            el('button', {id: 'add-provider', onclick: () => {
+              if (!prUrl.value.trim()) return;
+              if (nebula) save({catalog: {importUrl: prUrl.value}}, ['prUrl'], 'Añadiendo…');
+              else save({reborn: {url: prUrl.value, key: prKey.value.trim(), enabled: true, nebula: rb.nebula}}, ['prUrl', 'prKey']);
+            }}, 'Añadir proveedor'),
           ));
 
           root.append(card('Proveedores de contenido', 'Los servicios que desbloquean los enlaces para reproducirlos.', ...doc.debrid.flatMap(d => {
@@ -143,14 +151,6 @@ object RemotePage {
             ];
           })));
 
-          const rb = doc.reborn;
-          const rbUrl = input('rbUrl', rb.url, {type:'url', placeholder:'HTTPS'});
-          const rbKey = input('rbKey','',{type:'password', autocomplete:'new-password', placeholder:rb.hasKey ? '(sin cambios)' : 'API key'});
-          const rbOn = el('input', {type:'checkbox', checked:rb.enabled});
-          const nbOn = el('input', {type:'checkbox', checked:rb.nebula});
-          root.append(card('Catálogos', 'Si cambias la URL, introduce la nueva clave.',
-            el('label',{}, nbOn, 'Nebula'), el('label',{}, rbOn, 'Reborn'), rbUrl, rbKey,
-            el('button',{onclick:()=>save({reborn:{url:rbUrl.value,key:rbKey.value,enabled:rbOn.checked,nebula:nbOn.checked}},['rbUrl','rbKey'])},'Guardar')));
           const servers = doc.usenet;
           const forms = el('div', {});
           const total = input('usenetLimit',doc.usenetLimit,{type:'number', min:1, max:50});
@@ -243,8 +243,6 @@ object RemotePage {
           const back = focused && document.getElementById(focused);
           if (back && back.tagName === 'INPUT') { back.focus(); back.setSelectionRange(back.value.length, back.value.length); }
         }
-
-        const PROVIDER = ['url', 'agent', 'client', 'version', 'secret'];
 
         // fields: the text boxes this saves. What is typed in them meanwhile is newer, so it stays.
         function save(partial, fields = [], busyText) {

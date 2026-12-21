@@ -103,14 +103,16 @@ untrusted input (`HomeRows.requested`).
 ## Nebula resolver
 `nebula://<id>` → `GET <base>/api/v1/public/resolve/<id>` (no system proxy) → `{url, filename}` or `{error|status}`.
 The original posed as the official Kodi addon (its User-Agent, `X-Nebula-Client: kodi`, `X-Nebula-Version`, and an
-HMAC secret taken from the addon). trvl does **not** ship that identity: `ResolverConfig` (URL, User-Agent, client and
-version headers, HMAC secret) is user configuration, **empty by default**; blank fields send trvl's own User-Agent and
-no extra headers or signature. Never hardcode another client's identity or secret.
+HMAC secret taken from the addon). trvl does **not** ship that identity: the address and optional
+HMAC secret come from the Nebula provider the user adds, **empty by default**, and the identity (User-Agent, client and
+version headers) is trvl's own, worked out from the running version (`Playback.resolverConfig`), never stored or
+editable. Never hardcode another client's identity or secret.
 - Signature when a secret is set: `X-Nebula-Ts` (epoch seconds), `X-Nebula-Sig` = hex(HMAC-SHA256(secret, "<ts>:<id>")).
 - The id must be `[A-Za-z0-9._~-]` (it goes into the path). Errors: `ResolveError` (404 not available, 429 rate
   limited, 401/403 rejected…) plus the server's own message for the UI.
 - The resolved URL may be http: only the player accepts it.
-- Settings UI and the Keystore-sealed secret come with the Settings screen.
+- Settings → Catalog is provider-agnostic: a list of providers and one "Add provider" form (type Nebula: address; type
+  Reborn: address and key). Neither the resolver's address nor its secret has a field of its own.
 
 ## Player (decided, built after the UI round)
 - Starts from Replayer's player (PlayScreen, controls, info panel, tracks, subtitle style, resume points), with an

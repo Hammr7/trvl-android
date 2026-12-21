@@ -21,9 +21,9 @@ import javax.crypto.spec.GCMParameterSpec
  * Account secrets (debrid API keys, one per [Debrid] provider), stored encrypted with an AES-GCM key that never leaves the Android
  * Keystore. Write-only from the UI: it can tell whether a key is set, never show it. Same scheme as Replayer.
  */
-/** What the Nebula resolver needs to know. [SECRET] is write-only in the UI; the rest can be shown. */
+/** What a Nebula provider brings to play its links, set by adding it (ConfigImporter). Sealed; never shown. */
 enum class ProviderField(val pref: String) {
-    URL("provider_url"), USER_AGENT("provider_user_agent"), CLIENT("provider_client"), VERSION("provider_version"), SECRET("provider_secret"),
+    URL("provider_url"), SECRET("provider_secret"),
 }
 
 class Secrets(private val prefs: SharedPreferences) {
@@ -94,15 +94,11 @@ class Secrets(private val prefs: SharedPreferences) {
         tmdbConfigured.value = k.isNotEmpty()
     }
 
-    /** The catalog provider's settings, sealed like the keys. Observable through [providerRevision]. */
-    val providerRevision = androidx.compose.runtime.mutableIntStateOf(0)
-
     fun provider(f: ProviderField): String? = prefs.getString(f.pref, null)?.let { runCatching { decrypt(it) }.getOrNull() }?.takeIf { it.isNotBlank() }
 
     fun setProvider(f: ProviderField, value: String?) {
         val v = value?.trim().orEmpty()
         prefs.edit { if (v.isEmpty()) remove(f.pref) else putString(f.pref, encrypt(v)) }
-        providerRevision.intValue++
     }
 
     /** Saves [key]; null or blank removes it. */

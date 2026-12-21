@@ -23,7 +23,7 @@ class RemoteRequestTest {
 
     @Test
     fun sectionsMustBeObjects() {
-        assertThrows(SettingsRejected::class.java) { parseSettings("""{"provider": "x"}""") }
+        assertThrows(SettingsRejected::class.java) { parseSettings("""{"catalog": "x"}""") }
         assertThrows(SettingsRejected::class.java) { parseSettings(null) }
         assertEquals("ñ", parseSettings("""{"tmdb": {"key": "ñ"}}""").getJSONObject("tmdb").getString("key"))
     }

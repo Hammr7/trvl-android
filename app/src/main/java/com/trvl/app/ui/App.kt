@@ -212,12 +212,12 @@ private fun Modifier.hidden(): Modifier = graphicsLayer { alpha = 0f }
     .clearAndSetSemantics { }
 
 /** Stand-in for a screen not built yet. */
-/** No catalog to show: still downloading one, or none imported yet (nothing is built in), which says where to import it. */
+/** No catalog to show: still downloading one, or no provider on (nothing is built in), which says where to add it. */
 @Composable
 private fun NoCatalogYet(loading: String? = null) {
     val prefs = LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
-    if (prefs.catalogBoot == null) EmptyView(stringResource(if (isTv()) R.string.catalog_not_configured_tv else R.string.catalog_not_configured))
+    if (prefs.catalogBoot == null || !com.trvl.app.data.Playback.secrets.nebulaEnabled) EmptyView(stringResource(if (isTv()) R.string.catalog_not_configured_tv else R.string.catalog_not_configured))
     else if (loading != null) LoadingView(loading) else LoadingView()
 }
 

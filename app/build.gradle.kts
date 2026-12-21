@@ -43,15 +43,13 @@ android {
     }
 
     // Debug only: resolver values for testing on your own devices, from local.properties (gitignored), e.g.
-    //   trvl.resolver.url=…   trvl.resolver.userAgent=…   trvl.resolver.client=…
-    //   trvl.resolver.version=…   trvl.resolver.secret=…
+    //   trvl.resolver.url=…   trvl.resolver.secret=…
     // Never committed and never in a release build, which keeps the resolver unconfigured until set in the app.
     val localProps = Properties().apply {
         rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
     }
     fun quoted(v: String) = "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-    val resolverKeys = listOf("url" to "RESOLVER_URL", "userAgent" to "RESOLVER_USER_AGENT", "client" to "RESOLVER_CLIENT",
-        "version" to "RESOLVER_VERSION", "secret" to "RESOLVER_SECRET")
+    val resolverKeys = listOf("url" to "RESOLVER_URL", "secret" to "RESOLVER_SECRET")
 
     buildTypes {
         debug {

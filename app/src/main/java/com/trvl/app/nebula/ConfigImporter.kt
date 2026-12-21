@@ -44,18 +44,23 @@ object ConfigImporter {
     }
 
     /**
-     * Saves an imported package: its catalog location, and the provider with trvl's own identity (never the
-     * addon's). Shared by Settings and the phone page so both import the same way.
+     * Saves an imported package, its catalog location and what plays its links, and turns the catalog on. Shared by
+     * Settings and the phone page so both import the same way.
      */
     fun install(config: ImportedNebulaConfig, prefs: com.trvl.app.data.UserPrefs) {
         val secrets = com.trvl.app.data.Playback.secrets
-        val version = com.trvl.app.BuildConfig.VERSION_NAME
         prefs.catalogBoot = config.boot
         secrets.setProvider(com.trvl.app.data.ProviderField.URL, config.resolverUrl)
-        secrets.setProvider(com.trvl.app.data.ProviderField.USER_AGENT, "trvl-android/$version")
-        secrets.setProvider(com.trvl.app.data.ProviderField.CLIENT, "trvl")
-        secrets.setProvider(com.trvl.app.data.ProviderField.VERSION, version)
         secrets.setProvider(com.trvl.app.data.ProviderField.SECRET, config.resolverSecret)
+        secrets.setCatalogs(secrets.rebornUrl, "", secrets.rebornEnabled, nebula = true)
+    }
+
+    /** Forgets the provider. The downloaded catalog stays on disk, off, so adding it again only fetches what changed. */
+    fun remove(prefs: com.trvl.app.data.UserPrefs) {
+        val secrets = com.trvl.app.data.Playback.secrets
+        prefs.catalogBoot = null
+        com.trvl.app.data.ProviderField.entries.forEach { secrets.setProvider(it, null) }
+        secrets.setCatalogs(secrets.rebornUrl, "", secrets.rebornEnabled, nebula = false)
     }
 
     fun parseZip(archive: ByteArray): ImportedNebulaConfig {

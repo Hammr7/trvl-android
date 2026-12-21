@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import com.trvl.app.R
 import com.trvl.app.catalog.Quality
 import com.trvl.app.data.Playback
-import com.trvl.app.data.ProviderField
 import com.trvl.app.debrid.Debrid
 import com.trvl.app.usenet.ServerRole
 import com.trvl.app.usenet.UsenetAccount
@@ -82,8 +81,7 @@ fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore) {
     val pages = buildList {
         // On TV, typing the other fields with a remote is painful: offer the phone shortcut before anything else.
         if (tv) add(SettingsPage(stringResource(R.string.remote_configure)) { RemoteConfigSection() })
-        // One tab: where the catalog comes from and what plays its links are set up together.
-        add(SettingsPage(stringResource(R.string.catalog)) { CatalogSection(catalog); CatalogSources(catalog); ProviderSection() })
+        add(SettingsPage(stringResource(R.string.catalog)) { CatalogSection(catalog); AddProviderSection(catalog) })
         add(SettingsPage(stringResource(R.string.content_providers)) {
             Debrid.entries.forEach { DebridSection(it) }
             UsenetSection()
@@ -297,60 +295,49 @@ private fun RemoteConfigSection() {
     if (open) RemoteConfigDialog(onDismiss = { open = false })
 }
 
-/** The local catalog: check for a newer one now instead of waiting for the next start, and the daily background update. */
+/** The catalogs a provider can bring; the app shows all the enabled ones as one. */
+private enum class ProviderType(val label: String) { NEBULA("Nebula"), REBORN("Reborn") }
+
+/** The catalog providers added so far, each with its switch and its removal, and the updates of a downloaded catalog. */
 @Composable
 private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore) {
     val busy = catalog.syncing.value != null
+    val secrets = Playback.secrets
     val prefs = LocalPrefs.current
+    @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val importDoneText = stringResource(R.string.catalog_import_done)
-    val importSyncFailedText = stringResource(R.string.catalog_import_sync_failed)
-    val importFailedTemplate = stringResource(R.string.catalog_import_failed)
-    var packageUrl by remember { mutableStateOf("") }
-    var importing by remember { mutableStateOf(false) }
-    var importMessage by remember { mutableStateOf<String?>(null) }
-    var importFailed by remember { mutableStateOf(false) }
+    val boot = prefs.catalogBoot
+    val rebornUrl = secrets.rebornUrl
     SettingsSection(stringResource(R.string.catalog), stringResource(R.string.catalog_help)) {
-        Text(stringResource(R.string.catalog_import_help), color = Tokens.textSecondary)
-        TextInput(
-            packageUrl,
-            { packageUrl = it; importMessage = null },
-            stringResource(R.string.catalog_import_url),
-            Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-        )
-        TvButton(
-            onClick = {
-                scope.launch {
-                    importing = true
-                    importMessage = null
-                    try {
-                        val imported = withContext(Dispatchers.IO) { ConfigImporter.download(packageUrl) }
-                        ConfigImporter.install(imported, prefs)
-                        val synced = catalog.refresh(imported.boot).await()
-                        importFailed = !synced
-                        importMessage = if (synced) importDoneText else importSyncFailedText
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        importFailed = true
-                        importMessage = String.format(importFailedTemplate, e.message ?: e.javaClass.simpleName)
-                    } finally {
-                        importing = false
-                    }
+        if (boot == null && rebornUrl.isEmpty()) Text(stringResource(R.string.provider_none), color = Tokens.textSecondary)
+        if (boot != null) SettingRow(ProviderType.NEBULA.label, stringResource(R.string.provider_nebula_stored)) {
+            Chips {
+                SelectChip(stringResource(R.string.provider_enabled), secrets.nebulaEnabled, {
+                    secrets.setCatalogs(rebornUrl, "", secrets.rebornEnabled, !secrets.nebulaEnabled)
+                    catalog.reload()
+                })
+                TvButton(onClick = { catalog.refresh(boot) }, enabled = !busy) {
+                    Text(stringResource(if (busy) R.string.catalog_updating else R.string.catalog_update))
                 }
-            },
-            enabled = !importing && !busy && packageUrl.isNotBlank(),
-        ) {
-            Text(stringResource(if (importing) R.string.catalog_importing else R.string.catalog_import_button))
+                TvOutlinedButton(onClick = { ConfigImporter.remove(prefs); catalog.reload() }, enabled = !busy) {
+                    Text(stringResource(R.string.remove))
+                }
+            }
         }
-        importMessage?.let { Text(it, color = if (importFailed) MaterialTheme.colorScheme.error else Tokens.textSecondary) }
-        val boot = prefs.catalogBoot
-        TvButton(onClick = { boot?.let { catalog.refresh(it) } }, enabled = !busy && boot != null) {
-            Text(stringResource(if (busy) R.string.catalog_updating else R.string.catalog_update))
+        if (rebornUrl.isNotEmpty()) SettingRow(ProviderType.REBORN.label, rebornUrl) {
+            Chips {
+                SelectChip(stringResource(R.string.provider_enabled), secrets.rebornEnabled, {
+                    if (secrets.validCatalogs(rebornUrl, "", !secrets.rebornEnabled)) {
+                        secrets.setCatalogs(rebornUrl, "", !secrets.rebornEnabled, secrets.nebulaEnabled)
+                        catalog.reload()
+                    }
+                })
+                TvOutlinedButton(onClick = { secrets.setCatalogs("", "", false, secrets.nebulaEnabled); catalog.reload() }) {
+                    Text(stringResource(R.string.remove))
+                }
+            }
         }
-        SettingRow(stringResource(R.string.catalog_background), stringResource(R.string.catalog_background_help)) {
+        if (boot != null) SettingRow(stringResource(R.string.catalog_background), stringResource(R.string.catalog_background_help)) {
             Chips {
                 SelectChip(stringResource(R.string.catalog_background_on), prefs.backgroundSync, {
                     prefs.backgroundSync = !prefs.backgroundSync
@@ -358,6 +345,87 @@ private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore) {
                 })
             }
         }
+    }
+}
+
+/** One form for every type of provider: its address, and a write-only key where the type has one. */
+@Composable
+private fun AddProviderSection(catalog: com.trvl.app.data.CatalogStore) {
+    val busy = catalog.syncing.value != null
+    val secrets = Playback.secrets
+    val prefs = LocalPrefs.current
+    val scope = rememberCoroutineScope()
+    val doneText = stringResource(R.string.provider_added)
+    val syncFailedText = stringResource(R.string.provider_added_sync_failed)
+    val failedTemplate = stringResource(R.string.provider_add_failed)
+    var type by remember { mutableStateOf(ProviderType.NEBULA) }
+    var url by remember { mutableStateOf("") }
+    var key by remember { mutableStateOf("") }
+    var adding by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    val base = url.trim().trimEnd('/')
+
+    fun added() {
+        url = ""
+        key = ""
+        failed = false
+        message = doneText
+    }
+
+    fun addNebula() = scope.launch {
+        adding = true
+        message = null
+        try {
+            val imported = withContext(Dispatchers.IO) { ConfigImporter.download(url) }
+            ConfigImporter.install(imported, prefs)
+            val synced = catalog.refresh(imported.boot).await()
+            added()
+            if (!synced) {
+                failed = true
+                message = syncFailedText
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed = true
+            message = String.format(failedTemplate, e.message ?: e.javaClass.simpleName)
+        } finally {
+            adding = false
+        }
+    }
+
+    SettingsSection(stringResource(R.string.provider_add), stringResource(R.string.provider_add_help)) {
+        SettingRow(stringResource(R.string.provider_type)) {
+            Chips {
+                ProviderType.entries.forEach { t ->
+                    SelectChip(t.label, type == t, { if (!adding) { type = t; message = null } })
+                }
+            }
+        }
+        TextInput(url, { url = it; message = null }, stringResource(R.string.provider_url), Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+        if (type == ProviderType.REBORN) TextInput(
+            key, { key = it; message = null }, stringResource(R.string.provider_key), Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(),
+        )
+        TvButton(
+            onClick = {
+                when (type) {
+                    ProviderType.NEBULA -> addNebula()
+                    ProviderType.REBORN -> {
+                        secrets.setCatalogs(base, key.trim(), true, secrets.nebulaEnabled)
+                        catalog.reload()
+                        added()
+                    }
+                }
+            },
+            enabled = when (type) {
+                ProviderType.NEBULA -> !adding && !busy && url.isNotBlank()
+                ProviderType.REBORN -> secrets.validCatalogs(base, key.trim(), true)
+            },
+        ) { Text(stringResource(if (adding) R.string.provider_adding else R.string.provider_add)) }
+        message?.let { Text(it, color = if (failed) MaterialTheme.colorScheme.error else Tokens.textSecondary) }
     }
 }
 
@@ -382,71 +450,6 @@ private fun LanguageSection() {
                 }
             }
         }
-    }
-}
-
-/**
- * The catalog provider (the Nebula API that turns catalog links into files): address and the identity it expects. Saved
- * values sit sealed by the Keystore and win over the build's own; the secret is write-only. https only: TLS stays on.
- */
-@Composable
-private fun ProviderSection() {
-    val secrets = Playback.secrets
-    @Suppress("UNUSED_VARIABLE") val rev = secrets.providerRevision.intValue
-    val current = Playback.resolverConfig()
-    var url by remember(rev) { mutableStateOf(current.baseUrl) }
-    var agent by remember(rev) { mutableStateOf(current.userAgent) }
-    var client by remember(rev) { mutableStateOf(current.client) }
-    var version by remember(rev) { mutableStateOf(current.version) }
-    var secret by remember(rev) { mutableStateOf("") }
-    val secretSet = current.secret.isNotBlank()
-    SettingsSection(stringResource(R.string.provider), stringResource(R.string.provider_help)) {
-        Text(
-            stringResource(if (current.isConfigured) R.string.provider_configured else R.string.provider_missing),
-            color = Tokens.textSecondary,
-        )
-        TextInput(url, { url = it }, stringResource(R.string.provider_url), Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-        val urlOk = url.isBlank() || url.trim().startsWith("https://")
-        if (!urlOk) Text(stringResource(R.string.provider_https), color = MaterialTheme.colorScheme.error)
-        TextInput(agent, { agent = it }, stringResource(R.string.provider_user_agent), Modifier.fillMaxWidth())
-        TextInput(client, { client = it }, stringResource(R.string.provider_client), Modifier.fillMaxWidth())
-        TextInput(version, { version = it }, stringResource(R.string.provider_version), Modifier.fillMaxWidth())
-        if (secretSet && secret.isEmpty()) Text(stringResource(R.string.provider_secret_saved), color = Tokens.textSecondary)
-        TextInput(
-            secret, { secret = it }, stringResource(R.string.provider_secret), Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s2)) {
-            TvButton(onClick = {
-                secrets.setProvider(ProviderField.URL, url); secrets.setProvider(ProviderField.USER_AGENT, agent)
-                secrets.setProvider(ProviderField.CLIENT, client); secrets.setProvider(ProviderField.VERSION, version)
-                if (secret.isNotBlank()) secrets.setProvider(ProviderField.SECRET, secret)
-            }, enabled = urlOk) { Text(stringResource(R.string.save)) }
-            TvOutlinedButton(onClick = { ProviderField.entries.forEach { secrets.setProvider(it, null) } }) { Text(stringResource(R.string.provider_reset)) }
-        }
-    }
-}
-
-/** Which catalogs are on, and Reborn's address and write-only key. */
-@Composable
-private fun CatalogSources(catalog: com.trvl.app.data.CatalogStore) {
-    val s = Playback.secrets
-    var url by remember(s.rebornUrl) { mutableStateOf(s.rebornUrl) }
-    var key by remember { mutableStateOf("") }
-    var enabled by remember(s.rebornEnabled) { mutableStateOf(s.rebornEnabled) }
-    var nebula by remember(s.nebulaEnabled) { mutableStateOf(s.nebulaEnabled) }
-    val base = url.trim().trimEnd('/')
-    SettingsSection("Reborn", stringResource(R.string.reborn_help)) {
-        Chips {
-            SelectChip("Nebula", nebula, { nebula = !nebula })
-            SelectChip("Reborn", enabled, { enabled = !enabled })
-        }
-        TextInput(url, { url = it }, stringResource(R.string.reborn_url), Modifier.fillMaxWidth())
-        TextInput(key, { key = it }, if (s.hasRebornKey() && base == s.rebornUrl) stringResource(R.string.reborn_key_keep) else stringResource(R.string.reborn_key),
-            Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            visualTransformation = PasswordVisualTransformation())
-        TvButton(onClick = { s.setCatalogs(base, key, enabled, nebula); key = ""; catalog.reload() },
-            enabled = s.validCatalogs(base, key, enabled)) { Text(stringResource(R.string.save)) }
     }
 }
 
