@@ -13,7 +13,7 @@ This temporary checklist covers the work between 0.1.7 and 0.2.0. Remove it afte
 ## Repository snapshot at e69345d
 
 Last release: 0.1.7 (`v0.1.7`, versionCode 8). Everything since then is on `main`, unreleased, untagged and **not
-pushed**. The version number is still 0.1.7.
+pushed**. The version is 0.2.0-beta1 (versionCode 9), a public beta without Trakt; 0.2.0 needs a higher versionCode.
 
 | Branch | Worktree | State |
 |---|---|---|
@@ -58,7 +58,7 @@ On emulators:
 | MediaSession title | Published on both devices |
 | TV: Settings → Playback | New options shown, 24p off |
 | First launch with only the site's address in `trvl.catalog.zip` | Catalog imported |
-| TV, release-speed build (R8, `-Ptrvl.perf=true`) | Starts and plays on ExoPlayer; MPV and Dolby Vision not tried on it |
+| TV, release-speed build (R8, `-Ptrvl.perf=true`) | Starts and plays on ExoPlayer; MPV plays on the phone; Dolby Vision conversion not tried on it |
 
 On the Streamer, with an earlier merged build: a Dolby Vision profile 7 file is converted and plays with picture. Which
 HDR mode the TV entered was not checked.
@@ -97,7 +97,7 @@ press only leaves that mode.
    - styled subtitles; next-episode autoplay on both engines
    - every new option from the phone page
    - pressing Back while MPV is still connecting on a slow network (must not freeze)
-   - MPV and the Dolby Vision conversion on the release build (R8 with JNI and reflection)
+   - the Dolby Vision conversion on the release build (R8 with JNI)
 5. Test on a real TV; the emulators can't do these:
    - 24p: right mode, no judder, length of the black screen, passthrough audio after the switch, restore on exit
    - HDR10, HLG and Dolby Vision output; Dolby and DTS passthrough on both engines
@@ -107,7 +107,6 @@ press only leaves that mode.
    too.
 
 ## Known issues
-- On TV the translucent info panel covers the title.
 - `MpvStream` reads a private field of libmpv-android 1.1.0: re-check it on every update of that library.
 - With 24p on, a file without a catalog frame rate is probed first, which delays its start.
 
