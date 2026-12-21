@@ -143,12 +143,14 @@ private fun TabbedSettings(pages: List<SettingsPage>, bottom: androidx.compose.u
     Column(Modifier.fillMaxHeight().fillMaxWidth().padding(bottom = bottom)) {
         LazyRow(
             Modifier.fillMaxWidth().padding(bottom = Tokens.s2),
+            // The content's own `s1`: with `contentStartTv` it makes the rail margin, as in the poster grids.
+            contentPadding = PaddingValues(horizontal = Tokens.s1),
             horizontalArrangement = Arrangement.spacedBy(Tokens.s1),
         ) {
             itemsIndexed(pages) { i, p -> SelectChip(p.title, selected == i, { selected = i }) }
         }
         Column(
-            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Tokens.s1),
             verticalArrangement = Arrangement.spacedBy(Tokens.s3),
         ) { Box(Modifier.widthIn(max = 720.dp)) { Column(verticalArrangement = Arrangement.spacedBy(Tokens.s3)) { pages[selected].content() } } }
     }

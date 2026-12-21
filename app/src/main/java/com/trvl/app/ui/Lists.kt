@@ -94,7 +94,7 @@ fun SearchScreen(repo: CatalogRepository, nav: Navigator) {
         Column(Modifier.fillMaxWidth().fadeBar().padding(start = LocalContentStart.current, end = LocalContentEnd.current, top = LocalStatusInset.current, bottom = Tokens.s4)) {
         OutlinedTextField(
             field0, { field0 = it },
-            Modifier.fillMaxWidth().padding(horizontal = if (isTv()) 0.dp else Tokens.s2).focusRequester(field).onPreviewKeyEvent { e ->
+            Modifier.fillMaxWidth().padding(horizontal = if (isTv()) Tokens.s1 else Tokens.s2).focusRequester(field).onPreviewKeyEvent { e ->
                 // Down leaves the box for the filters (if shown) or the results, even while the keyboard is up.
                 if (e.type != KeyEventType.KeyDown) false
                 else if (e.key == Key.DirectionDown) { if (hasFilters) runCatching { firstFilter.requestFocus() } else toResults(); true }
@@ -112,7 +112,7 @@ fun SearchScreen(repo: CatalogRepository, nav: Navigator) {
         if (hasFilters) {
             androidx.compose.foundation.lazy.LazyRow(
                 Modifier.fillMaxWidth().height(SEARCH_FILTERS_HEIGHT).padding(top = Tokens.s1)
-                    .padding(horizontal = if (isTv()) 0.dp else Tokens.s2)
+                    .padding(horizontal = if (isTv()) Tokens.s1 else Tokens.s2)
                     .onPreviewKeyEvent { e ->
                         e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown && toResults().let { true }
                     },

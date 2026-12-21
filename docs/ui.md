@@ -84,8 +84,9 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 ## TV
 - The whole interface is drawn at `Tokens.TV_SCALE` (0.9) through `LocalDensity`; type is `TvTypography` (LG's scale / 2).
 - Overscan: `overscanH` 48 dp / `overscanV` 27 dp. One margin, `railMarginTv`, from the screen edge to the rail, from
-  the rail to the content and from the content to the right edge (`contentStartTv`, `Modifier.tvEndMargins()`); Home's
-  backdrop and rows run under the rail and to the right edge. Tabs in `backdropTabs` sit over `HomeBackdrop` (dim 0.5,
+  the rail to the content and from the content to the right edge (`contentStartTv`, `Modifier.tvEndMargins()`). Both leave
+  out `s1`, which every screen adds itself (room for the focus glow): cards, chips and fields all start on the posters'
+  line. Home's backdrop and rows run under the rail and to the right edge. Tabs in `backdropTabs` sit over `HomeBackdrop` (dim 0.5,
   Home 0), the others over `screenGlow`.
 - Title page: a fixed details column on the left (`titleInfoWidthTv`), sources and season chips on the right.
 - Player controls mirror the LG app's (`player/PlayerControls.kt`); keys reach the player through `PlayerKeys`.
