@@ -100,7 +100,16 @@ private val SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.5f, 0.75f)
 private class TrackChoice(val label: String, val group: Tracks.Group?, val index: Int, val selected: Boolean, val supported: Boolean = true, val note: String? = null) {
     /** The id saved per release: for MKV the file's TrackNumber, as the LG app reads it. */
     fun trackId(): String? = group?.getTrackFormat(index)?.id
+
+    /** What the next episodes are matched by. Files often say "forced" only in the track's name. */
+    fun traits(): com.trvl.app.data.TrackTraits? = group?.getTrackFormat(index)?.let { f ->
+        val label = f.label?.takeIf { it.isNotBlank() }
+        val forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0 || label?.contains(FORCED_LABEL) == true
+        com.trvl.app.data.TrackTraits(f.language?.takeIf { it.isNotBlank() && it != C.LANGUAGE_UNDETERMINED }, label, forced)
+    }
 }
+
+private val FORCED_LABEL = Regex("forced|forzad", RegexOption.IGNORE_CASE)
 
 private enum class Menu { AUDIO, SUBTITLES, STYLE }
 
@@ -129,7 +138,10 @@ fun PlayerControls(
     onCycleBoost: () -> Unit = {},
     /** The audio and subtitles last picked for this release, restored once tracks are known. */
     savedTracks: com.trvl.app.data.TrackPick? = null,
-    onTracksPicked: (audio: String?, subtitle: String?) -> Unit = { _, _ -> },
+    /** The series' last choice, for what [savedTracks] doesn't say. */
+    seriesTracks: com.trvl.app.data.SeriesTracks? = null,
+    /** Exactly one id per call ("off" for no subtitles); traits are null for "off". */
+    onTracksPicked: (audio: String?, subtitle: String?, traits: com.trvl.app.data.TrackTraits?) -> Unit = { _, _, _ -> },
     /** Subtitle delay in ms (> 0 shows them later), set from the subtitles menu. */
     subtitleDelayMs: Int = 0,
     onSubtitleDelay: (Int) -> Unit = {},
@@ -168,13 +180,24 @@ fun PlayerControls(
     LaunchedEffect(tracks) {
         if (restored || tracks.groups.isEmpty()) return@LaunchedEffect
         restored = true
-        val savedAudio = savedTracks?.let { saved -> audioChoices(tracks).firstOrNull { it.trackId() == saved.audio } }
+        val audios = audioChoices(tracks)
+        val savedAudio = savedTracks?.audio?.let { id -> audios.firstOrNull { it.trackId() == id } }
         if (savedAudio != null) select(player, C.TRACK_TYPE_AUDIO, savedAudio)
-        else preferBitstream(audioChoices(tracks), bitstreams)?.let { select(player, C.TRACK_TYPE_AUDIO, it) }
-        val saved = savedTracks ?: return@LaunchedEffect
+        else {
+            val series = seriesTracks?.audio?.let { alike(it, audios.filter { c -> c.supported }) }
+            // The very track picked before stays as picked; another in its language may still give way to a bitstream.
+            val exact = series != null && series.traits()?.label == seriesTracks.audio.label
+            val pick = if (exact) series else (series ?: audios.firstOrNull { it.selected })?.let { preferBitstream(audios, it, bitstreams) } ?: series
+            pick?.let { select(player, C.TRACK_TYPE_AUDIO, it) }
+        }
         val subs = subtitleChoices(tracks, offLabel = "", forced = "")
-        (if (saved.subtitle == "off") subs.firstOrNull { it.group == null } else subs.firstOrNull { it.trackId() == saved.subtitle })
-            ?.let { select(player, C.TRACK_TYPE_TEXT, it) }
+        val off = savedTracks?.subtitle == "off" || (savedTracks?.subtitle == null && seriesTracks?.subtitleOff == true)
+        val sub = when {
+            off -> subs.firstOrNull { it.group == null }
+            savedTracks?.subtitle != null -> subs.firstOrNull { it.trackId() == savedTracks.subtitle }
+            else -> seriesTracks?.subtitle?.let { alike(it, subs) }
+        }
+        sub?.let { select(player, C.TRACK_TYPE_TEXT, it) }
     }
     // Only while shown: hidden, the time and bar would recompose four times a second for nothing.
     LaunchedEffect(player, visible) {
@@ -429,7 +452,7 @@ fun PlayerControls(
                 ) { c ->
                     select(player, if (m == Menu.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT, c)
                     val id = if (c.group == null) "off" else c.trackId()
-                    if (m == Menu.AUDIO) onTracksPicked(id, null) else onTracksPicked(null, id)
+                    if (m == Menu.AUDIO) onTracksPicked(id, null, c.traits()) else onTracksPicked(null, id, c.traits())
                     menu = null
                 }
             }
@@ -637,12 +660,17 @@ private fun DelayRow(delayMs: Int, onChange: (Int) -> Unit) {
     }
 }
 
+/** The track of this file that matches a series' choice ([com.trvl.app.data.matchTrack]). */
+private fun alike(wanted: com.trvl.app.data.TrackTraits, choices: List<TrackChoice>): TrackChoice? {
+    val real = choices.filter { it.group != null }
+    return com.trvl.app.data.matchTrack(wanted, real.map { it.traits()!! })?.let { real[it] }
+}
+
 /**
  * Decided: when the picked track would be decoded on this device (TrueHD, DTS on the Streamer), prefer one in the
  * same language that goes out untouched, Atmos (E-AC-3 JOC) first, so the receiver gets Atmos. Null: keep the pick.
  */
-private fun preferBitstream(choices: List<TrackChoice>, bitstreams: (androidx.media3.common.Format) -> Boolean): TrackChoice? {
-    val picked = choices.firstOrNull { it.selected } ?: return null
+private fun preferBitstream(choices: List<TrackChoice>, picked: TrackChoice, bitstreams: (androidx.media3.common.Format) -> Boolean): TrackChoice? {
     val pf = picked.group!!.getTrackFormat(picked.index)
     if (bitstreams(pf)) return null
     return choices

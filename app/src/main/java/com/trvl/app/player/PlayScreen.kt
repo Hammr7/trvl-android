@@ -247,6 +247,8 @@ private fun EnginePlayer(
     var everReady by remember { mutableStateOf(false) }
     var current by remember { mutableStateOf(first) }
     val savedTracks = remember { library.tracksFor(req.uri) }
+    val series = req.season != null
+    val seriesTracks = remember { if (series) library.seriesTracksFor(req.card.tmdbId) else null }
     var subtitleDelayMs by remember { mutableIntStateOf(savedTracks?.subtitleDelayMs ?: 0) }
     val assFileStyle = com.trvl.app.ui.LocalPrefs.current.assFileStyle
     val dvConvert = com.trvl.app.ui.LocalPrefs.current.dolbyVisionConvert
@@ -438,9 +440,15 @@ private fun EnginePlayer(
             boostAvailable = engine.boostable && boostAvailable(engine.outputBitstream, booster.working),
             onCycleBoost = { userPrefs.volumeBoost = nextBoost(boost) },
             savedTracks = savedTracks,
+            seriesTracks = seriesTracks,
             subtitleDelayMs = subtitleDelayMs,
             onSubtitleDelay = { subtitleDelayMs = it; library.saveTracks(req.uri, subtitleDelayMs = it) },
-            onTracksPicked = { a, s -> library.saveTracks(req.uri, a, s) },
+            onTracksPicked = { a, s, traits ->
+                library.saveTracks(req.uri, a, s)
+                if (series) library.saveSeriesTracks(req.card.tmdbId) {
+                    if (a != null) it.copy(audio = traits) else it.copy(subtitle = traits, subtitleOff = traits == null)
+                }
+            },
             bitstreams = engine::bitstreams,
             audioNote = { f, supported, selected -> engine.audioNote(context, f, supported, selected) },
         )

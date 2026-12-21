@@ -29,6 +29,22 @@ data class Watching(val key: String, val playing: Playing, val point: ResumePoin
 /** A file's audio and subtitle choice: track ids, subtitle "off" for none; [subtitleDelayMs] > 0 shows them later. */
 data class TrackPick(val audio: String?, val subtitle: String?, val subtitleDelayMs: Int = 0)
 
+/** What makes a track the same one in another file, where its id differs. Label and language as the file gives them. */
+data class TrackTraits(val language: String?, val label: String?, val forced: Boolean = false)
+
+/** A series' last audio and subtitle choice, for the episodes without their own [TrackPick]. */
+data class SeriesTracks(val audio: TrackTraits? = null, val subtitle: TrackTraits? = null, val subtitleOff: Boolean = false)
+
+/**
+ * The track of another episode that is the one [wanted]: same language and same forced state, the same label first,
+ * else the first. A track without a language only matches by label. Null: nothing like it, keep the defaults.
+ */
+fun matchTrack(wanted: TrackTraits, tracks: List<TrackTraits>): Int? {
+    val alike = tracks.indices.filter { tracks[it].language == wanted.language && tracks[it].forced == wanted.forced }
+    return alike.firstOrNull { wanted.label != null && tracks[it].label == wanted.label }
+        ?: alike.firstOrNull().takeIf { wanted.language != null }
+}
+
 /**
  * Resume points, watched marks, My List and track picks, on this device only. Adapted from Replayer's Library.
  * [persist] stores the JSON (SharedPreferences in the app, nothing in tests). Thread-safe; [revision] is
@@ -36,6 +52,7 @@ data class TrackPick(val audio: String?, val subtitle: String?, val subtitleDela
  */
 class Library(json: String?, private val persist: (String) -> Unit) {
     private val tracks = HashMap<String, Pair<TrackPick, Instant>>() // by file uri
+    private val seriesTracks = HashMap<Long, Pair<SeriesTracks, Instant>>() // by TMDB id
     private val resume = LinkedHashMap<String, Pair<ResumePoint, Instant>>()
     private val playing = HashMap<String, Playing>()
     private val watched = HashMap<String, Instant>()
@@ -143,6 +160,15 @@ class Library(json: String?, private val persist: (String) -> Unit) {
         save()
     }
 
+    @Synchronized fun seriesTracksFor(tmdbId: Long): SeriesTracks? = seriesTracks[tmdbId]?.first
+
+    @Synchronized
+    fun saveSeriesTracks(tmdbId: Long, change: (SeriesTracks) -> SeriesTracks) {
+        seriesTracks[tmdbId] = change(seriesTracks[tmdbId]?.first ?: SeriesTracks()) to Instant.now()
+        if (seriesTracks.size > MAX_TRACK_PICKS) seriesTracks.remove(seriesTracks.minBy { it.value.second }.key)
+        save()
+    }
+
     @Synchronized
     fun encode(): String = JSONObject()
         .put("resume", JSONObject().apply {
@@ -163,6 +189,16 @@ class Library(json: String?, private val persist: (String) -> Unit) {
                     v.first.audio?.let { put("audio", it) }
                     v.first.subtitle?.let { put("subtitle", it) }
                     if (v.first.subtitleDelayMs != 0) put("subtitleDelayMs", v.first.subtitleDelayMs)
+                    put("updated", v.second.toString())
+                })
+            }
+        })
+        .put("seriesTracks", JSONObject().apply {
+            seriesTracks.forEach { (k, v) ->
+                put(k.toString(), JSONObject().apply {
+                    v.first.audio?.let { put("audio", traitsToJson(it)) }
+                    v.first.subtitle?.let { put("subtitle", traitsToJson(it)) }
+                    if (v.first.subtitleOff) put("subtitleOff", true)
                     put("updated", v.second.toString())
                 })
             }
@@ -193,6 +229,14 @@ class Library(json: String?, private val persist: (String) -> Unit) {
                 if (audio != null || subtitle != null || delay != 0) tracks[k] = TrackPick(audio, subtitle, delay) to at
             }
         }
+        o.optJSONObject("seriesTracks")?.let { t ->
+            for (k in t.keys()) {
+                val id = k.toLongOrNull() ?: continue
+                val v = t.optJSONObject(k) ?: continue
+                val at = instant(v.optString("updated")) ?: continue
+                seriesTracks[id] = SeriesTracks(traitsFromJson(v.optJSONObject("audio")), traitsFromJson(v.optJSONObject("subtitle")), v.optBoolean("subtitleOff")) to at
+            }
+        }
         o.optJSONObject("watched")?.let { w -> for (k in w.keys()) instant(w.optString(k))?.let { watched[k] = it } }
         o.optJSONArray("myList")?.let { f ->
             for (i in 0 until f.length()) {
@@ -221,6 +265,15 @@ class Library(json: String?, private val persist: (String) -> Unit) {
         private fun instant(s: String) = runCatching { Instant.parse(s) }.getOrNull()
     }
 }
+
+private fun traitsToJson(t: TrackTraits) = JSONObject().apply {
+    t.language?.let { put("language", it) }
+    t.label?.let { put("label", it) }
+    if (t.forced) put("forced", true)
+}
+
+private fun traitsFromJson(o: JSONObject?): TrackTraits? =
+    o?.let { TrackTraits(it.optString("language").ifEmpty { null }, it.optString("label").ifEmpty { null }, it.optBoolean("forced")) }
 
 /**
  * The card as it was when saved, so My List and Continue watching show without the catalog. The catalog row id

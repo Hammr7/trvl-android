@@ -139,7 +139,9 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   and reads "Vol. passthrough"; if the device refuses the effect it reads "Vol. unavailable". Never shown as active when it can't act.
 
 - Subtitle delay: a row at the bottom of the player's subtitles menu (label and value, −/+ buttons in 100 ms steps,
-  Reset; ±30 s; `+0.3 s` = subtitles show later). Remembered per file with the track pick (`TrackPick`). Done by
+  Reset; ±30 s; `+0.3 s` = subtitles show later). Remembered per file with the track pick (`TrackPick`);
+  a series also remembers the last audio and subtitle pick (`SeriesTracks`: language, forced, label) for its other
+  episodes, never the delay. Done by
   `player/SubtitleDelay.kt`, which renders Media3's text renderer and libass's renderer at a shifted stream position
   (renderer time minus the stream offset): it covers every kind they handle (embedded and sideloaded text, SSA/ASS,
   bitmap PGS/DVB). On MPV, `sub-delay`. Within a second of the end it is

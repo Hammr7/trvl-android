@@ -101,4 +101,30 @@ class LibraryTest {
         assertTrue(lib("not json").myList().isEmpty())
         assertTrue(lib("""{"myList":[{"card":{"tmdbId":-1}}],"resume":{"m:1":{"updated":"x"}}}""").watching().isEmpty())
     }
+
+    @Test
+    fun aSeriesRemembersItsTracks() {
+        val l = lib()
+        l.saveSeriesTracks(7) { it.copy(audio = TrackTraits("ja", null)) }
+        l.saveSeriesTracks(7) { it.copy(subtitle = TrackTraits("es", "Completos")) }
+        assertEquals(SeriesTracks(TrackTraits("ja", null), TrackTraits("es", "Completos")), lib().seriesTracksFor(7))
+        l.saveSeriesTracks(7) { it.copy(subtitle = null, subtitleOff = true) }
+        assertEquals(SeriesTracks(TrackTraits("ja", null), null, true), lib().seriesTracksFor(7))
+        assertNull(l.seriesTracksFor(8))
+    }
+
+    @Test
+    fun tracksMatchAcrossEpisodes() {
+        val forced = TrackTraits("es", "Forzados", true)
+        val full = TrackTraits("es", "Completos")
+        val sdh = TrackTraits("es", "SDH")
+        val tracks = listOf(forced, full, sdh, TrackTraits("en", "Full"), TrackTraits(null, "Fansub"))
+        assertEquals("label first", 2, matchTrack(sdh, tracks))
+        assertEquals("else the language", 1, matchTrack(TrackTraits("es", "Otro"), tracks))
+        assertEquals("forced stays forced", 0, matchTrack(TrackTraits("es", null, true), tracks))
+        assertNull("never full for forced", matchTrack(TrackTraits("en", null, true), tracks))
+        assertNull("no such language", matchTrack(TrackTraits("fr", "Full"), tracks))
+        assertEquals("no language: by label", 4, matchTrack(TrackTraits(null, "Fansub"), tracks))
+        assertNull(matchTrack(TrackTraits(null, "Other"), tracks))
+    }
 }
