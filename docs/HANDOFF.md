@@ -12,8 +12,8 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-21)
 
-Last release: 0.2.1 (`v0.2.1`, versionCode 10), published and marked Latest, without Trakt. `main` is ahead of it,
-not pushed, with the version already at 0.3.0 (versionCode 11), waiting for the user's word to publish. Since 0.2.1:
+Last release: 0.3.0 (`v0.3.0`, versionCode 11), published and marked Latest, without Trakt. What it added
+since 0.2.1:
 - no on-screen Back in the TV player; picture format and volume boost as icons
 - subtitle style options as 3 rows of 2, shorter setting chips
 - TV home rows (`docs/ui.md`, TV home screen; Google TV hides them); the position is saved on leaving mid-video
