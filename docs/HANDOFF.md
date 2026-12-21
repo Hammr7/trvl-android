@@ -12,8 +12,9 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-21)
 
-Last release: 0.2.0 (`v0.2.0`, versionCode 9). `main` is at 0.2.1 (versionCode 10), without Trakt: **not tagged, not
-pushed**, installed on the user's TV to try.
+Last release: 0.2.1 (`v0.2.1`, versionCode 10), published and marked Latest, without Trakt. `main` is ahead of it:
+no on-screen Back in the TV player, subtitle style options as 3 rows of 2, shorter setting chips, and the TV home rows
+(`docs/ui.md`, TV home screen). A build of it is on the user's TV, still named 0.2.1. Not pushed.
 
 | Branch | Worktree | State |
 |---|---|---|
@@ -105,12 +106,20 @@ press only leaves that mode.
    - 24p without judder, length of the black screen, passthrough audio after the switch
    - the TV's own Dolby Vision badge, HDR10 and HLG; what a receiver reports for Dolby and DTS
    - boost by ear; MPV has no limiter, so 150 % may clip
-6. Playing on the TV from the phone, requested by the user, order still to be decided. Two ways, neither researched:
-   trvl on the phone telling trvl on the TV what to play, or Google Cast (check its receiver's formats, and whether
-   its closed-source library fits the GPL).
+6. Playing on the TV from the phone, requested by the user. Researched 2026-12-21, nothing built. Proposal: trvl on the
+   phone tells trvl on the TV what to play (title and `nebula://` id, never a link), over TLS with a pinned certificate
+   and pairing by QR. Every format the TV plays keeps working; trvl must be open on the TV. Not Google Cast: its web
+   player doesn't list MKV, DTS, TrueHD or Dolby Vision profile 7, Cast Connect only works for apps from the Play Store
+   (or registered test devices), and its closed libraries are doubtful in a GPL app.
 7. Bump, build, tag and push **only when the user asks**.
 
 ## Known issues
+- Phone page, found by reading the code on 2026-12-21, not fixed: it redraws after each save and during a sync, losing
+  what is being typed; changing the language closes its server; the provider secret can't be removed there; a request
+  has no size cap (only for someone holding the key); malformed JSON can put its text, secrets included, in logcat;
+  non-ASCII text is damaged; a failed import keeps saying "Importando…". Its certificate lives in memory, not the Keystore.
+- Android 17 blocks local network connections, incoming ones included, for apps targeting 37 without
+  `ACCESS_LOCAL_NETWORK`. trvl doesn't declare it, so Configure from phone probably fails there. To be tested.
 - `MpvStream` reads a private field of libmpv-android 1.1.0: re-check it on every update of that library.
 - With 24p on, a file without a catalog frame rate is probed first, which delays its start.
 
