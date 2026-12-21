@@ -148,6 +148,14 @@ object Tokens {
     val heroTitleMinTv = 30.sp
     /** Title page: the clearlogo above the poster (never over its artwork), a fixed band so it doesn't crowd a short poster. */
     val titlePosterLogoHeight = 64.dp
+    /** Shadows over artwork (docs/ui.md, Title page). Text drawn straight on a backdrop: a soft dark halo. */
+    val textShadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f)
+    /** A transparent logo ([logoShadow]): dark copies of its shape, each one step further down and right. */
+    val logoShadowColor = Color.Black.copy(alpha = 0.3f)
+    val logoShadowStep = 1.dp
+    const val LOGO_SHADOW_COPIES = 3
+    /** The title page's poster: its elevation over the backdrop. */
+    val posterElevation = 16.dp
     /** Phone's title overview: capped and scrolled in place, so a long one never pushes Play and the episode list down. */
     val titleDescriptionMaxHeightPhone = 120.dp
     /** Player on a phone: the bottom controls (time, seek bar, buttons) an overlay such as the info panel keeps clear of. */

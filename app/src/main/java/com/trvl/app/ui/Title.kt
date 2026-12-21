@@ -13,7 +13,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.focus.focusRequester
@@ -153,29 +155,29 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
                 AsyncImage(
                     logo, card.title, contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
                     onError = { logoFailed = true },
-                    modifier = Modifier.fillMaxWidth().height(Tokens.titlePosterLogoHeight),
+                    modifier = Modifier.fillMaxWidth().height(Tokens.titlePosterLogoHeight).logoShadow(),
                 )
             } else {
-                Text(card.title, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(card.title, style = MaterialTheme.typography.displaySmall.overArt(), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
                 Text(
                     listOfNotNull(card.year?.toString(), d.durationSec?.let { "${it / 60} min" }, card.rating?.let { "★ %.1f".format(it) }, d.genres.take(3).joinToString(", ").ifEmpty { null })
                         .joinToString(" · "),
-                    color = Tokens.textSecondary, style = MaterialTheme.typography.titleSmall,
+                    color = Tokens.textSecondary, style = MaterialTheme.typography.titleSmall.overArt(),
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (card.best != Quality.UNKNOWN) Tag(qualityLabel(card.best))
                 if (card.hasHdr) Tag("HDR")
                 if (movieFiles.any { it.atmos }) Tag("Atmos")
             }
-            if (d.originalTitle.isNotBlank() && d.originalTitle != card.title) Text(d.originalTitle, color = Tokens.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (d.originalTitle.isNotBlank() && d.originalTitle != card.title) Text(d.originalTitle, style = LocalTextStyle.current.overArt(), color = Tokens.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
     val heroDescription: @Composable (Modifier) -> Unit = { modifier ->
         // Tv and tablet have the room: let it run several lines instead of cutting it short with space to spare.
         Text(
-            d.overview, color = Tokens.textPrimary, style = MaterialTheme.typography.bodyLarge, maxLines = if (tv) 8 else Int.MAX_VALUE,
+            d.overview, color = Tokens.textPrimary, style = MaterialTheme.typography.bodyLarge.overArt(), maxLines = if (tv) 8 else Int.MAX_VALUE,
             overflow = TextOverflow.Ellipsis, modifier = modifier,
         )
     }
@@ -192,19 +194,19 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
             }
             @Suppress("UNUSED_VARIABLE") val rev = library.revision.intValue
             val listed = library.inMyList(card.type, card.tmdbId)
-            TvTextButton({ library.setInMyList(card, !listed) }, Modifier.fillMaxWidth()) {
+            TvTextButton({ library.setInMyList(card, !listed) }, Modifier.fillMaxWidth(), overArt = true) {
                 Icon(if (listed) Icons.Rounded.Check else Icons.Rounded.Add, null, Modifier.padding(end = Tokens.s1))
                 Text(stringResource(if (listed) R.string.in_my_list else R.string.add_to_my_list))
                 Spacer(Modifier.weight(1f))
             }
             val w = rememberWatchedToggle(repo, card)
-            TvTextButton(w.toggle, Modifier.fillMaxWidth(), enabled = w.watched != null) {
+            TvTextButton(w.toggle, Modifier.fillMaxWidth(), enabled = w.watched != null, overArt = true) {
                 Icon(if (w.watched == true) Icons.Rounded.Check else Icons.Rounded.Visibility, null, Modifier.padding(end = Tokens.s1))
                 Text(stringResource(if (w.watched == true) R.string.watched else R.string.mark_watched))
                 Spacer(Modifier.weight(1f))
             }
             if (card.type == MediaType.SERIES) RandomEpisodeButton(repo, card, prefs, nav, scope)
-            if (tv) TvTextButton({ showList = true }, Modifier.fillMaxWidth().focusRequester(listAction)) {
+            if (tv) TvTextButton({ showList = true }, Modifier.fillMaxWidth().focusRequester(listAction), overArt = true) {
                 Icon(Icons.Rounded.VideoLibrary, null, Modifier.padding(end = Tokens.s1))
                 Text(if (card.type == MediaType.MOVIE) stringResource(R.string.files_n, movieFiles.size) else stringResource(R.string.episodes))
                 Spacer(Modifier.weight(1f))
@@ -224,7 +226,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
             if (card.type == MediaType.SERIES && d.seasons.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s1), modifier = Modifier.padding(bottom = Tokens.s2)) {
                     items(d.seasons, key = { it.number }) { s ->
-                        SelectChip(stringResource(R.string.season_n, s.number), s.number == season, { season = s.number })
+                        SelectChip(stringResource(R.string.season_n, s.number), s.number == season, { season = s.number }, overArt = true)
                     }
                 }
             }
@@ -249,10 +251,10 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
             if (logo != null) {
                 AsyncImage(
                     logo, card.title, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().height(Tokens.titlePosterLogoHeight).padding(bottom = Tokens.s2),
+                    modifier = Modifier.fillMaxWidth().height(Tokens.titlePosterLogoHeight).padding(bottom = Tokens.s2).logoShadow(),
                 )
             }
-            Box(Modifier.weight(1f, fill = false).aspectRatio(2f / 3f).clip(RoundedCornerShape(Tokens.radius)).background(Tokens.surfaceHigh)) {
+            Box(Modifier.weight(1f, fill = false).aspectRatio(2f / 3f).shadow(Tokens.posterElevation, RoundedCornerShape(Tokens.radius), clip = true).background(Tokens.surfaceHigh)) {
                 AsyncImage(TmdbImages.posterLarge(card.posterPath), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
         }
@@ -290,6 +292,9 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
     }
     FocusOnce(playFocus, best != null)
 }
+
+/** For text drawn straight on the backdrop; not for labels on a filled surface (Play, tags, file rows). */
+private fun TextStyle.overArt() = copy(shadow = Tokens.textShadow)
 
 @Composable
 private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: FocusRequester?, onFocused: () -> Unit = {}, onClick: () -> Unit) {
@@ -366,6 +371,7 @@ private fun RandomEpisodeButton(repo: CatalogRepository, card: TitleCard, prefs:
             }
         },
         Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused && tv) pick.launch { drawNow() } },
+        overArt = true,
     ) {
         Icon(Icons.Rounded.Casino, null, Modifier.padding(end = Tokens.s1))
         // The drawn episode stays a surprise: it is decided and prefetched, never shown.

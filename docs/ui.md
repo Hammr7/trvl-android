@@ -278,6 +278,14 @@ season chips and episodes below it, and the poster at the right as on TV. TV kee
 4-line synopsis (D-pad, 10-foot). On phones and tablets the details block scrolls once it passes
 `Tokens.TITLE_HERO_MAX_SHARE` (60 %) of the height, so the file list always keeps the rest and Play stays reachable.
 
+**Shadows over the backdrop** (every device; tokens in `Theme.kt`), so the page reads on bright artwork:
+- Text drawn straight on the backdrop uses `Tokens.textShadow`: title, info line, original title, synopsis, and the bare
+  buttons and unselected season chips (`overArt = true`) until focus or selection fills them. Never on a filled surface (Play, tags, file rows). It is set
+  per text style, not through `LocalTextStyle`: explicit styles ignore that, and buttons would inherit it.
+- The logo uses `Modifier.logoShadow()`: dark copies of the image's own shape, not of its rectangle, on every API level.
+  The edge is stepped, not blurred (blur needs API 31), and a black logo gains little from it.
+- The poster is raised by `Tokens.posterElevation`, with its rounded shape.
+
 ## Random episode (series page)
 
 A "Random episode" button sits under Add to My List on a series page. The episode is drawn (unwatched first, specials

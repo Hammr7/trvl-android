@@ -44,7 +44,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -248,11 +250,12 @@ fun Modifier.focusRing(shape: androidx.compose.ui.graphics.Shape = RoundedCorner
 /**
  * The app's one choice chip (lists, seasons, marks, settings options). One state at a time, like the
  * top-bar tabs: focused = white with black text; selected = accent fill; otherwise an outline.
+ * [overArt]: it sits on a backdrop, so its label gets [Tokens.textShadow] while the chip has no fill.
  */
 @Composable
 fun SelectChip(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null, overArt: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
@@ -273,7 +276,7 @@ fun SelectChip(
         horizontalArrangement = Arrangement.spacedBy(Tokens.s1 / 2),
     ) {
         if (icon != null) androidx.compose.material3.Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
-        Text(label, color = fg, style = MaterialTheme.typography.labelLarge)
+        Text(label, color = fg, style = MaterialTheme.typography.labelLarge.copy(shadow = Tokens.textShadow.takeIf { overArt && !focused && !selected }))
     }
 }
 
@@ -471,17 +474,40 @@ fun TvOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled
     )
 }
 
-/** The tertiary one: bare text and icon until focused, then the same filled pill as the others. */
+/**
+ * The tertiary one: bare text and icon until focused, then the same filled pill as the others.
+ * [overArt]: it sits on a backdrop, so its bare text gets [Tokens.textShadow].
+ */
 @Composable
-fun TvTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+fun TvTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, overArt: Boolean = false, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     androidx.compose.material3.TextButton(
         onClick, modifier, enabled,
         colors = if (focused) androidx.compose.material3.ButtonDefaults.textButtonColors(containerColor = Tokens.focusRing, contentColor = Color.Black)
             else androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Tokens.textPrimary),
-        interactionSource = source, content = content,
-    )
+        interactionSource = source,
+    ) {
+        androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(shadow = Tokens.textShadow.takeIf { overArt && !focused })) { content() }
+    }
+}
+
+/**
+ * A shadow that follows the drawn shape of a transparent image, on every API level (blur needs 31): the content
+ * itself, tinted dark, drawn a few times underneath. Put it last, after any padding.
+ */
+fun Modifier.logoShadow(): Modifier = drawWithCache {
+    val paint = androidx.compose.ui.graphics.Paint().apply { colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Tokens.logoShadowColor) }
+    val bounds = androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset.Zero, size)
+    val step = Tokens.logoShadowStep.toPx()
+    onDrawWithContent {
+        for (i in Tokens.LOGO_SHADOW_COPIES downTo 1) translate(step * i, step * i) {
+            drawContext.canvas.saveLayer(bounds, paint)
+            this@onDrawWithContent.drawContent()
+            drawContext.canvas.restore()
+        }
+        drawContent()
+    }
 }
 
 /** Whether the Home row around a card has focus: only that row reserves room for the focus zoom. */
