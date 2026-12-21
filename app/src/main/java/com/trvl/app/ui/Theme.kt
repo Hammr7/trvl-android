@@ -147,7 +147,7 @@ object Tokens {
     val heroTitleTv = 48.sp
     val heroTitleMinTv = 30.sp
     /** Title page: the clearlogo above the poster (never over its artwork), a fixed band so it doesn't crowd a short poster. */
-    val titlePosterLogoHeight = 56.dp
+    val titlePosterLogoHeight = 64.dp
     /** Phone's title overview: capped and scrolled in place, so a long one never pushes Play and the episode list down. */
     val titleDescriptionMaxHeightPhone = 120.dp
     /** Player on a phone: the bottom controls (time, seek bar, buttons) an overlay such as the info panel keeps clear of. */
