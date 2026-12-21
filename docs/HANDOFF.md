@@ -13,7 +13,7 @@ This temporary checklist covers the work since 0.1.7.
 ## Repository snapshot at e69345d
 
 Last release: 0.1.7 (`v0.1.7`, versionCode 8). Everything since then is on `main`, unreleased, untagged and **not
-pushed**. The version is 0.2.0 (versionCode 9), without Trakt.
+pushed**. The version is 0.2.1 (versionCode 10), without Trakt.
 
 | Branch | Worktree | State |
 |---|---|---|
