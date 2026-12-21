@@ -283,8 +283,8 @@ margin. The list fills the screen and takes the bars' heights as content padding
 Phones: full width, no poster, the whole synopsis (no truncation). Tablets (>= 600 dp, not TV): a text column capped at
 `Tokens.titleColumnMaxWide` (640 dp, a readable measure) with title, meta, synopsis and buttons, then the files or
 season chips and episodes below it, and the poster at the right as on TV. TV keeps its own two-column design, opens the files
-or episodes in a centred dialog (`FilesDialog`: focus starts on the first file; one line per file, only the audio list may be cut
-short; on top, optional filters (`SourceFilter`), only those that would leave some files out. Resting on a file (`PREFETCH_FOCUS_MS`) reads its
+or episodes in a centred dialog (`FilesDialog`: focus starts on the first file; one line per file, only the audio and subtitles may be cut
+short, and they scroll on the focused file (always on touch screens); once the file is read, each language's flag stands before its own formats; on top, optional filters (`SourceFilter`), only those that would leave some files out. Resting on a file (`PREFETCH_FOCUS_MS`) reads its
 header, once ever, with a band of the accent crossing the line meanwhile (`readingSweep`); after a failure, resting on it again retries; phones and tablets have a button for it instead: `FileFactsStore` keeps the result on the device and it replaces what the catalog says), and the
 4-line synopsis (D-pad, 10-foot). On phones and tablets the details block scrolls once it passes
 `Tokens.TITLE_HERO_MAX_SHARE` (60 %) of the height, so the file list always keeps the rest and Play stays reachable.

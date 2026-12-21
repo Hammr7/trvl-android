@@ -1,5 +1,9 @@
 package com.trvl.app.ui
 
+import com.trvl.app.catalog.byLanguage
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.focus.onFocusChanged
 import com.trvl.app.data.LinkPrefetch
 import com.trvl.app.data.Playback
@@ -409,7 +413,7 @@ private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: Fo
     }
     if (!isTv()) {
         Row(Modifier.fillMaxWidth().focusRow(onClick, focus), verticalAlignment = Alignment.CenterVertically) {
-            SourceLine(s, best, label, Modifier.weight(1f))
+            SourceLine(s, best, label, scrolling = true, Modifier.weight(1f))
             if (!done) IconButton({ scope.launch { read() } }, enabled = !reading) {
                 when {
                     reading -> CircularProgressIndicator(Modifier.size(Tokens.fileStatusSize), strokeWidth = 2.dp)
@@ -434,7 +438,7 @@ private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: Fo
                 .then(if (reading) Modifier.readingSweep() else Modifier).padding(horizontal = Tokens.s2, vertical = Tokens.s1),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1),
         ) {
-            SourceLine(s, best, label, Modifier.weight(1f))
+            SourceLine(s, best, label, scrolling = focused, Modifier.weight(1f))
             if (failed) Icon(Icons.Rounded.ErrorOutline, stringResource(R.string.file_unreadable), Modifier.size(Tokens.fileStatusSize), Tokens.danger)
         }
         HorizontalDivider(color = Tokens.outline)
@@ -454,9 +458,12 @@ private fun Modifier.readingSweep(): Modifier {
     }
 }
 
-/** What is known of a file: one line, or two on a phone, where one would leave no room for the audio. */
+/**
+ * What is known of a file: one line, or two on a phone, where one would leave no room for the audio. [scrolling]: audio
+ * and subtitles that don't fit move along to show the rest (on the TV, only on the file with the focus).
+ */
 @Composable
-private fun SourceLine(s: Source, best: Boolean, label: String?, modifier: Modifier) {
+private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Boolean, modifier: Modifier) {
     val gap = Arrangement.spacedBy(Tokens.s1)
     val picture: @Composable () -> Unit = {
         label?.let { Text(it, fontWeight = FontWeight.Bold) }
@@ -472,14 +479,25 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, modifier: Modif
     }
     // The one part that may be cut short: the size always stays whole.
     val audio: @Composable (Modifier) -> Unit = { m ->
-        Text(
-            s.audioCodecs.map { it.removeSuffix(" Atmos") }.distinct().joinToString(" · ") +
-                (if (s.subtitles.isEmpty()) "" else "   CC " + s.subtitles.joinToString(" ") { it.uppercase() }),
-            m, Tokens.textSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        val cut = if (scrolling) Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+            else Modifier.clipToBounds().wrapContentWidth(Alignment.Start, unbounded = true)
+        val text: @Composable (String) -> Unit = {
+            Text(it, color = Tokens.textSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false)
+        }
+        Box(m) {
+            Row(cut, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
+                if (s.audioTracks.isEmpty()) text(s.audioCodecs.map { it.removeSuffix(" Atmos") }.distinct().joinToString(" · "))
+                s.audioTracks.byLanguage().forEach { (language, names) ->
+                    if (language != null) LanguageTag(languageBadges(listOf(language)))
+                    text(names.joinToString(" · "))
+                }
+                if (s.subtitles.isNotEmpty()) text("CC " + s.subtitles.joinToString(" ") { it.uppercase() })
+            }
+        }
     }
     val origin: @Composable () -> Unit = {
-        if (s.languages.isNotEmpty()) LanguageTag(languageBadges(s.languages))
+        // Once the file is read, each language stands beside its own audio.
+        if (s.audioTracks.isEmpty() && s.languages.isNotEmpty()) LanguageTag(languageBadges(s.languages))
         Text(if (s.uri.startsWith("reborn:")) "Reborn" else "Nebula", color = Tokens.textMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false)
     }
     val size: @Composable () -> Unit = {

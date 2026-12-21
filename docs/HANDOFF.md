@@ -13,7 +13,7 @@ This temporary checklist covers the work since 0.1.7.
 ## Repository snapshot (2026-12-21)
 
 Last release: 0.2.1 (`v0.2.1`, versionCode 10), published and marked Latest, without Trakt. `main` is ahead of it,
-not pushed and without a version bump; the user wants no new release yet. Since 0.2.1:
+not pushed, with the version already at 0.3.0 (versionCode 11), waiting for the user's word to publish. Since 0.2.1:
 - no on-screen Back in the TV player; picture format and volume boost as icons
 - subtitle style options as 3 rows of 2, shorter setting chips
 - TV home rows (`docs/ui.md`, TV home screen; Google TV hides them); the position is saved on leaving mid-video
@@ -24,8 +24,11 @@ not pushed and without a version bump; the user wants no new release yet. Since 
 - 4K files first, also when they carry no language
 - Reborn catalog beside Nebula, and playback from Usenet (`docs/usenet.md`), set up in Settings or on the phone page.
   Unit tests cover the connections, yEnc and accounts; the NZB parser has none (it needs Android's XML parser)
+- Settings → Catalog is one list of providers with one "Add provider" form; the resolver's fields are gone
+- files dialog on TV with filters, what each file's header says (kept for good), audio by language; HDR files first, and
+  files the device can't decode marked and last
 
-A production build of it is on the user's TV, still named 0.2.1.
+A production build of it is on the user's TV.
 
 | Branch | Worktree | State |
 |---|---|---|

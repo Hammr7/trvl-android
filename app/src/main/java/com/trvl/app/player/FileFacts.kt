@@ -15,6 +15,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import com.trvl.app.catalog.AudioTrack
 import com.trvl.app.catalog.Quality
 import com.trvl.app.catalog.Source
 import com.trvl.app.data.Playback
@@ -46,16 +47,19 @@ data class FileFacts(
     val languages: List<String>,
     val subtitles: List<String>,
     val playable: Boolean,
+    /** Null in facts stored before 0.3.0, which didn't say which language each format was in: read once more. */
+    val tracks: List<AudioTrack>?,
 ) {
     /** [s] with the header's word over the catalog's; what the header leaves unsaid stays. */
     fun applyTo(s: Source) = s.copy(
         quality = quality.takeIf { it != Quality.UNKNOWN } ?: s.quality, hdr = hdr != null, hdrFormat = hdr,
         audioCodecs = audio.ifEmpty { s.audioCodecs }, languages = languages.ifEmpty { s.languages },
-        atmos = s.atmos || audio.any { "Atmos" in it }, subtitles = subtitles, playable = playable,
+        atmos = s.atmos || audio.any { "Atmos" in it }, subtitles = subtitles, playable = playable, audioTracks = tracks.orEmpty(),
     )
 
     internal fun toJson() = JSONObject().put("quality", quality.name).putOpt("hdr", hdr).put("audio", JSONArray(audio))
         .put("languages", JSONArray(languages)).put("subtitles", JSONArray(subtitles)).put("playable", playable)
+        .putOpt("tracks", tracks?.let { list -> JSONArray(list.map { JSONObject().putOpt("language", it.language).put("name", it.name) }) })
 
     companion object {
         internal fun parse(o: JSONObject): FileFacts {
@@ -63,6 +67,9 @@ data class FileFacts(
             return FileFacts(
                 Quality.valueOf(o.getString("quality")), o.optString("hdr").ifEmpty { null },
                 list("audio"), list("languages"), list("subtitles"), o.getBoolean("playable"),
+                o.optJSONArray("tracks")?.let { a ->
+                    List(a.length()) { i -> a.getJSONObject(i).let { AudioTrack(it.optString("language").ifEmpty { null }, it.getString("name")) } }
+                },
             )
         }
     }
@@ -78,7 +85,7 @@ object FileFactsStore {
         for ((uri, json) in prefs.all) runCatching { known[uri] = FileFacts.parse(JSONObject(json as String)) }
     }
 
-    fun has(s: Source) = s.uri in known
+    fun has(s: Source) = known[s.uri]?.tracks != null
 
     /** The file as the catalog describes it, corrected by its own header if it was read. Observable from Compose. */
     fun apply(s: Source): Source = known[s.uri]?.applyTo(s) ?: s
@@ -162,6 +169,7 @@ private fun facts(tracks: Tracks): FileFacts {
         subtitles = languages(formats(C.TRACK_TYPE_TEXT).map { it.first }),
         // Dolby Vision may still play converted or as its HDR10 base, and MPV takes what is small enough for the CPU.
         playable = supported || dolbyVision != null || (mpvAvailable && softwareDecodable(video.width, video.height)),
+        tracks = audio.map { AudioTrack(languages(listOf(it)).firstOrNull(), audioName(it.sampleMimeType, it.channelCount)) },
     )
 }
 

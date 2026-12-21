@@ -113,12 +113,19 @@ data class Source(
     val fps: Double? = null,
     val season: Int? = null,
     val episode: Int? = null,
-    /** "HDR10", "HLG", "DV 8": read from the file itself ([com.trvl.app.player.FileFacts]), as are the next two. */
+    /** "HDR10", "HLG", "DV 8": read from the file itself ([com.trvl.app.player.FileFacts]), as are the next three. */
     val hdrFormat: String? = null,
     val subtitles: List<String> = emptyList(),
+    val audioTracks: List<AudioTrack> = emptyList(),
     /** False once the file was read and this device can't decode its video. */
     val playable: Boolean = true,
 )
+
+/** One audio track: its ISO 639-1 language (null when the file doesn't say) and its name, "DD+ 5.1". */
+data class AudioTrack(val language: String?, val name: String)
+
+/** What can be heard in each language, both in file order. */
+fun List<AudioTrack>.byLanguage(): Map<String?, List<String>> = groupBy({ it.language }, { it.name }).mapValues { it.value.distinct() }
 
 data class Episode(val season: Int, val episode: Int, val sources: List<Source>)
 
