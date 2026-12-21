@@ -18,6 +18,7 @@ import java.net.URI
  * decodes and outputs now), refreshed every second. Shows the host only, never the URL.
  */
 @Composable
+@androidx.annotation.RequiresApi(26)
 internal fun MpvInfoPanel(player: MpvPlayer, link: ResolvedLink, reason: EngineReason, modifier: Modifier) {
     val ctx = LocalContext.current
     var sections by remember { mutableStateOf<List<InfoSection>>(emptyList()) }
@@ -31,6 +32,7 @@ internal fun MpvInfoPanel(player: MpvPlayer, link: ResolvedLink, reason: EngineR
     InfoFrame(sections, modifier)
 }
 
+@androidx.annotation.RequiresApi(26)
 private fun mpvSections(ctx: android.content.Context, player: MpvPlayer, link: ResolvedLink, reason: EngineReason): List<InfoSection> {
     fun p(name: String) = player.property(name)?.takeIf { it.isNotBlank() }
     val video = listOfNotNull(

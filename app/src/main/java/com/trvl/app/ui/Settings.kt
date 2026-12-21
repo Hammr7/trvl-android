@@ -227,7 +227,7 @@ private fun PlaybackSection() {
                 SelectChip("Remux", prefs.preferRemux, { prefs.preferRemux = !prefs.preferRemux })
             }
         }
-        SettingRow(stringResource(R.string.player_engine), stringResource(R.string.player_engine_help)) {
+        if (com.trvl.app.player.mpvAvailable) SettingRow(stringResource(R.string.player_engine), stringResource(R.string.player_engine_help)) {
             Chips {
                 SelectChip("ExoPlayer", prefs.playerEngine == EngineKind.EXO, { prefs.playerEngine = EngineKind.EXO })
                 SelectChip(stringResource(R.string.engine_mpv), prefs.playerEngine == EngineKind.MPV, { prefs.playerEngine = EngineKind.MPV })

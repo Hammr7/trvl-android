@@ -164,7 +164,7 @@ class RemoteConfigServer private constructor(
                 "playback",
                 JSONObject().put("audioLanguage", prefs.audioLanguage).put("maxQuality", prefs.maxQuality?.name ?: "")
                     .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux)
-                    .put("engine", prefs.playerEngine.name)
+                    .put("engine", prefs.playerEngine.name.takeIf { com.trvl.app.player.mpvAvailable })
                     .put("volumeBoost", prefs.volumeBoost).put("volumeBoostOptions", JSONArray(BOOST_LEVELS))
                     .put("dolbyVisionConvert", prefs.dolbyVisionConvert)
                     // TVs only: absent elsewhere, so the page doesn't show it.
@@ -242,6 +242,7 @@ class RemoteConfigServer private constructor(
             if (p.has("preferAtmos")) { val v = bool(p, "preferAtmos", "playback"); saves += { prefs.preferAtmos = v } }
             if (p.has("preferRemux")) { val v = bool(p, "preferRemux", "playback"); saves += { prefs.preferRemux = v } }
             if (p.has("engine")) {
+                if (!com.trvl.app.player.mpvAvailable) throw SettingsRejected("playback.engine unavailable")
                 val v = p.optString("engine")
                 val e = EngineKind.entries.firstOrNull { it.name == v }
                     ?: throw SettingsRejected("playback.engine must be one of ${EngineKind.entries.map { it.name }}")

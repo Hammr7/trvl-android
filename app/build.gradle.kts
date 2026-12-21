@@ -16,8 +16,8 @@ android {
 
     defaultConfig {
         applicationId = "com.trvl.app"
-        // Android 10: covers current phones and every Google TV device (same floor as Replayer).
-        minSdk = 29
+        // Android 7.0: old TV boxes. MPV needs Android 8, so below it ExoPlayer is the only engine (mpvAvailable).
+        minSdk = 24
         targetSdk = 37
         versionCode = 8
         versionName = "0.1.7"
@@ -84,6 +84,7 @@ android {
     }
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
@@ -153,6 +154,7 @@ androidComponents {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.nio)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

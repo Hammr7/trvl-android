@@ -36,6 +36,7 @@ val NOTICES = listOf(
     Notice("Jellyfin media3-ffmpeg-decoder (FFmpeg audio decoders)", "GPL-3.0", "https://github.com/jellyfin/jellyfin-androidx-media"),
     Notice("AndroidX, Jetpack Compose, Media3 (ExoPlayer)", "Apache-2.0", "https://android.googlesource.com/platform/frameworks/support"),
     Notice("Kotlin, kotlinx.coroutines", "Apache-2.0", "https://github.com/JetBrains/kotlin"),
+    Notice("Android core library desugaring (desugar_jdk_libs_nio, from OpenJDK)", "GPL-2.0 WITH Classpath-exception-2.0", "https://github.com/google/desugar_jdk_libs"),
     Notice("SQLite (androidx.sqlite bundled)", "Public domain", "https://sqlite.org"),
     Notice("Bouncy Castle", "MIT", "https://www.bouncycastle.org"),
     Notice("NanoHTTPD", "BSD-3-Clause", "https://github.com/NanoHttpd/nanohttpd"),

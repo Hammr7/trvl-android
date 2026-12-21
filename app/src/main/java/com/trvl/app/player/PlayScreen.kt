@@ -220,7 +220,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, start
     val viewer = remember { ViewerState().apply { paused = startPaused } }
     androidx.compose.runtime.key(choice) {
         EnginePlayer(req, link, resumeAt, choice, viewer, next, onDone, onNext, onStartFailed = { at, current, linkFailure ->
-            val other = fallbackEngine(choice.kind, everReady = false, alreadyFellBack = fellBack, linkFailure = linkFailure)
+            val other = if (!mpvAvailable) null else fallbackEngine(choice.kind, everReady = false, alreadyFellBack = fellBack, linkFailure = linkFailure)
             if (other != null) { fellBack = true; resumeAt = at; link = current; choice = EngineChoice(other, EngineReason.FALLBACK) }
             other != null
         }, onHdrStream = { at, current, paused -> viewer.paused = paused; resumeAt = at; link = current; choice = EngineChoice(EngineKind.EXO, EngineReason.HDR) })
@@ -256,7 +256,7 @@ private fun EnginePlayer(
         runCatching {
             when (choice.kind) {
                 EngineKind.EXO -> ExoEngine(context, req, assFileStyle, dvConvert, matchRate)
-                EngineKind.MPV -> MpvEngine(context, req, assFileStyle)
+                EngineKind.MPV -> if (mpvAvailable) MpvEngine(context, req, assFileStyle) else error("MPV requires Android 8")
             }.apply {
                 load(first, startAtMs)
                 if (viewer.speed != 1f) player.setPlaybackSpeed(viewer.speed)
@@ -274,7 +274,7 @@ private fun EnginePlayer(
     engine.subtitleDelayMs = subtitleDelayMs
     // The catalog doesn't always say (Continue watching, untagged files): MPV reports the transfer once it has decoded
     // video. Read from the stream, never guessed from an error.
-    if (engine is MpvEngine) LaunchedEffect(engine) {
+    if (mpvAvailable && engine is MpvEngine) LaunchedEffect(engine) {
         repeat(HDR_CHECK_TRIES) {
             // mpv property reads can wait on its core: off the main thread.
             val gamma = withContext(Dispatchers.Default) { engine.player.property("video-params/gamma") }
@@ -338,7 +338,9 @@ private fun EnginePlayer(
             // A video format this device can't decode is no error to ExoPlayer: it would play the sound alone.
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 if (engine.kind == EngineKind.EXO && !everReady && tracks.containsType(C.TRACK_TYPE_VIDEO) && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO)) {
-                    startFailed(linkFailure = false)
+                    if (!startFailed(linkFailure = false)) {
+                        failure = PlaybackException("Unsupported video format", null, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
+                    }
                 }
             }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {

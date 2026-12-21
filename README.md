@@ -44,7 +44,7 @@ your own configuration (see [Configuration](#configuration)).
 
 ## Requirements
 
-- Android 10 (API 29) or later. Built against API 37.
+- Android 7.0 (API 24) or later. Built against API 37. The MPV engine needs Android 8.0; below it, only ExoPlayer is offered.
 - For playback, a debrid account; for artwork, a TMDB API key. Both are entered by the user, never bundled.
 
 ## Configuration

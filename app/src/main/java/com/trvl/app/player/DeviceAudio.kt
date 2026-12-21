@@ -111,8 +111,8 @@ class TrvlRenderersFactory(context: Context, private val styled: StyledSubtitles
     private companion object {
         val DTS = setOf(MimeTypes.AUDIO_DTS, MimeTypes.AUDIO_DTS_HD, MimeTypes.AUDIO_DTS_EXPRESS, MimeTypes.AUDIO_DTS_X)
 
-        @Suppress("DEPRECATION") // getDirectPlaybackSupport (API 33) answers the same question; minSdk is 29.
-        fun directDtsHd(): Boolean = runCatching {
+        @Suppress("DEPRECATION") // getDirectPlaybackSupport (API 33) answers the same question.
+        fun directDtsHd(): Boolean = android.os.Build.VERSION.SDK_INT >= 29 && runCatching {
             AudioTrack.isDirectPlaybackSupported(
                 AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_DTS_HD).setSampleRate(48_000)
                     .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build(),

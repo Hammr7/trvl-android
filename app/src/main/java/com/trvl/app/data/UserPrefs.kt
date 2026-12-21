@@ -57,7 +57,7 @@ class UserPrefs(private val sp: SharedPreferences) {
 
     /** Which library plays video (ExoPlayer by default); unknown values read as the default. */
     var playerEngine: com.trvl.app.player.EngineKind
-        get() = sp.getString("player_engine", null)?.let { n -> com.trvl.app.player.EngineKind.entries.firstOrNull { it.name == n } }
+        get() = if (!com.trvl.app.player.mpvAvailable) com.trvl.app.player.EngineKind.EXO else sp.getString("player_engine", null)?.let { n -> com.trvl.app.player.EngineKind.entries.firstOrNull { it.name == n } }
             ?: com.trvl.app.player.EngineKind.EXO
         set(v) = put { putString("player_engine", v.name) }
 

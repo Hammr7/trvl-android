@@ -44,6 +44,8 @@ profileinstaller = "1.4.1"
 uiautomator = "2.4.1"
 
 [libraries]
+# Google Maven metadata checked 2026-12-21. Backport java.time and java.nio.file to Android 7.
+desugar-nio = { module = "com.android.tools:desugar_jdk_libs_nio", version = "2.1.5" }
 androidx-work = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 androidx-benchmark-macro = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "macrobenchmark" }

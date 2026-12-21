@@ -15,6 +15,12 @@ is rewritten, never copied.
   checked against the registries, with the check date in the file's header. Lint's "newer version available"
   warnings for releases younger than that are expected.
 - Debug builds only on devices unless asked for release.
+- **Minimum Android 7.0 (API 24)**, for old TV boxes. Guard newer APIs with `SDK_INT` (lint's NewApi must stay clean);
+  `java.time`/`java.nio.file` come from core library desugaring. libmpv needs API 26 (manifest `overrideLibrary`), so
+  nothing may touch MPV unless `mpvAvailable`: Settings and the phone page hide the engine choice, there is no
+  fallback engine, and a video the device can't decode ends in an error instead of sound without picture.
+- Trust anchors: the system's plus Let's Encrypt's ISRG Root X1 (`res/raw/isrg_root_x1.pem`, SHA-256 `96:BC:EC:06…08:C6`),
+  which Android only trusts from 7.1.1. TLS verification is never relaxed for old devices.
 - Rust only if a core piece genuinely needs it. So far two: `native/dovi`, the JNI binding to libdovi (crate
   `dolby_vision`, MIT) for Dolby Vision profile 7 → 8.1 (`docs/dolby-vision.md`), and `native/mpvstream`, MPV's
   `trvl://` stream protocol (Player section). Gradle builds both from source on every

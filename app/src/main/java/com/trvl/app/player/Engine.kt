@@ -25,6 +25,9 @@ import io.github.peerless2012.ass.media.widget.AssSubtitleView
 /** Which library plays: ExoPlayer (Media3, the default) or MPV (libmpv). A setting; see docs/ui.md, Player. */
 enum class EngineKind { EXO, MPV }
 
+@get:androidx.annotation.ChecksSdkIntAtLeast(api = 26)
+val mpvAvailable: Boolean get() = android.os.Build.VERSION.SDK_INT >= 26
+
 /**
  * Startup failover: when [current] fails before ever getting ready, try the other engine once, at the same position.
  * Not for link failures (expired or dead links fail on either engine: those are re-resolved or shown), and not
@@ -191,6 +194,7 @@ internal class ExoEngine(
 
 /** libmpv ([MpvPlayer]) on a SurfaceView. mpv reads through the same parallel-range data source ([MpvStream]). */
 @OptIn(UnstableApi::class)
+@androidx.annotation.RequiresApi(26)
 internal class MpvEngine(context: Context, private val req: PlayRequest, private val assFileStyle: Boolean) : PlaybackEngine {
     override val kind = EngineKind.MPV
     override val player = MpvPlayer(context)

@@ -47,6 +47,7 @@ import java.util.Base64
  * Threading: Media3 calls arrive on the main looper; mpv's events arrive on its own thread and are posted back.
  */
 @OptIn(UnstableApi::class)
+@androidx.annotation.RequiresApi(26)
 class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainLooper()), MPVLib.EventObserver, SurfaceHolder.Callback {
     private val main = Handler(Looper.getMainLooper())
     private val mpv = MPVLib.create(context.applicationContext) ?: throw IllegalStateException("libmpv failed to start")
@@ -400,6 +401,7 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
 
     /** Whether the output takes [codec] (an mpv audio-spdif name) untouched, asked of the device as DeviceAudio does. */
     private fun directPlayback(codec: String): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 29) return false
         val encoding = when (codec) {
             "ac3" -> AudioFormat.ENCODING_AC3
             "eac3" -> AudioFormat.ENCODING_E_AC3
@@ -476,7 +478,9 @@ class MpvPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMainL
         private fun prepareFonts(context: Context): File {
             val dir = File(context.noBackupFilesDir, "mpv-fonts")
             dir.deleteRecursively(); dir.mkdirs()
-            val available = runCatching { android.graphics.fonts.SystemFonts.getAvailableFonts().mapNotNull { it.file } }.getOrDefault(emptyList())
+            val available = if (android.os.Build.VERSION.SDK_INT >= 29) {
+                runCatching { android.graphics.fonts.SystemFonts.getAvailableFonts().mapNotNull { it.file } }.getOrDefault(emptyList())
+            } else File("/system/fonts").listFiles().orEmpty().toList()
             for (file in MpvFonts.pick(available.map { it.name }).mapNotNull { n -> available.firstOrNull { it.name == n } }) {
                 runCatching { android.system.Os.symlink(file.path, File(dir, file.name).path) }
             }

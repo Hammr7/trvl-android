@@ -18,7 +18,7 @@ pushed**. The version number is still 0.1.7.
 | Branch | Worktree | State |
 |---|---|---|
 | `main` | `trvl-android` | All finished work, including the player features below |
-| `feat/trakt-sync` | `../trvl-android-trakt` | Trakt, **in progress**: uncommitted work, no commits yet (branched at `7393249`) |
+| `feat/trakt-sync` | `../trvl-android-trakt` | Trakt, paused: committed, tested only against a fake Trakt server (`docs/trakt.md` there) |
 
 The player feature branches and their worktrees were merged and removed.
 
@@ -65,10 +65,22 @@ HDR mode the TV entered was not checked.
 
 Unit tests (134), lint, `assembleDebug` and `assembleRelease` pass on `main` (`90ef502`).
 
+## Android 7
+
+Minimum is Android 7.0 (API 24) since the Android 7 work; rules in AGENTS.md (Toolchain). Checked on an Android 7.0
+emulator in TV mode (1080p, remote keys only), debug and release-speed builds: first-launch catalog import, posters, title
+page, ExoPlayer playback, audio panel, Continue watching and resume, Back, Settings, the phone page server, 24p switched
+on. Not checked: a real Android 7 box (hardware decoders, HDMI audio, 32-bit ARM, 1 GB of RAM).
+
+Google has no ARM image of Android TV older than 12. To test 7.0 on an Apple-silicon Mac, create an AVD from
+`system-images;android-24;google_apis;arm64-v8a` (1920x1080, 320 dpi), start it with `-writable-system`, then `adb root`,
+`adb remount` and push an XML to `/system/etc/permissions/` declaring the features `android.hardware.type.television` and
+`android.software.leanback`; restart the framework (`adb shell "stop; start"`). It boots in touch mode, so the first key
+press only leaves that mode.
+
 ## Pending checks and release steps
 
-1. **Trakt.** Paused for this handoff. Before resuming, check whether the previous agent is still running and preserve
-   its uncommitted changes. Confirm against the typed contracts in
+1. **Trakt.** Paused until the user resumes it. Confirm against the typed contracts in
    `github.com/trakt/trakt-api`:
    - TMDB ids in request bodies and responses
    - whether `/scrobble/pause` exists
@@ -85,7 +97,6 @@ Unit tests (134), lint, `assembleDebug` and `assembleRelease` pass on `main` (`9
    - styled subtitles; next-episode autoplay on both engines
    - every new option from the phone page
    - pressing Back while MPV is still connecting on a slow network (must not freeze)
-   - playback with 24p switched on where the display has a single mode (must start normally)
    - MPV and the Dolby Vision conversion on the release build (R8 with JNI and reflection)
 5. Test on a real TV; the emulators can't do these:
    - 24p: right mode, no judder, length of the black screen, passthrough audio after the switch, restore on exit
