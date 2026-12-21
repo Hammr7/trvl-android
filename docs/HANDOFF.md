@@ -12,8 +12,13 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-21)
 
-Last release: 0.3.0 (`v0.3.0`, versionCode 11), published and marked Latest, without Trakt. What it added
-since 0.2.1:
+Last release: 0.4.0 (`v0.4.0`, versionCode 12), published and marked Latest, without Trakt. What it added since 0.3.0:
+- updates from GitHub's releases, offered each time the app opens (AGENTS.md, Updates); the update itself was tested on the
+  Streamer. 0.3.0 has no updater, so its users install 0.4.0 by hand
+- 24p also for Usenet files, whose frame rate is read through their own stream. Screen mirroring (Android Studio's Running
+  Devices, scrcpy) makes the Streamer skip 3-4 frames a second: close it before judging playback
+
+What 0.3.0 added since 0.2.1:
 - no on-screen Back in the TV player; picture format and volume boost as icons
 - subtitle style options as 3 rows of 2, shorter setting chips
 - TV home rows (`docs/ui.md`, TV home screen; Google TV hides them); the position is saved on leaving mid-video
