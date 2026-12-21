@@ -77,6 +77,8 @@ object Tokens {
     const val FADE_BAR_ALPHA = 0.85f
     /** Cards per Home row loaded up front. */
     const val PREFETCH_HOME_CARDS = 12
+    /** Width of the TV's files dialog: a file's line fits without the page behind disappearing. */
+    const val FILES_DIALOG_SHARE = 0.8f
     /** A file must hold focus this long before its link is resolved ahead of Play (Replayer's 1 s, shortened: the list is short). */
     /** Phone/tablet title page: the details (full synopsis) scroll past this share of the height, so the files keep the rest. */
     const val TITLE_HERO_MAX_SHARE = 0.6f

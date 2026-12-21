@@ -107,10 +107,12 @@ internal fun InfoPanel(player: ExoPlayer, renderers: TrvlRenderersFactory, decod
     val ctx = LocalContext.current
     var sections by remember { mutableStateOf<List<InfoSection>>(emptyList()) }
     LaunchedEffect(player) {
-        var lastBytes = decoders.received.get()
+        // Usenet has its own connections, which the HTTP listener never sees.
+        val received = { link.usenet?.received?.get() ?: decoders.received.get() }
+        var lastBytes = received()
         var lastAt = System.nanoTime()
         while (true) {
-            val bytes = decoders.received.get()
+            val bytes = received()
             val now = System.nanoTime()
             val mbps = (bytes - lastBytes) * 8.0 / ((now - lastAt) / 1e9).coerceAtLeast(0.001) / 1e6
             lastBytes = bytes; lastAt = now

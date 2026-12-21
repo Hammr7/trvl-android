@@ -22,10 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import com.trvl.app.data.Playback
 import com.trvl.app.R
 import com.trvl.app.catalog.BrowseFilter
 import com.trvl.app.catalog.CatalogRepository
-import com.trvl.app.catalog.DeviceCaps
 import com.trvl.app.catalog.MediaType
 import com.trvl.app.catalog.SourcePicker
 import com.trvl.app.catalog.TitleCard
@@ -72,7 +72,7 @@ fun randomEpisodeOf(repo: CatalogRepository, library: Library, prefs: PlaybackPr
         val season = seasons.randomOrNull() ?: return null
         val episodes = repo.episodes(card.titleId, season.number)
         val e = (episodes.filter { (it.season to it.episode) !in watched }.ifEmpty { episodes }).randomOrNull() ?: return@repeat
-        val best = SourcePicker.best(e.sources, prefs, DeviceCaps()) ?: return@repeat
+        val best = SourcePicker.best(e.sources, prefs, Playback.deviceCaps()) ?: return@repeat
         return PlayRequest(card, best.uri, e.season, e.episode, best.hdr, best.fps)
     }
     return null

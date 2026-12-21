@@ -1,5 +1,8 @@
 package com.trvl.app.data
 
+import android.hardware.display.DisplayManager
+import android.view.Display
+import com.trvl.app.catalog.DeviceCaps
 import com.trvl.app.BuildConfig
 import com.trvl.app.debrid.Debrid
 import com.trvl.app.debrid.DebridException
@@ -45,6 +48,14 @@ object Playback {
 
     /** Set by [com.trvl.app.TrvlApp] at start. */
     lateinit var secrets: Secrets
+    lateinit var displays: DisplayManager
+
+    /** What the screen shows now, asked each time: a TV box can move to another screen. For [com.trvl.app.catalog.SourcePicker]. */
+    fun deviceCaps(): DeviceCaps {
+        @Suppress("DEPRECATION")
+        val hdr = displays.getDisplay(Display.DEFAULT_DISPLAY)?.hdrCapabilities?.supportedHdrTypes
+        return DeviceCaps(hdr = hdr != null && hdr.isNotEmpty())
+    }
 
     /** Hosters that only stream through a debrid service. */
     private val debridHosts = setOf("1fichier.com")

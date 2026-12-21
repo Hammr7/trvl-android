@@ -3,6 +3,7 @@ package com.trvl.app.usenet
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
@@ -49,6 +50,8 @@ class UsenetStream internal constructor(
         private set
     @Volatile var totalSize = 0L
         private set
+    /** Bytes downloaded so far, for the info panel's speed. */
+    val received = AtomicLong()
     @Volatile var failure: IOException? = null
         private set
 
@@ -136,6 +139,7 @@ class UsenetStream internal constructor(
                         else recycled.removeLastOrNull() ?: ByteArray(if (partSize == 0) MAX_ARTICLE else partSize)
                     } ?: continue
                     val (total, begin, size) = connection.fetch(file.segments[index], bytes)
+                    received.addAndGet(size.toLong())
                     lock.withLock {
                         val stride = if (partSize == 0) size else partSize
                         val start = index.toLong() * stride

@@ -166,7 +166,8 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   it down after the player, bitstream included); nothing else warns.
   If the chosen engine fails before playback starts, for a reason other than the link, the other engine tries once
   from the same position, silently. A video format the device can't decode counts as such a failure on ExoPlayer, which
-  would otherwise play the sound alone.
+  would otherwise play the sound alone; above 1080p there is no second try, since MPV would have to decode it in software
+  and hangs: the error says so and offers Files.
 - **HDR rule** (`player/EngineChoice.kt`, no setting): HDR10/HDR10+/HLG/Dolby Vision always play on ExoPlayer,
   because MPV renders through OpenGL and tone-maps to SDR (and only ExoPlayer converts DV profile 7). Decided before
   starting from the catalog's `Source.hdr` (carried in `PlayRequest.hdr`); when the catalog doesn't say (Continue
@@ -281,7 +282,8 @@ margin. The list fills the screen and takes the bars' heights as content padding
 
 Phones: full width, no poster, the whole synopsis (no truncation). Tablets (>= 600 dp, not TV): a text column capped at
 `Tokens.titleColumnMaxWide` (640 dp, a readable measure) with title, meta, synopsis and buttons, then the files or
-season chips and episodes below it, and the poster at the right as on TV. TV keeps its own two-column design and the
+season chips and episodes below it, and the poster at the right as on TV. TV keeps its own two-column design, opens the files
+or episodes in a centred dialog (`FilesDialog`, one line per file: only the audio list may be cut short), and the
 4-line synopsis (D-pad, 10-foot). On phones and tablets the details block scrolls once it passes
 `Tokens.TITLE_HERO_MAX_SHARE` (60 %) of the height, so the file list always keeps the rest and Play stays reachable.
 

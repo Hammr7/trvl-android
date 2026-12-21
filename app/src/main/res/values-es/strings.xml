@@ -279,6 +279,7 @@
     <string name="reborn_key">Clave API de Reborn</string>
     <string name="reborn_key_keep">Clave API de Reborn (en blanco para conservar)</string>
     <string name="reborn_help">Elige los catálogos activos. Si cambias la dirección, vuelve a introducir la clave.</string>
+    <string name="video_unsupported">Este dispositivo no puede reproducir el formato de vídeo de este archivo. Elige otro archivo.</string>
     <string name="choose_video">Elige un vídeo</string>
     <string name="all_files">Archivos</string>
 </resources>

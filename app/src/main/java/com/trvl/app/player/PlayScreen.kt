@@ -429,7 +429,10 @@ private fun EnginePlayer(
             // A video format this device can't decode is no error to ExoPlayer: it would play the sound alone.
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 if (engine.kind == EngineKind.EXO && !everReady && tracks.containsType(C.TRACK_TYPE_VIDEO) && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO)) {
-                    if (!startFailed(linkFailure = false)) {
+                    val small = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+                        .all { g -> (0 until g.length).all { softwareDecodable(g.getTrackFormat(it).width, g.getTrackFormat(it).height) } }
+                    if (!small || !startFailed(linkFailure = false)) {
+                        player.stop() // Or the sound would go on under the error.
                         failure = PlaybackException("Unsupported video format", null, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
                     }
                 }
@@ -484,6 +487,10 @@ private fun EnginePlayer(
             ErrorView(stringResource(R.string.playback_stopped), resolveErrorText(downloadError), onFiles = onFiles) {
                 onRestart(player.currentPosition.coerceAtLeast(0))
             }
+            return
+        }
+        if (f.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED) {
+            ErrorView(stringResource(R.string.playback_failed), stringResource(R.string.video_unsupported), stringResource(R.string.all_files), onRetry = onFiles)
             return
         }
         ErrorView(stringResource(R.string.playback_stopped), stringResource(R.string.unknown_error), onFiles = onFiles) {

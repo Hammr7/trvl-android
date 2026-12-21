@@ -32,4 +32,10 @@ class EngineChoiceTest {
     @Test fun exoNeverHandsOver() {
         assertFalse(hdrHandover(EngineChoice(EngineKind.EXO, EngineReason.CHOSEN), "pq"))
     }
+
+    @Test fun softwareDecodingStopsAt1080p() {
+        assertTrue(softwareDecodable(1920, 1080))
+        assertFalse(softwareDecodable(3840, 2160))
+        assertFalse(softwareDecodable(3840, 1600))
+    }
 }

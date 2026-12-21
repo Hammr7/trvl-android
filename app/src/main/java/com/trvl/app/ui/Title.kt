@@ -2,8 +2,13 @@ package com.trvl.app.ui
 
 import androidx.compose.ui.focus.onFocusChanged
 import com.trvl.app.data.LinkPrefetch
+import com.trvl.app.data.Playback
 import androidx.compose.foundation.background
-import androidx.activity.compose.BackHandler
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -12,7 +17,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.draw.shadow
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -61,7 +65,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.trvl.app.R
 import com.trvl.app.catalog.CatalogRepository
-import com.trvl.app.catalog.DeviceCaps
 import com.trvl.app.catalog.Episode
 import com.trvl.app.catalog.MediaType
 import com.trvl.app.catalog.PlaybackPrefs
@@ -119,31 +122,30 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
     var episodes by remember { mutableStateOf<List<Episode>>(emptyList()) }
     LaunchedEffect(card.titleId, season, prefs) {
         withContext(Dispatchers.IO) {
-            if (card.type == MediaType.MOVIE) movieFiles = SourcePicker.rank(repo.movieSources(card.titleId), prefs, DeviceCaps())
+            if (card.type == MediaType.MOVIE) movieFiles = SourcePicker.rank(repo.movieSources(card.titleId), prefs, Playback.deviceCaps())
             else season?.let { episodes = repo.episodes(card.titleId, it); names = repo.episodeNames(card.titleId, it) }
         }
     }
     val scope = rememberCoroutineScope()
+    // TV: the files (or episodes) in a dialog when asked for; phone and tablet: always listed below.
+    val tv = isTv()
+    var showList by remember { mutableStateOf(tv && files) }
     val pick: (Source) -> Unit = { s ->
+        showList = false
         val req = PlayRequest(card, s.uri, s.season, s.episode, s.hdr, s.fps)
         scope.launch {
             val next = if (s.season != null) withContext(Dispatchers.IO) { nextEpisode(repo, req, prefs) } else null
             nav.open(Route.Play(req, next = next))
         }
     }
-    val tv = isTv()
-    // TV: the poster on the right until the files (or episodes) are asked for; phone: always listed below.
-    var showList by remember { mutableStateOf(!tv || files) }
     val playFocus = remember { FocusRequester() }
     val listAction = remember { FocusRequester() }
     val listFirst = remember { FocusRequester() }
     val best = if (card.type == MediaType.MOVIE) movieFiles.firstOrNull()
-        else episodes.firstOrNull { it.season == continueAt?.season && it.episode == continueAt.episode }?.let { SourcePicker.best(it.sources, prefs, DeviceCaps()) }
-            ?: episodes.firstNotNullOfOrNull { SourcePicker.best(it.sources, prefs, DeviceCaps()) }
+        else episodes.firstOrNull { it.season == continueAt?.season && it.episode == continueAt.episode }?.let { SourcePicker.best(it.sources, prefs, Playback.deviceCaps()) }
+            ?: episodes.firstNotNullOfOrNull { SourcePicker.best(it.sources, prefs, Playback.deviceCaps()) }
     // The file Play will start with is resolved as the page opens; any file you land on in the list, after a pause.
     LaunchedEffect(best?.uri) { best?.let { LinkPrefetch.request(it.uri) } }
-    if (tv) BackHandler(enabled = showList) { showList = false; runCatching { listAction.requestFocus() } }
-    LaunchedEffect(showList) { if (tv && showList) { withFrameNanos { }; runCatching { listFirst.requestFocus() } } }
 
     // Split so phone can fix the head and the actions in place and let only the description scroll in its
     // own bounded box (a long overview must not push the Play button and the episode list off screen).
@@ -227,11 +229,11 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
             if (card.type == MediaType.SERIES && d.seasons.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s1), modifier = Modifier.padding(bottom = Tokens.s2)) {
                     items(d.seasons, key = { it.number }) { s ->
-                        SelectChip(stringResource(R.string.season_n, s.number), s.number == season, { season = s.number }, overArt = true)
+                        SelectChip(stringResource(R.string.season_n, s.number), s.number == season, { season = s.number }, overArt = !tv)
                     }
                 }
             }
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+            LazyColumn(Modifier.weight(1f, fill = !tv), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
                 if (card.type == MediaType.MOVIE) {
                     items(movieFiles.size, key = { movieFiles[it].linkId }) { i ->
                         SourceRow(movieFiles[i], best = i == 0, focus = if (i == 0) listFirst else null, onFocused = { LinkPrefetch.request(movieFiles[i].uri, Tokens.PREFETCH_FOCUS_MS) }) { pick(movieFiles[i]) }
@@ -243,7 +245,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
                             focus = if (episodes.isEmpty() && i == 0) listFirst else null) { pick(packs[i]) }
                     }
                     episodes.forEachIndexed { index, episode ->
-                        val ranked = SourcePicker.rank(episode.sources, prefs, DeviceCaps())
+                        val ranked = SourcePicker.rank(episode.sources, prefs, Playback.deviceCaps())
                         item { Text("E%02d  %s".format(episode.episode, names[episode.episode].orEmpty())) }
                         items(ranked.size) { i ->
                             val source = ranked[i]
@@ -286,8 +288,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) {
             hero(Modifier.weight(1f).padding(top = Tokens.s4))
             Box(Modifier.weight(0.8f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
-                if (showList) list(Modifier.fillMaxSize().padding(vertical = Tokens.s3))
-                else poster(Modifier.fillMaxHeight(0.78f))
+                poster(Modifier.fillMaxHeight(0.78f))
             }
         }
     } else {
@@ -301,6 +302,32 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
         }
     }
     FocusOnce(playFocus, best != null)
+    if (tv && showList) FilesDialog(
+        card.title + " · " + if (card.type == MediaType.MOVIE) stringResource(R.string.files_n, movieFiles.size) else stringResource(R.string.episodes),
+        onDismiss = { showList = false; runCatching { listAction.requestFocus() } },
+    ) {
+        list(Modifier)
+        FocusOnce(listFirst, movieFiles.isNotEmpty() || episodes.isNotEmpty())
+    }
+}
+
+/** TV: the files over the dimmed page, as tall as they need. Back closes it. */
+@Composable
+private fun FilesDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        // A dialog is a window of its own and starts from the system's density, without the TV scale.
+        CompositionLocalProvider(LocalDensity provides density) {
+            Box(Modifier.fillMaxSize().tvOverscan(), contentAlignment = Alignment.Center) {
+                Surface(Modifier.fillMaxWidth(Tokens.FILES_DIALOG_SHARE), RoundedCornerShape(Tokens.radius), Tokens.surface, Tokens.textPrimary) {
+                    Column(Modifier.padding(Tokens.s3), verticalArrangement = Arrangement.spacedBy(Tokens.s2)) {
+                        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        content()
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** For text drawn straight on the backdrop; not for labels on a filled surface (Play, tags, file rows). */
@@ -310,15 +337,18 @@ private fun TextStyle.overArt() = copy(shadow = Tokens.textShadow)
 private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: FocusRequester?, onFocused: () -> Unit = {}, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocused() }.focusRow(onClick, focus), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
         label?.let { Text(it, fontWeight = FontWeight.Bold) }
-        Tag(if (s.uri.startsWith("reborn:")) "Reborn" else "Nebula")
         // An unknown quality shows no tag rather than a bare "?".
         if (s.quality != Quality.UNKNOWN) Tag(qualityLabel(s.quality), if (best) Tokens.accent else Tokens.surfaceHigh, if (best) Tokens.textPrimary else Tokens.textSecondary)
         if (s.hdr) Tag("HDR")
         if (s.remux) Tag("REMUX")
-        s.audioCodecs.forEach { Tag(it) }
+        // The one part that may be cut short: the size at the end always stays whole.
+        Text(
+            s.audioCodecs.joinToString(", ") { it.replace(",", ", ") }, Modifier.weight(1f), Tokens.textSecondary,
+            style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
         if (s.languages.isNotEmpty()) LanguageTag(languageBadges(s.languages))
-        Box(Modifier.weight(1f))
-        if (s.sizeBytes > 0) Text("%.1f GB".format(s.sizeBytes / 1e9), color = Tokens.textMuted)
+        Tag(if (s.uri.startsWith("reborn:")) "Reborn" else "Nebula")
+        if (s.sizeBytes > 0) Text("%.1f GB".format(s.sizeBytes / 1e9), color = Tokens.textMuted, maxLines = 1, softWrap = false)
     }
 }
 
@@ -351,7 +381,7 @@ fun nextEpisode(repo: CatalogRepository, req: PlayRequest, prefs: PlaybackPrefs)
     val titleId = req.card.titleId.takeIf { it > 0 } ?: repo.card(req.card.type, req.card.tmdbId)?.titleId ?: return null
     val candidates = repo.episodes(titleId, season).filter { it.episode > episode } + repo.episodes(titleId, season + 1)
     val e = candidates.firstOrNull() ?: return null
-    val best = SourcePicker.best(e.sources, prefs, DeviceCaps()) ?: return null
+    val best = SourcePicker.best(e.sources, prefs, Playback.deviceCaps()) ?: return null
     return PlayRequest(req.card, best.uri, e.season, e.episode, best.hdr, best.fps)
 }
 

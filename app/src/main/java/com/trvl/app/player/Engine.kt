@@ -36,6 +36,9 @@ val mpvAvailable: Boolean get() = android.os.Build.VERSION.SDK_INT >= 26
 fun fallbackEngine(current: EngineKind, everReady: Boolean, alreadyFellBack: Boolean, linkFailure: Boolean): EngineKind? =
     if (everReady || alreadyFellBack || linkFailure) null else if (current == EngineKind.EXO) EngineKind.MPV else EngineKind.EXO
 
+/** Whether MPV may try in software what the hardware can't decode. 4K is too much for the CPUs in these devices: it hangs. */
+fun softwareDecodable(width: Int, height: Int): Boolean = maxOf(width, height) <= 1920
+
 /**
  * What PlayScreen needs from an engine beyond Media3's [Player], which both expose (controls, next-episode card and a
  * future MediaSession only see [player]): loading a link, telling failures apart, the video view and the info panel.
