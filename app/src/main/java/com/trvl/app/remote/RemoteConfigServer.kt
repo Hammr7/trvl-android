@@ -11,6 +11,7 @@ import com.trvl.app.data.SubtitleStyle
 import com.trvl.app.debrid.Debrid
 import com.trvl.app.nebula.ConfigImporter
 import com.trvl.app.player.BOOST_LEVELS
+import com.trvl.app.ui.isTv
 import com.trvl.app.work.CatalogWork
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
@@ -165,7 +166,9 @@ class RemoteConfigServer private constructor(
                     .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux)
                     .put("engine", prefs.playerEngine.name)
                     .put("volumeBoost", prefs.volumeBoost).put("volumeBoostOptions", JSONArray(BOOST_LEVELS))
-                    .put("dolbyVisionConvert", prefs.dolbyVisionConvert),
+                    .put("dolbyVisionConvert", prefs.dolbyVisionConvert)
+                    // TVs only: absent elsewhere, so the page doesn't show it.
+                    .apply { if (isTv(app)) put("matchFrameRate", prefs.matchFrameRate) },
             )
             .put(
                 "subtitles",
@@ -251,6 +254,10 @@ class RemoteConfigServer private constructor(
             }
             if (p.has("dolbyVisionConvert")) {
                 val v = bool(p, "dolbyVisionConvert", "playback"); saves += { prefs.dolbyVisionConvert = v }
+            }
+            if (p.has("matchFrameRate")) {
+                if (!isTv(app)) throw SettingsRejected("playback.matchFrameRate is only for TVs")
+                val v = bool(p, "matchFrameRate", "playback"); saves += { prefs.matchFrameRate = v }
             }
         }
         doc.optJSONObject("subtitles")?.let { s ->

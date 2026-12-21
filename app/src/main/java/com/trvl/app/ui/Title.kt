@@ -122,7 +122,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator) {
     }
     val scope = rememberCoroutineScope()
     val pick: (Source) -> Unit = { s ->
-        val req = PlayRequest(card, s.uri, s.season, s.episode, s.hdr)
+        val req = PlayRequest(card, s.uri, s.season, s.episode, s.hdr, s.fps)
         scope.launch {
             val next = if (s.season != null) withContext(Dispatchers.IO) { nextEpisode(repo, req, prefs) } else null
             nav.open(Route.Play(req, next = next))
@@ -336,7 +336,7 @@ fun nextEpisode(repo: CatalogRepository, req: PlayRequest, prefs: PlaybackPrefs)
     val candidates = repo.episodes(titleId, season).filter { it.episode > episode } + repo.episodes(titleId, season + 1)
     val e = candidates.firstOrNull() ?: return null
     val best = SourcePicker.best(e.sources, prefs, DeviceCaps()) ?: return null
-    return PlayRequest(req.card, best.uri, e.season, e.episode, best.hdr)
+    return PlayRequest(req.card, best.uri, e.season, e.episode, best.hdr, best.fps)
 }
 
 

@@ -69,7 +69,11 @@ internal fun mediaItem(link: ResolvedLink, req: PlayRequest): MediaItem =
 
 /** ExoPlayer with the parallel-range data source, trvl's renderers (audio route, DTS, subtitle delay) and PlayerView. */
 @OptIn(UnstableApi::class)
-internal class ExoEngine(context: Context, private val req: PlayRequest, assFileStyle: Boolean, dolbyVisionConvert: Boolean) : PlaybackEngine {
+internal class ExoEngine(
+    context: Context, private val req: PlayRequest, assFileStyle: Boolean, dolbyVisionConvert: Boolean,
+    /** [DisplayRate] sets the screen's rate, so Media3 must not ask for one of its own (Surface.setFrameRate). */
+    screenRateMatched: Boolean,
+) : PlaybackEngine {
     override val kind = EngineKind.EXO
     // SSA/ASS keep the file's styling through libass unless the user asked for their own style (read once per player).
     private val styled = if (assFileStyle) StyledSubtitles.createOrNull() else null
@@ -103,6 +107,7 @@ internal class ExoEngine(context: Context, private val req: PlayRequest, assFile
         val attributes = androidx.media3.common.AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
         ExoPlayer.Builder(context, renderers).setTrackSelector(selector)
+            .setVideoChangeFrameRateStrategy(if (screenRateMatched) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)
             .setAudioAttributes(attributes, true).setHandleAudioBecomingNoisy(true)
             // Session "skip back/forward" (Assistant, system controls) jumps as far as the on-screen buttons.
             .setSeekBackIncrementMs(SEEK_STEP_MS).setSeekForwardIncrementMs(SEEK_STEP_MS).build()

@@ -245,6 +245,11 @@ private fun PlaybackSection() {
                 SelectChip(stringResource(R.string.dv_convert), prefs.dolbyVisionConvert, { prefs.dolbyVisionConvert = !prefs.dolbyVisionConvert })
             }
         }
+        if (isTv()) SettingRow(stringResource(R.string.match_frame_rate), stringResource(R.string.match_frame_rate_help)) {
+            Chips {
+                SelectChip(stringResource(R.string.match_frame_rate_on), prefs.matchFrameRate, { prefs.matchFrameRate = !prefs.matchFrameRate })
+            }
+        }
     }
 }
 

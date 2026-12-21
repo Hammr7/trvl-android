@@ -168,6 +168,11 @@
     <string name="prefer">Preferir</string>
     <string name="dv_profile7">Dolby Vision perfil 7</string>
     <string name="dv_convert">Convertir a 8.1 si hace falta</string>
+    <string name="match_frame_rate">Frecuencia de la pantalla</string>
+    <string name="match_frame_rate_help">Las películas a 24 fps se ven sin tirones. La TV se queda en negro 1–2 s en cada cambio, antes del vídeo y al cerrarlo.</string>
+    <string name="match_frame_rate_on">Igualar a la del vídeo</string>
+    <string name="matching_screen">Ajustando la pantalla al vídeo…</string>
+    <string name="matching_screen_paused">Ajustando la pantalla al vídeo… Empezará en pausa.</string>
     <string name="subtitles_help">Cómo se ven al reproducir.</string>
     <string name="subtitles_ass">Subtítulos ASS/SSA</string>
     <string name="subtitles_ass_file_style">Mantener el estilo del archivo (fuentes, posiciones, efectos); desactivado: usar el estilo de arriba</string>

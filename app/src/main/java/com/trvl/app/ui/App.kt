@@ -166,11 +166,15 @@ fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogSt
                     } }
                 }
                 is Route.Collection -> Box(Modifier.safeDrawingPadding().tvOverscan().padding(horizontal = if (isTv()) 0.dp else Tokens.s2)) { catalog.repo()?.let { CollectionScreen(it, route.name, nav) } ?: NoCatalogYet() }
-                is Route.Play -> androidx.compose.runtime.key(route.req) {
-                    com.trvl.app.player.PlayScreen(route.req, route.resume, route.next, onDone = back) { n ->
-                        // Autoplay replaces this episode, so Back still returns to the title page.
-                        val repo = (catalog.state.value as? CatalogState.Ready)?.repo
-                        stack[stack.lastIndex] = Route.Play(n, next = repo?.let { nextEpisode(it, n, prefs.playback()) })
+                is Route.Play -> {
+                    // Outside the key: the screen's rate outlives an episode, and goes back when the player closes.
+                    val displayRate = com.trvl.app.player.rememberDisplayRate()
+                    androidx.compose.runtime.key(route.req) {
+                        com.trvl.app.player.PlayScreen(route.req, route.resume, route.next, displayRate, onDone = back) { n ->
+                            // Autoplay replaces this episode, so Back still returns to the title page.
+                            val repo = (catalog.state.value as? CatalogState.Ready)?.repo
+                            stack[stack.lastIndex] = Route.Play(n, next = repo?.let { nextEpisode(it, n, prefs.playback()) })
+                        }
                     }
                 }
             }

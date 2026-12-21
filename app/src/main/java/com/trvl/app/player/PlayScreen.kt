@@ -2,6 +2,7 @@ package com.trvl.app.player
 
 import com.trvl.app.ui.TitleBackdrop
 import com.trvl.app.data.LinkPrefetch
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -37,6 +38,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -60,20 +64,22 @@ import com.trvl.app.ui.TvOutlinedButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
 /**
  * What to play: a catalog file of [card] (an episode when [season] and [episode] are set). [hdr]: the catalog says
- * the file is HDR or Dolby Vision (not kept in Continue watching: MPV checks the stream).
+ * the file is HDR or Dolby Vision (not kept in Continue watching: MPV checks the stream). [fps]: the catalog's frame
+ * rate, as unreliable and as absent there (see [ScreenRateGate]).
  */
-data class PlayRequest(val card: TitleCard, val uri: String, val season: Int? = null, val episode: Int? = null, val hdr: Boolean = false) {
+data class PlayRequest(val card: TitleCard, val uri: String, val season: Int? = null, val episode: Int? = null, val hdr: Boolean = false, val fps: Double? = null) {
     val key: String get() = if (season != null && episode != null) episodeKey(card.tmdbId, season, episode) else movieKey(card.tmdbId)
     val title: String get() = if (season != null && episode != null) "%s · S%02dE%02d".format(card.title, season, episode) else card.title
 }
 
 /** Resolve the file, ask whether to resume, then play. [next]: the following episode, if any, for autoplay. */
 @Composable
-fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit) {
+fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, displayRate: DisplayRate?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit) {
     val library = LocalLibrary.current
     val resume = remember { library.resumePoint(req.key) }
     var startAt by remember { mutableStateOf(if (resume == null) 0L else if (resumeDirectly) resume.positionMs else null) }
@@ -93,6 +99,10 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, on
             error = e
         }
     }
+    val matchRate = com.trvl.app.ui.isTv() && com.trvl.app.ui.LocalPrefs.current.matchFrameRate
+    // Also with the setting just turned off, when the previous episode left the screen changed.
+    var screenReady by remember { mutableStateOf(displayRate == null || !(matchRate || displayRate.changed)) }
+    var startPaused by remember { mutableStateOf(false) }
     val l = link
     val e = error
     when {
@@ -106,7 +116,63 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, on
             ErrorView(stringResource(R.string.debrid_missing), stringResource(R.string.debrid_missing_detail), stringResource(R.string.back), onRetry = onDone)
         e != null -> ErrorView(stringResource(R.string.playback_failed), resolveErrorText(e)) { attempt++ }
         l == null -> Box(Modifier.fillMaxSize()) { TitleBackdrop(req.card); Box(Modifier.safeDrawingPadding()) { LoadingView(stringResource(R.string.resolving)) } }
-        else -> Player(req, l, startAt!!, next, onDone, onNext)
+        !screenReady -> ScreenRateGate(req, l, displayRate!!, matchRate) { paused -> startPaused = paused; screenReady = true }
+        else -> Player(req, l, startAt!!, startPaused, next, onDone, onNext)
+    }
+}
+
+/** The screen's rate for as long as the player is open, whatever plays in it; put back on leaving it or the app. */
+@Composable
+fun rememberDisplayRate(): DisplayRate? {
+    val activity = LocalActivity.current ?: return null
+    val rate = remember(activity) { DisplayRate(activity) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(rate, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) rate.suspend() else if (event == Lifecycle.Event.ON_START) rate.resume()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); rate.restore() }
+    }
+    return rate
+}
+
+/**
+ * Before any engine exists: finds the video's rate and matches the screen to it, so neither picture nor audio (whose
+ * HDMI output may vanish during the switch) starts until it settles. Pausing here (OK or a media key) or leaving the
+ * app makes the video start paused; Back closes the player as always.
+ */
+@Composable
+private fun ScreenRateGate(req: PlayRequest, link: ResolvedLink, rate: DisplayRate, matchRate: Boolean, onReady: (paused: Boolean) -> Unit) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var paused by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        // Started again on coming back to the app, so nothing opens in the background.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val fps = if (!matchRate || !rate.switchable()) null
+                else standardFrameRate(req.fps) ?: runInterruptible(Dispatchers.IO) { probeFrameRate(link.url) }
+            rate.match(fps)
+            onReady(paused)
+        }
+    }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) paused = true }
+        lifecycle.addObserver(observer)
+        PlayerKeys.handler = { e ->
+            val change: Boolean? = when (e.keyCode) {
+                KeyEvent.KEYCODE_MEDIA_PAUSE -> true
+                KeyEvent.KEYCODE_MEDIA_PLAY -> false
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> !paused
+                else -> null
+            }
+            if (change != null && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) paused = change
+            change != null
+        }
+        onDispose { PlayerKeys.handler = null; lifecycle.removeObserver(observer) }
+    }
+    Box(Modifier.fillMaxSize()) {
+        TitleBackdrop(req.card)
+        Box(Modifier.safeDrawingPadding()) { LoadingView(stringResource(if (paused) R.string.matching_screen_paused else R.string.matching_screen)) }
     }
 }
 
@@ -136,7 +202,7 @@ private class ViewerState {
     var showInfo by mutableStateOf(false)
     var autoplayCancelled by mutableStateOf(false)
     var speed = 1f
-    /** Paused (by the viewer or by leaving the app) when MPV handed over: the next engine must not start playing. */
+    /** Paused, by the viewer or by leaving the app: an engine taking over must not start playing. */
     var paused = false
 }
 
@@ -145,17 +211,17 @@ private class ViewerState {
  * [hdrHandover]); falling back once to the other one if it can't start this file (see [fallbackEngine]).
  */
 @Composable
-private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit) {
+private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, startPaused: Boolean, next: PlayRequest?, onDone: () -> Unit, onNext: (PlayRequest) -> Unit) {
     val prefs = com.trvl.app.ui.LocalPrefs.current
     var choice by remember { mutableStateOf(startEngine(prefs.playerEngine, req.hdr)) }
     var fellBack by remember { mutableStateOf(false) }
     var resumeAt by remember { mutableLongStateOf(startAtMs) }
     var link by remember { mutableStateOf(first) }
-    val viewer = remember { ViewerState() }
+    val viewer = remember { ViewerState().apply { paused = startPaused } }
     androidx.compose.runtime.key(choice) {
         EnginePlayer(req, link, resumeAt, choice, viewer, next, onDone, onNext, onStartFailed = { at, current, linkFailure ->
             val other = fallbackEngine(choice.kind, everReady = false, alreadyFellBack = fellBack, linkFailure = linkFailure)
-            if (other != null) { fellBack = true; viewer.paused = false; resumeAt = at; link = current; choice = EngineChoice(other, EngineReason.FALLBACK) }
+            if (other != null) { fellBack = true; resumeAt = at; link = current; choice = EngineChoice(other, EngineReason.FALLBACK) }
             other != null
         }, onHdrStream = { at, current, paused -> viewer.paused = paused; resumeAt = at; link = current; choice = EngineChoice(EngineKind.EXO, EngineReason.HDR) })
     }
@@ -184,11 +250,12 @@ private fun EnginePlayer(
     var subtitleDelayMs by remember { mutableIntStateOf(savedTracks?.subtitleDelayMs ?: 0) }
     val assFileStyle = com.trvl.app.ui.LocalPrefs.current.assFileStyle
     val dvConvert = com.trvl.app.ui.LocalPrefs.current.dolbyVisionConvert
+    val matchRate = com.trvl.app.ui.isTv() && com.trvl.app.ui.LocalPrefs.current.matchFrameRate
     // libmpv can fail to start (native library, GL): that counts as a start failure too.
     val created: Result<PlaybackEngine> = remember {
         runCatching {
             when (choice.kind) {
-                EngineKind.EXO -> ExoEngine(context, req, assFileStyle, dvConvert)
+                EngineKind.EXO -> ExoEngine(context, req, assFileStyle, dvConvert, matchRate)
                 EngineKind.MPV -> MpvEngine(context, req, assFileStyle)
             }.apply {
                 load(first, startAtMs)
@@ -265,6 +332,10 @@ private fun EnginePlayer(
                 } else if (!everReady && onStartFailed(player.currentPosition.coerceAtLeast(startAtMs), current, linkFailure)) {
                     Unit // The other engine takes over.
                 } else failure = error
+            }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                // MPV also stops on an error, which is not the viewer pausing.
+                if (player.playerError == null) viewer.paused = !playWhenReady
             }
             override fun onPlaybackParametersChanged(p: androidx.media3.common.PlaybackParameters) { viewer.speed = p.speed }
             override fun onPlaybackStateChanged(state: Int) {

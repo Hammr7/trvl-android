@@ -170,6 +170,11 @@
     <string name="prefer">Prefer</string>
     <string name="dv_profile7">Dolby Vision profile 7</string>
     <string name="dv_convert">Convert to 8.1 when needed</string>
+    <string name="match_frame_rate">Screen refresh rate</string>
+    <string name="match_frame_rate_help">Shows 24 fps films without judder. The TV goes black for 1–2 s when it switches, before the video and after closing it.</string>
+    <string name="match_frame_rate_on">Match the video</string>
+    <string name="matching_screen">Matching the screen to the video…</string>
+    <string name="matching_screen_paused">Matching the screen to the video… It will start paused.</string>
     <string name="subtitles_help">How they look while playing.</string>
     <string name="subtitles_ass">ASS/SSA subtitles</string>
     <string name="subtitles_ass_file_style">Keep the file\'s own style (fonts, positions, effects); off: use the style above</string>
