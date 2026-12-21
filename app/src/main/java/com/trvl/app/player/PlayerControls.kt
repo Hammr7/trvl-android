@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -314,7 +316,7 @@ fun PlayerControls(
                 Text(
                     title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White,
                     style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = Tokens.overscanH, end = Tokens.overscanH, top = Tokens.overscanV, bottom = Tokens.s4),
+                    modifier = Modifier.padding(start = Tokens.overscanH, end = Tokens.overscanH, top = playerTopInset(), bottom = Tokens.s4),
                 )
             }
             Spacer(Modifier.weight(1f))
@@ -520,6 +522,18 @@ private fun ControlButton(
     }
 }
 
+/**
+ * Top margin of the title row and side sheets: overscan on TV; elsewhere also clear of the status bar (clock, icons),
+ * which the player draws under as every phone screen does.
+ */
+@Composable
+private fun playerTopInset(): androidx.compose.ui.unit.Dp {
+    if (com.trvl.app.ui.isTv()) return Tokens.overscanV
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val statusBar = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+    return maxOf(Tokens.overscanV, statusBar + Tokens.s1)
+}
+
 /** Side sheet with the subtitle style; changes show on the video behind it as they are made. */
 @Composable
 private fun StyleSheet() {
@@ -532,7 +546,7 @@ private fun StyleSheet() {
     }
     Column(
         Modifier.fillMaxHeight().width(380.dp).background(Tokens.surface)
-            .padding(start = Tokens.s3, end = Tokens.overscanH, top = Tokens.overscanV, bottom = Tokens.overscanV)
+            .padding(start = Tokens.s3, end = Tokens.overscanH, top = playerTopInset(), bottom = Tokens.overscanV)
             .verticalScroll(androidx.compose.foundation.rememberScrollState()),
     ) {
         Text(stringResource(R.string.subtitle_style), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = Tokens.s2))
@@ -558,7 +572,7 @@ private fun TrackMenu(
             .fillMaxHeight()
             .width(380.dp)
             .background(Tokens.surface)
-            .padding(start = Tokens.s3, end = Tokens.overscanH, top = Tokens.overscanV, bottom = Tokens.overscanV),
+            .padding(start = Tokens.s3, end = Tokens.overscanH, top = playerTopInset(), bottom = Tokens.overscanV),
     ) {
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = Tokens.s2))
         Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
