@@ -47,7 +47,7 @@ private fun mpvSections(ctx: android.content.Context, player: MpvPlayer, link: R
     val spdif = p("audio-out-params/format")?.startsWith("spdif") == true
     val audio = listOfNotNull(
         p("audio-codec")?.let { ctx.getString(R.string.info_format) to it },
-        p("audio-params/channel-count")?.let { ctx.getString(R.string.info_channels_label) to it },
+        p("audio-params/channel-count")?.let { ctx.getString(R.string.info_channels_label) to it + stereoNote(ctx, it.toIntOrNull() ?: 0) },
         ctx.getString(R.string.info_output) to ctx.getString(if (spdif) R.string.info_out_bitstream else R.string.info_out_mpv),
     )
     val name = link.filename ?: runCatching { URI(link.url).path.substringAfterLast('/') }.getOrNull()

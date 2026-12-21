@@ -138,6 +138,7 @@
     <string name="info_model">Modelo</string>
     <string name="info_display">Pantalla</string>
     <string name="info_display_hdr">HDR de la pantalla</string>
+    <string name="info_hdmi_stereo">→ estéreo (lo que admite ahora el HDMI)</string>
     <string name="info_hdmi_audio">Audio HDMI</string>
     <string name="info_none">Ninguno</string>
     <string name="nothing_here">No hay nada aquí</string>

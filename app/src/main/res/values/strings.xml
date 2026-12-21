@@ -140,6 +140,7 @@
     <string name="info_model">Model</string>
     <string name="info_display">Display</string>
     <string name="info_display_hdr">Display HDR</string>
+    <string name="info_hdmi_stereo">→ stereo (all HDMI accepts now)</string>
     <string name="info_hdmi_audio">HDMI audio</string>
     <string name="info_none">None</string>
     <string name="nothing_here">Nothing here</string>

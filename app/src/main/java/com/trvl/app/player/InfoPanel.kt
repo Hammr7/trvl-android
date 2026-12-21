@@ -214,7 +214,7 @@ private fun audioSection(ctx: Context, player: ExoPlayer, renderers: TrvlRendere
                 if (isDts && renderers.dts == DtsOutput.DECODE) ctx.getString(R.string.info_why_dts)
                 else ctx.getString(R.string.info_why_no_bitstream, codecLongName(f.sampleMimeType))
         }
-        rows += "HDMI" to (if (route.bitstream) codecLongName(route.input.sampleMimeType) else "PCM") + " · " + ctx.getString(R.string.info_channels, route.input.channelCount)
+        rows += "HDMI" to (if (route.bitstream) codecLongName(route.input.sampleMimeType) else "PCM") + " · " + ctx.getString(R.string.info_channels, route.input.channelCount) + stereoNote(ctx, route.input.channelCount)
     }
     decoders.audio?.takeIf { route?.bitstream != true }?.let { rows += ctx.getString(R.string.info_decoder) to it }
     groups.flatMap { g -> (0 until g.length).filter { !g.isTrackSupported(it) }.map { g.getTrackFormat(it) } }.forEach {
@@ -246,6 +246,18 @@ private fun fileSection(ctx: Context, player: ExoPlayer, link: ResolvedLink, mbp
     return InfoSection(ctx.getString(R.string.info_file), rows)
 }
 
+private fun hdmiOutputs(ctx: Context): List<AudioDeviceInfo> = ctx.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+    .filter { it.type in setOf(AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_HDMI_EARC) }
+
+/** The most channels the HDMI side says it takes; null when it doesn't say. */
+private fun hdmiMaxChannels(hdmi: List<AudioDeviceInfo>): Int? = hdmi.flatMap { it.channelCounts.toList() }.maxOrNull()
+
+/** " → stereo (…)" when surround goes out but HDMI only takes stereo: Android mixes it down after the player. */
+internal fun stereoNote(ctx: Context, channels: Int): String =
+    if (reducedToStereo(channels, hdmiMaxChannels(hdmiOutputs(ctx)))) " " + ctx.getString(R.string.info_hdmi_stereo) else ""
+
+internal fun reducedToStereo(channels: Int, hdmiMax: Int?) = channels > 2 && hdmiMax != null && hdmiMax <= 2
+
 internal fun deviceSection(ctx: Context): InfoSection {
     val rows = mutableListOf<Pair<String, String>>()
     val model = if (Build.MODEL.startsWith(Build.MANUFACTURER, ignoreCase = true)) Build.MODEL else "${Build.MANUFACTURER} ${Build.MODEL}"
@@ -263,10 +275,9 @@ internal fun deviceSection(ctx: Context): InfoSection {
         }
     }.orEmpty()
     rows += ctx.getString(R.string.info_display_hdr) to hdrTypes.joinToString(" · ").ifEmpty { ctx.getString(R.string.info_none) }
-    val hdmi = ctx.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-        .filter { it.type in setOf(AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_HDMI_EARC) }
+    val hdmi = hdmiOutputs(ctx)
     val encodings = hdmi.flatMap { d -> d.encodings.toList() }.distinct().mapNotNull { encodingName(it) }.distinct()
-    val channels = hdmi.flatMap { d -> d.channelCounts.toList() }.maxOrNull()
+    val channels = hdmiMaxChannels(hdmi)
     rows += ctx.getString(R.string.info_hdmi_audio) to
         (encodings.joinToString(" · ").ifEmpty { ctx.getString(R.string.info_none) } + (channels?.let { " · " + ctx.getString(R.string.info_channels_max, it) } ?: ""))
     return InfoSection(ctx.getString(R.string.info_device), rows)

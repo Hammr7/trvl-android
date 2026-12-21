@@ -157,6 +157,8 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 
 - Engines: ExoPlayer (default) or MPV (always labelled "MPV (experimental)" where it is chosen), Settings → Playback → Player engine (also on the phone page; both hide it below Android 8, which MPV needs). The controls,
   menus, info panel layout and keys are the same on both; the info panel's Video section names the engine in use.
+  Its channel row adds "→ stereo" when surround is playing and HDMI only takes 2 channels at that moment (Android mixes
+  it down after the player, bitstream included); nothing else warns.
   If the chosen engine fails before playback starts, for a reason other than the link, the other engine tries once
   from the same position, silently. A video format the device can't decode counts as such a failure on ExoPlayer, which
   would otherwise play the sound alone.
