@@ -122,6 +122,10 @@ press only leaves that mode.
 7. Bump, build, tag and push **only when the user asks**.
 
 ## Known issues
+- MPV can freeze the app (seen once on the Streamer, 0.1.7, 2026-12-20; paused by the user). Android's trace: the main
+  thread waited in `MpvPlayer.setSubtitleDelayMs`, because every mpv property write waits for mpv's core thread, which
+  was inside `MediaCodec.dequeueOutputBuffer`. Not reproduced since, and why the core was busy is unknown. Likely fix:
+  send mpv's writes and commands from a thread of their own; surface loss and release still need care.
 - `MpvStream` reads a private field of libmpv-android 1.1.0: re-check it on every update of that library.
 - With 24p on, a file without a catalog frame rate is probed first, which delays its start.
 

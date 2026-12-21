@@ -15,25 +15,27 @@ data class PlaybackPrefs(
 
 /**
  * Orders a title's files, best first, for the Play button. In order of importance:
- * 1. Audio language: the first preferred language beats the second; a file that does not say comes next (the
- *    catalog is Spanish, so it is often Spanish); other languages last.
+ * 1. Audio language: the first preferred language beats the second; a file that does not say counts as Spanish (the
+ *    catalog is), so a 4K file isn't passed over for a labelled 1080p one; other languages last.
  * 2. Resolution: the highest that does not exceed the device (and the user's cap); above-cap files go last.
- * 3. HDR when the screen supports it, SDR when it does not.
- * 4. Atmos, then remux (if preferred), then the bigger file.
+ * 3. At the same resolution, a file that says it has the language before one that does not say.
+ * 4. HDR when the screen supports it, SDR when it does not.
+ * 5. Atmos, then remux (if preferred), then the bigger file.
  */
 object SourcePicker {
     fun rank(sources: List<Source>, prefs: PlaybackPrefs, caps: DeviceCaps): List<Source> {
         val cap = minOf(caps.maxQuality.rank, prefs.maxQuality?.rank ?: Int.MAX_VALUE)
         val wanted = prefs.audioLanguages
         fun language(s: Source): Int {
-            if (s.languages.isEmpty()) return wanted.size
-            val i = wanted.indexOfFirst { it in s.languages }
-            return if (i >= 0) i else wanted.size + 1
+            val spoken = s.languages.ifEmpty { listOf("es") }
+            val i = wanted.indexOfFirst { it in spoken }
+            return if (i >= 0) i else wanted.size
         }
         return sources.sortedWith(
             compareBy<Source> { language(it) }
                 .thenBy { if (it.quality.rank > cap) 1 else 0 }
                 .thenByDescending { it.quality.rank }
+                .thenBy { it.languages.isEmpty() }
                 .thenByDescending { it.hdr == caps.hdr }
                 .thenByDescending { prefs.preferAtmos && it.atmos }
                 .thenByDescending { prefs.preferRemux && it.remux }
