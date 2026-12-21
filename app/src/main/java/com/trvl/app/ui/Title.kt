@@ -47,7 +47,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.platform.LocalContext
@@ -374,22 +376,17 @@ private fun FilesDialog(title: String, onDismiss: () -> Unit, content: @Composab
 private fun TextStyle.overArt() = copy(shadow = Tokens.textShadow)
 
 /**
- * One file. On the TV: a thin line under each, close together. Resting on one reads its header, once ever
- * ([FileFactsStore]), for what the catalog doesn't say; that also leaves its link or NZB ready for Play.
+ * One file. Its header is read once ever ([FileFactsStore]) for what the catalog doesn't say, which also leaves its
+ * link or NZB ready for Play: on the TV by resting on it, on touch screens, where nothing has focus, with a button.
  */
 @Composable
 private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: FocusRequester?, onFocused: () -> Unit = {}, onClick: () -> Unit) {
-    if (!isTv()) return SourceLine(s, best, label, Modifier.onFocusChanged { if (it.isFocused) onFocused() }.focusRow(onClick, focus))
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val done = FileFactsStore.has(s)
-    var focused by remember { mutableStateOf(false) }
     var reading by remember(s.uri) { mutableStateOf(false) }
     var failed by remember(s.uri) { mutableStateOf(false) }
-    LaunchedEffect(s.uri, focused) {
-        if (done) { if (focused) onFocused(); return@LaunchedEffect }
-        // Leaving the row stops it; coming back to one that failed tries again.
-        if (!focused) return@LaunchedEffect
-        delay(Tokens.PREFETCH_FOCUS_MS)
+    suspend fun read() {
         reading = true
         failed = false
         try {
@@ -403,6 +400,27 @@ private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: Fo
         } finally {
             reading = false
         }
+    }
+    if (!isTv()) {
+        Row(Modifier.fillMaxWidth().focusRow(onClick, focus), verticalAlignment = Alignment.CenterVertically) {
+            SourceLine(s, best, label, Modifier.weight(1f))
+            if (!done) IconButton({ scope.launch { read() } }, enabled = !reading) {
+                when {
+                    reading -> CircularProgressIndicator(Modifier.size(Tokens.fileStatusSize), strokeWidth = 2.dp)
+                    failed -> Icon(Icons.Rounded.ErrorOutline, stringResource(R.string.file_unreadable), tint = Tokens.danger)
+                    else -> Icon(Icons.AutoMirrored.Rounded.ManageSearch, stringResource(R.string.file_read_action), tint = Tokens.textSecondary)
+                }
+            }
+        }
+        return
+    }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(s.uri, focused) {
+        // Leaving the row stops it; coming back to one that failed tries again.
+        if (!focused) return@LaunchedEffect
+        if (done) return@LaunchedEffect onFocused()
+        delay(Tokens.PREFETCH_FOCUS_MS)
+        read()
     }
     Column {
         Row(
@@ -419,9 +437,11 @@ private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: Fo
     }
 }
 
+/** What is known of a file: one line, or two on a phone, where one would leave no room for the audio. */
 @Composable
 private fun SourceLine(s: Source, best: Boolean, label: String?, modifier: Modifier) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+    val gap = Arrangement.spacedBy(Tokens.s1)
+    val picture: @Composable () -> Unit = {
         label?.let { Text(it, fontWeight = FontWeight.Bold) }
         // The quality in a column of its own, so every line starts alike; empty when unknown, never a bare "?".
         Text(
@@ -432,18 +452,43 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, modifier: Modif
         if (s.hdr) Tag(s.hdrFormat ?: "HDR", textColor = Tokens.textPrimary)
         if (s.atmos) Tag("Atmos", textColor = Tokens.textPrimary)
         if (s.remux) Tag("Remux", textColor = Tokens.textPrimary)
-        // The one part that may be cut short: the size at the end always stays whole.
+    }
+    // The one part that may be cut short: the size always stays whole.
+    val audio: @Composable (Modifier) -> Unit = { m ->
         Text(
             s.audioCodecs.map { it.removeSuffix(" Atmos") }.distinct().joinToString(" · ") +
-                (if (s.subtitles.isEmpty()) "" else "   CC " + s.subtitles.joinToString(" ") { it.uppercase() }), Modifier.weight(1f), Tokens.textSecondary,
-            style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                (if (s.subtitles.isEmpty()) "" else "   CC " + s.subtitles.joinToString(" ") { it.uppercase() }),
+            m, Tokens.textSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
+    }
+    val origin: @Composable () -> Unit = {
         if (s.languages.isNotEmpty()) LanguageTag(languageBadges(s.languages))
         Text(if (s.uri.startsWith("reborn:")) "Reborn" else "Nebula", color = Tokens.textMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false)
+    }
+    val size: @Composable () -> Unit = {
         Text(
             if (s.sizeBytes > 0) "%.1f GB".format(s.sizeBytes / 1e9) else "", Modifier.widthIn(min = Tokens.fileSizeWidth),
             Tokens.textPrimary, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
         )
+    }
+    if (!isTv() && LocalConfiguration.current.screenWidthDp < 600) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) { picture() }
+                size()
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
+                audio(Modifier.weight(1f))
+                origin()
+            }
+        }
+    } else {
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
+            picture()
+            audio(Modifier.weight(1f))
+            origin()
+            size()
+        }
     }
 }
 

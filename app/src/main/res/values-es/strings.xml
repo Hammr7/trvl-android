@@ -283,6 +283,7 @@
     <string name="filter_spanish">Español</string>
     <string name="filter_english">Inglés</string>
     <string name="no_files_match">Ningún archivo cumple estos filtros</string>
+    <string name="file_read_action">Leer el archivo para ver más detalles</string>
     <string name="file_unreadable">No se pudo leer el archivo</string>
     <string name="file_unplayable">No compatible</string>
     <string name="choose_video">Elige un vídeo</string>

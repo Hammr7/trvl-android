@@ -285,6 +285,7 @@
     <string name="filter_spanish">Spanish</string>
     <string name="filter_english">English</string>
     <string name="no_files_match">No file matches these filters</string>
+    <string name="file_read_action">Read the file for more details</string>
     <string name="file_unreadable">The file could not be read</string>
     <string name="file_unplayable">Not playable here</string>
     <string name="choose_video">Choose a video</string>
