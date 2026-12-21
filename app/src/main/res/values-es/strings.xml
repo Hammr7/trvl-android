@@ -270,6 +270,7 @@
     <string name="usenet_disabled">Desactivado</string>
     <string name="usenet_missing">Falta una parte necesaria en los servidores Usenet configurados.</string>
     <string name="usenet_failed">No se pudo descargar el vídeo. Comprueba los servidores Usenet y las credenciales.</string>
+    <string name="nzb_unavailable">No se pudo obtener este archivo de Reborn. Comprueba su dirección y clave en Ajustes → Catálogo.</string>
     <string name="usenet_packed">Esta publicación requiere extracción. Elige un archivo de vídeo sin comprimir.</string>
     <string name="usenet_unconfigured">Añade un servidor Usenet activo en Ajustes → Proveedores de contenido.</string>
     <string name="usenet_memory">No hay memoria suficiente para reproducir desde Usenet. Cierra otras aplicaciones e inténtalo de nuevo.</string>

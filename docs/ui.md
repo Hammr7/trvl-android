@@ -62,7 +62,8 @@ background. `danger` only for errors and risky settings. Text: `textPrimary`, `t
 ## Focus (D-pad)
 - Everything is reachable with the arrow keys. Cards and rows use `Modifier.focusCard` / `focusRow` (white ring, slight
   zoom, soft glow). Chips are always `SelectChip` (focused = white with black text, selected = accent fill, otherwise
-  outline), never Material `FilterChip`. TV buttons are `TvButton` / `TvOutlinedButton`. Error views focus Retry.
+  outline), never Material `FilterChip`. TV buttons are `TvButton` / `TvOutlinedButton`. Error views focus Retry; playback errors also offer
+  Files, the title's other files.
 - Left from the content's left edge returns to the rail, on every tab; entering the rail lands on the selected tab.
 - Coming back from a pushed screen, grids (`rememberFocusRestore()`) and Home restore the focused cell.
 - After a touch or a mouse click (a TV can get them too: Android Studio's device mirroring, a USB mouse) Android refuses

@@ -188,9 +188,9 @@ fun LoadingView(message: String? = null) {
     }
 }
 
-/** [autofocus] off inside a top-bar tab: grabbing focus there pulls it out of the bar as the user moves along it. */
+/** [onFiles]: a second button, to pick another file of the title. [autofocus] off inside a top-bar tab: grabbing focus there pulls it out of the bar as the user moves along it. */
 @Composable
-fun ErrorView(title: String, error: String, actionLabel: String = stringResource(R.string.retry), autofocus: Boolean = true, onRetry: (() -> Unit)?) {
+fun ErrorView(title: String, error: String, actionLabel: String = stringResource(R.string.retry), autofocus: Boolean = true, onFiles: (() -> Unit)? = null, onRetry: (() -> Unit)?) {
     val retry = remember { FocusRequester() }
     Column(Modifier.fillMaxSize().padding(Tokens.s4), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -198,7 +198,10 @@ fun ErrorView(title: String, error: String, actionLabel: String = stringResource
         Text(error, color = Tokens.textSecondary, textAlign = TextAlign.Center)
         if (onRetry != null) {
             Spacer(Modifier.height(Tokens.s3))
-            TvButton(onClick = onRetry, modifier = Modifier.focusRequester(retry)) { Text(actionLabel) }
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+                TvButton(onClick = onRetry, modifier = Modifier.focusRequester(retry)) { Text(actionLabel) }
+                if (onFiles != null) TvOutlinedButton(onClick = onFiles) { Text(stringResource(R.string.all_files)) }
+            }
             if (autofocus) LaunchedEffect(Unit) { runCatching { retry.requestFocus() } }
         }
     }

@@ -272,6 +272,7 @@
     <string name="usenet_disabled">Disabled</string>
     <string name="usenet_missing">A required part is missing from the configured Usenet servers.</string>
     <string name="usenet_failed">Could not download the video. Check your Usenet servers and credentials.</string>
+    <string name="nzb_unavailable">Could not get this release from Reborn. Check its address and key in Settings → Catalog.</string>
     <string name="usenet_packed">This release needs extraction. Choose a plain video file.</string>
     <string name="usenet_unconfigured">Add an enabled Usenet server in Settings → Content providers.</string>
     <string name="usenet_memory">Not enough memory to start Usenet playback. Close other apps and try again.</string>

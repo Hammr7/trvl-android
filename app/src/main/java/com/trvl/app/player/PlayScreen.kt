@@ -5,6 +5,7 @@ import com.trvl.app.data.LinkPrefetch
 import com.trvl.app.usenet.ArticleMissing
 import com.trvl.app.usenet.NzbFile
 import com.trvl.app.usenet.PackedRelease
+import com.trvl.app.usenet.UsenetMemoryLow
 import com.trvl.app.usenet.UsenetStream
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -109,24 +110,25 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, di
     val waitingForResume = (reborn || selected != null) && startAt == null
     LaunchedEffect(attempt, waitingForResume, selected) {
         if (waitingForResume) return@LaunchedEffect
+        error = null
         if (reborn && selected == null) {
             try {
                 val options = runInterruptible(Dispatchers.IO) {
-                    val api = Playback.secrets.reborn() ?: throw com.trvl.app.usenet.NntpException("Catalog disabled")
-                    val videos = api.videos(context.cacheDir,req.uri.removePrefix("reborn:"))
-                    com.trvl.app.reborn.matchingVideos(videos,req.season,req.episode)
+                    val api = Playback.secrets.reborn() ?: throw NzbUnavailable()
+                    val videos = api.videos(context.cacheDir, req.uri.removePrefix("reborn:"))
+                    com.trvl.app.reborn.matchingVideos(videos, req.season, req.episode)
                 }
                 if (options.isEmpty()) throw ArticleMissing()
                 if (options.size == 1) selected = options.single() else choices = options
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) {
-                error = if (e is PackedRelease || e is ArticleMissing) e else com.trvl.app.usenet.NntpException("NZB unavailable")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = if (e is PackedRelease || e is ArticleMissing || e is UsenetMemoryLow) e else NzbUnavailable()
             }
             return@LaunchedEffect
         }
         val file = selected
         if (file != null) {
-            if (waitingForResume) return@LaunchedEffect
             val stream = UsenetStream(file, Playback.secrets.usenetAccounts, com.trvl.app.usenet.usenetBudget(context), Playback.secrets.usenetLimit)
             try {
                 runInterruptible(Dispatchers.IO) { stream.start() }
@@ -139,7 +141,6 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, di
             }
             return@LaunchedEffect
         }
-        error = null
         try {
             link = withContext(Dispatchers.IO) { Playback.resolveCached(req.uri) }
         } catch (e: ResolveException) {
@@ -170,10 +171,12 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, di
             ErrorView(stringResource(R.string.resolver_missing), stringResource(R.string.resolver_missing_detail), stringResource(R.string.all_files), onRetry = onFiles)
         (e as? DebridException)?.code == Playback.NO_DEBRID ->
             ErrorView(stringResource(R.string.debrid_missing), stringResource(R.string.debrid_missing_detail), stringResource(R.string.all_files), onRetry = onFiles)
-        e != null -> ErrorView(stringResource(R.string.playback_failed), resolveErrorText(e), stringResource(R.string.all_files), onRetry = onFiles)
+        e != null -> ErrorView(stringResource(R.string.playback_failed), resolveErrorText(e), onFiles = onFiles) { attempt++ }
         l == null -> Box(Modifier.fillMaxSize()) { TitleBackdrop(req.card); Box(Modifier.safeDrawingPadding()) { LoadingView(stringResource(R.string.resolving)) } }
         !screenReady -> ScreenRateGate(req, l, displayRate!!, matchRate) { paused -> startPaused = paused; screenReady = true }
-        else -> Player(req, l, startAt!!, startPaused, next, onDone, onFiles, onNext)
+        else -> Player(req, l, startAt!!, startPaused, next, onDone, onFiles, onRestart = { at ->
+            startAt = at; startPaused = false; link = null; attempt++
+        }, onNext)
     }
 }
 
@@ -234,7 +237,8 @@ private fun ScreenRateGate(req: PlayRequest, link: ResolvedLink, rate: DisplayRa
 
 @Composable
 private fun resolveErrorText(e: Exception): String = when {
-    e is com.trvl.app.usenet.UsenetMemoryLow -> stringResource(R.string.usenet_memory)
+    e is NzbUnavailable -> stringResource(R.string.nzb_unavailable)
+    e is UsenetMemoryLow -> stringResource(R.string.usenet_memory)
     e is ArticleMissing -> stringResource(R.string.usenet_missing)
     e is PackedRelease -> stringResource(R.string.usenet_packed)
     e is com.trvl.app.usenet.NoUsenetAccount -> stringResource(R.string.usenet_unconfigured)
@@ -245,6 +249,9 @@ private fun resolveErrorText(e: Exception): String = when {
     e is DebridException -> stringResource(R.string.debrid_failed, e.message ?: e.code)
     else -> e.message ?: stringResource(R.string.unknown_error)
 }
+
+/** Reborn did not deliver the release's NZB, or it can't be read. */
+private class NzbUnavailable : java.io.IOException()
 
 private const val DECODER_RETRY_DELAY_MS = 1_500L
 
@@ -272,7 +279,7 @@ private class ViewerState {
  * [hdrHandover]); falling back once to the other one if it can't start this file (see [fallbackEngine]).
  */
 @Composable
-private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, startPaused: Boolean, next: PlayRequest?, onDone: () -> Unit, onFiles: () -> Unit, onNext: (PlayRequest) -> Unit) {
+private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, startPaused: Boolean, next: PlayRequest?, onDone: () -> Unit, onFiles: () -> Unit, onRestart: (positionMs: Long) -> Unit, onNext: (PlayRequest) -> Unit) {
     val prefs = com.trvl.app.ui.LocalPrefs.current
     var choice by remember { mutableStateOf(startEngine(prefs.playerEngine, req.hdr)) }
     var fellBack by remember { mutableStateOf(false) }
@@ -280,7 +287,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, start
     var link by remember { mutableStateOf(first) }
     val viewer = remember { ViewerState().apply { paused = startPaused } }
     androidx.compose.runtime.key(choice) {
-        EnginePlayer(req, link, resumeAt, choice, viewer, next, onDone, onFiles, onNext, onStartFailed = { at, current, linkFailure ->
+        EnginePlayer(req, link, resumeAt, choice, viewer, next, onDone, onFiles, onRestart, onNext, onStartFailed = { at, current, linkFailure ->
             val other = if (!mpvAvailable) null else fallbackEngine(choice.kind, everReady = false, alreadyFellBack = fellBack, linkFailure = linkFailure)
             if (other != null) { fellBack = true; resumeAt = at; link = current; choice = EngineChoice(other, EngineReason.FALLBACK) }
             other != null
@@ -292,7 +299,10 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, start
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun EnginePlayer(
-    req: PlayRequest, first: ResolvedLink, startAtMs: Long, choice: EngineChoice, viewer: ViewerState, next: PlayRequest?, onDone: () -> Unit, onFiles: () -> Unit, onNext: (PlayRequest) -> Unit,
+    req: PlayRequest, first: ResolvedLink, startAtMs: Long, choice: EngineChoice, viewer: ViewerState, next: PlayRequest?, onDone: () -> Unit, onFiles: () -> Unit,
+    /** A broken Usenet download can't be prepared again: the whole playback starts over at that position. */
+    onRestart: (positionMs: Long) -> Unit,
+    onNext: (PlayRequest) -> Unit,
     /** Before the first READY: whether the caller switched engine (then this one is going away). */
     onStartFailed: (positionMs: Long, link: ResolvedLink, linkFailure: Boolean) -> Boolean,
     /** MPV found the stream is HDR (see [hdrHandover]): the caller moves it to ExoPlayer at that position. */
@@ -471,10 +481,14 @@ private fun EnginePlayer(
     if (f != null) {
         val downloadError = current.usenet?.failure
         if (downloadError != null) {
-            ErrorView(stringResource(R.string.playback_stopped), resolveErrorText(downloadError), stringResource(R.string.all_files), onRetry = onFiles)
+            ErrorView(stringResource(R.string.playback_stopped), resolveErrorText(downloadError), onFiles = onFiles) {
+                onRestart(player.currentPosition.coerceAtLeast(0))
+            }
             return
         }
-        ErrorView(stringResource(R.string.playback_stopped), stringResource(R.string.unknown_error), stringResource(R.string.all_files), onRetry = onFiles)
+        ErrorView(stringResource(R.string.playback_stopped), stringResource(R.string.unknown_error), onFiles = onFiles) {
+            failure = null; recoveries = 0; player.prepare(); player.play()
+        }
         return
     }
     var buffering by remember { mutableStateOf(true) }
