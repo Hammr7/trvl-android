@@ -503,6 +503,7 @@ private fun EnginePlayer(
             player, req.title, viewer.showInfo,
             onToggleInfo = { viewer.showInfo = !viewer.showInfo },
             onVisibleChange = { controlsVisible = it },
+            info = { if (viewer.showInfo) engine.Info(current, choice.reason, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(Tokens.s4)) },
             onBack = onDone,
             fit = viewer.fit,
             onCycleResize = { viewer.fit = VideoFit.entries[(viewer.fit.ordinal + 1) % VideoFit.entries.size] },
@@ -528,7 +529,6 @@ private fun EnginePlayer(
             audioNote = { f, supported, selected -> engine.audioNote(context, f, supported, selected) },
         )
         if (next != null && !viewer.autoplayCancelled) NextEpisodeCard(player, next, controlsVisible, onPlay = { onNext(next) }, onCancel = { viewer.autoplayCancelled = true })
-        if (viewer.showInfo) engine.Info(current, choice.reason, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(Tokens.s4))
     }
 }
 

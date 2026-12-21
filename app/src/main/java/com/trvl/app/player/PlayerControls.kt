@@ -154,6 +154,8 @@ fun PlayerControls(
     seriesTracks: com.trvl.app.data.SeriesTracks? = null,
     /** Exactly one id per call ("off" for no subtitles); traits are null for "off". */
     onTracksPicked: (audio: String?, subtitle: String?, traits: com.trvl.app.data.TrackTraits?) -> Unit = { _, _, _ -> },
+    /** The info panel, drawn over the controls and under the side sheets. */
+    info: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
     /** Subtitle delay in ms (> 0 shows them later), set from the subtitles menu. */
     subtitleDelayMs: Int = 0,
     onSubtitleDelay: (Int) -> Unit = {},
@@ -453,6 +455,7 @@ fun PlayerControls(
             Modifier.fillMaxSize().focusProperties { canFocus = false }
                 .clickable(remember { MutableInteractionSource() }, indication = null) { show() },
         )
+        info()
         val current = menu
         AnimatedVisibility(
             current != null, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut(),
