@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Plain http is allowed at the OS level only because some video hosts serve no TLS. The app itself refuses it
-     everywhere except the player's data source (net/Http.kt is https-only). System CAs only. -->
+     everywhere except the player's data source (net/Http.kt is https-only). System CAs only, plus Let's Encrypt's
+     ISRG Root X1: Android trusts it from 7.1.1, and on 7.0 the TMDB images and many sites chain to nothing older. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
         </trust-anchors>
     </base-config>
 </network-security-config>
