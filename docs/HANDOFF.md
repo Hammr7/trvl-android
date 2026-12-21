@@ -92,16 +92,18 @@ press only leaves that mode.
 2. **The user must create the Trakt app** at developer.trakt.tv and add the client ID. Real linking can't be tested before.
 3. Merge `main` into `feat/trakt-sync`, check it there, then fast-forward `main`. Expect overlaps in Settings, the phone
    page and the player (24p landed after Trakt branched).
-4. Finish the emulator tests:
-   - MPV → ExoPlayer handover for an HDR file started from Continue watching, keeping position, zoom, speed and pause
-   - styled subtitles; next-episode autoplay on both engines
+4. Still to test on an emulator:
+   - MPV → ExoPlayer handover for an HDR file the catalog doesn't mark as HDR, keeping position, zoom, speed and pause
+   - next-episode autoplay on ExoPlayer (passed on MPV)
    - every new option from the phone page
-   - pressing Back while MPV is still connecting on a slow network (must not freeze)
-   - the Dolby Vision conversion on the release build (R8 with JNI)
-5. Test on a real TV; the emulators can't do these:
-   - 24p: right mode, no judder, length of the black screen, passthrough audio after the switch, restore on exit
-   - HDR10, HLG and Dolby Vision output; Dolby and DTS passthrough on both engines
-   - whether MPV decodes ordinary SDR files in hardware (not known yet)
+   Passed on 2026-12-21: styled subtitles on both engines (karaoke letters overlap when the file asks for a font it
+   doesn't carry), and Back while MPV connects on a throttled network. The 4K TV emulator stalls for 1-2 s at a time on
+   both engines when throttled: that is the emulator, not MPV.
+5. Real TV (Google TV Streamer, production 0.2.0, 2026-12-21). Passed: Dolby Vision profile 8, and profile 7 converted
+   to 8.1 (0 dropped frames); 24p switch and restore; DTS-HD MA 7.1 decoded on both engines; MPV decoding 1080p H.264 in
+   hardware; HDR going to ExoPlayer with MPV chosen. Left, by eye and ear:
+   - 24p without judder, length of the black screen, passthrough audio after the switch
+   - the TV's own Dolby Vision badge, HDR10 and HLG; what a receiver reports for Dolby and DTS
    - boost by ear; MPV has no limiter, so 150 % may clip
 6. Playing on the TV from the phone, requested by the user, order still to be decided. Two ways, neither researched:
    trvl on the phone telling trvl on the TV what to play, or Google Cast (check its receiver's formats, and whether
