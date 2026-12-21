@@ -279,7 +279,8 @@
     <string name="all_files">Archivos</string>
     <string name="update_section">Actualizaciones</string>
     <string name="update_check">Buscar versiones nuevas</string>
-    <string name="update_check_help">Pregunta a GitHub una vez al día. No se instala nada sin que lo pidas.</string>
+    <string name="update_check_help">Pregunta a GitHub cada vez que abres trvl. No se instala nada sin que lo pidas.</string>
+    <string name="update_check_on">Al abrir</string>
     <string name="update_check_now">Buscar ahora</string>
     <string name="update_checking">Buscando…</string>
     <string name="update_latest">Tienes la última versión.</string>

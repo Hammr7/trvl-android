@@ -240,7 +240,7 @@ object RemotePage {
           ));
 
           if (doc.app) root.append(card('Actualizaciones', 'Si hay una versión nueva, trvl te avisa en la TV; nunca se instala sola.',
-            check('Buscar versiones nuevas cada día', doc.app.updateCheck, v => save({app: {updateCheck: v}})),
+            check('Buscar versiones nuevas al abrir la app', doc.app.updateCheck, v => save({app: {updateCheck: v}})),
           ));
 
           showSync(doc.catalog);

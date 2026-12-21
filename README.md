@@ -37,7 +37,7 @@ You need Android 7.0 or later, a debrid account to play video and a TMDB API key
 4. **Content providers** and **TMDB**: enter your AllDebrid or TorBox key and your TMDB key.
 
 The catalog then updates each time the app opens and, optionally, once a day in the background (Wi-Fi only, battery not
-low). New versions of trvl are offered on screen: it asks GitHub once a day (Settings → About turns it off) and installs
+low). New versions of trvl are offered on screen: it asks GitHub each time the app opens (Settings → About turns it off) and installs
 nothing until you press Update.
 
 ## Features

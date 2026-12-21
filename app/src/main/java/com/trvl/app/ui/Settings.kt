@@ -551,7 +551,7 @@ private fun UpdateSection() {
     SettingsSection(stringResource(R.string.update_section)) {
         SettingRow(stringResource(R.string.update_check), message ?: stringResource(R.string.update_check_help)) {
             Chips {
-                SelectChip(stringResource(R.string.catalog_background_on), prefs.updateCheck, { prefs.updateCheck = !prefs.updateCheck })
+                SelectChip(stringResource(R.string.update_check_on), prefs.updateCheck, { prefs.updateCheck = !prefs.updateCheck })
                 SelectChip(stringResource(if (checking) R.string.update_checking else R.string.update_check_now), false, {
                     if (!checking) scope.launch {
                         checking = true

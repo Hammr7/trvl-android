@@ -87,14 +87,14 @@ class UserPrefs(private val sp: SharedPreferences) {
         get() = sp.getBoolean("background_sync", true)
         set(v) = put { putBoolean("background_sync", v) }
 
-    /** Ask GitHub once a day whether there is a newer trvl ([AppUpdates]). */
+    /** Ask GitHub each time the app opens whether there is a newer trvl ([AppUpdates]). */
     var updateCheck: Boolean
         get() = sp.getBoolean("update_check", true)
         set(v) = put { putBoolean("update_check", v) }
 
-    val updateCheckedAt get() = sp.getLong("update_checked_at", 0)
-    val updateFound: String? get() = sp.getString("update_found", null)
-    fun setUpdateFound(release: String?, at: Long) = put { putString("update_found", release).putLong("update_checked_at", at) }
+    var updateFound: String?
+        get() = sp.getString("update_found", null)
+        set(v) = put { putString("update_found", v) }
 
     /** The version the user said "Not now" to. */
     var updateDeclined: String?

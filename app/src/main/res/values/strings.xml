@@ -281,7 +281,8 @@
     <string name="all_files">Files</string>
     <string name="update_section">Updates</string>
     <string name="update_check">Look for new versions</string>
-    <string name="update_check_help">Asks GitHub once a day. Nothing is installed until you say so.</string>
+    <string name="update_check_help">Asks GitHub each time you open trvl. Nothing is installed until you say so.</string>
+    <string name="update_check_on">On opening</string>
     <string name="update_check_now">Check now</string>
     <string name="update_checking">Checking…</string>
     <string name="update_latest">You have the latest version.</string>

@@ -101,7 +101,7 @@ limits: `docs/ui.md` (TV home screen). `MainActivity` is `singleTop` so a card r
 untrusted input (`HomeRows.requested`).
 
 ## Updates (`data/AppUpdate.kt`, `ui/UpdateDialog.kt`)
-Asks GitHub's API for the latest release at most once a day, when the app comes to the front (`UserPrefs.updateCheck`,
+Asks GitHub's API for the latest release each time the app comes to the front (`UserPrefs.updateCheck`,
 default on; also Settings → About → Check now). A newer version is offered in a dialog, never over the player; "Not now"
 silences that version. Update streams the APK into a `PackageInstaller` session and commits only if size and GitHub's
 SHA-256 match; Android enforces the signature, so it is off in debug and perf builds (`BuildConfig.SELF_UPDATE`).

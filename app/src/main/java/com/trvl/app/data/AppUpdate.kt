@@ -68,7 +68,7 @@ data class AppRelease(val version: String, val notes: String, val url: String, v
 class UpdateDeclined : IOException()
 
 /**
- * Updates from GitHub's releases: found at most once a day, installed only when the user says so. Android itself refuses
+ * Updates from GitHub's releases: looked for each time the app opens, installed only when the user says so. Android itself refuses
  * an APK that isn't signed like the installed one, so this is off in debug and perf builds ([enabled]).
  */
 class AppUpdates(private val context: Context, private val prefs: UserPrefs, private val scope: CoroutineScope) {
@@ -82,9 +82,8 @@ class AppUpdates(private val context: Context, private val prefs: UserPrefs, pri
     fun onAppShown() {
         if (!enabled || !prefs.updateCheck) return
         scope.launch {
-            val since = System.currentTimeMillis() - prefs.updateCheckedAt
-            // Offline or refused: silent, tried again the next time the app is opened.
-            if (since !in 0 until CHECK_EVERY_MS) runCatching { check() }
+            // Offline or refused: silent, and what an earlier check found is still offered.
+            runCatching { check() }
             found()?.takeIf { it.version != prefs.updateDeclined }?.let { offered.value = it }
         }
     }
@@ -96,7 +95,7 @@ class AppUpdates(private val context: Context, private val prefs: UserPrefs, pri
         }
         if (answer.status != 200) throw IOException("HTTP ${answer.status}")
         val release = AppRelease.parse(JSONObject(answer.body.decodeToString()))
-        prefs.setUpdateFound(release?.toJson()?.toString(), System.currentTimeMillis())
+        prefs.updateFound = release?.toJson()?.toString()
         return found()
     }
 
@@ -181,7 +180,6 @@ class AppUpdates(private val context: Context, private val prefs: UserPrefs, pri
     companion object {
         val enabled = BuildConfig.SELF_UPDATE
         private const val ACTION = "com.trvl.app.UPDATE_STATUS"
-        private const val CHECK_EVERY_MS = 24L * 60 * 60 * 1000
         private val HEADERS = mapOf("User-Agent" to "trvl-android/${BuildConfig.VERSION_NAME}")
     }
 }
