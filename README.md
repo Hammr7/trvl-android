@@ -26,6 +26,8 @@ your own configuration (see [Configuration](#configuration)).
   effects, or in your own style if you prefer, on both engines.
 - Subtitle style editor and subtitle delay (±30 s), speed 0.25–4×, picture Fit / Zoom / Cinema / Stretch, volume
   boost up to 150 % (decoded audio, both engines).
+- On TVs, optional frame-rate matching (off by default): the screen switches to the video's rate (23.976, 24, 25, 50 Hz…)
+  before it starts and back when the player closes, so 24 fps films don't judder. The TV goes black for 1–2 s each time.
 - Dolby Vision profile 7 files play as profile 8.1 on devices that only decode 8.1 (ExoPlayer).
 - Media session: Google TV's now-playing card, Bluetooth/headset buttons and Assistant control the player.
 - Audio: surround (Dolby, Atmos, DTS) passed through untouched when the TV or receiver supports it, otherwise decoded
@@ -121,9 +123,6 @@ Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout,
 - **Phone media controls and background audio.** The player publishes a MediaSession while it is on screen; the
   phone's media notification / lock-screen controls need a `MediaSessionService` with a media notification, which
   would also allow background audio. Not done: nothing plays in the background today.
-- **Frame-rate matching on TV.** Switch the display to the video's rate (24, 25, 50 Hz…) during playback to remove the
-  slight judder of 24 fps films on a 60 Hz output. Considered and left out for now: the TV blanks for 1–2 s on each
-  switch.
 
 ## License
 

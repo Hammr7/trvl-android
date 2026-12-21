@@ -116,6 +116,9 @@ no extra headers or signature. Never hardcode another client's identity or secre
   engine's `Player` is active (recreated on engine fallback). No service, nothing plays in the background.
 - Dolby Vision profile 7 → 8.1 (`player/DolbyVision*.kt`, `Dovi.kt`, `docs/dolby-vision.md`): an extractor wrapper,
   so ExoPlayer only; MPV is unaffected. Setting `UserPrefs.dolbyVisionConvert`.
+- Screen refresh rate ("24p", `player/FrameRate.kt`, `FrameRateProbe.kt`): TV-only setting `UserPrefs.matchFrameRate`,
+  off by default; switches with `preferredDisplayModeId` before any engine exists and restores when the player closes.
+  Rules: `docs/ui.md` (Player). Media3 doesn't report MKV's frame rate, so the probe reads DefaultDuration itself.
 - Audio output: planned as a setting `auto` (Dolby/Atmos/DTS passed through untouched when the HDMI sink supports
   them, the rest decoded), `bitstream`, `pcm`, `stereo`. **Not in code yet** (checked 2026-12-19: no such preference
   or UI); today both engines behave as `auto`.
