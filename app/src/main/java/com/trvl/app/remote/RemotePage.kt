@@ -26,6 +26,9 @@ object RemotePage {
           .card { background: #141518; border: 1px solid #222; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
           .saved { color: #7ee787; font-size: 13px; }
           .error { color: #f85149; font-size: 13px; }
+          #status { position: sticky; top: 0; background: #0b0c0e; margin: 0; }
+          #status:not(:empty) { padding: 8px 0; }
+          p:empty { margin: 0; }
           select { width: 100%; box-sizing: border-box; background: #1c1d21; border: 1px solid #333; color: #e8e8ea;
                    border-radius: 8px; padding: 10px 12px; font-size: 15px; }
           label.check { display: flex; gap: 8px; align-items: center; font-size: 15px; }
@@ -35,11 +38,12 @@ object RemotePage {
         <body>
         <h1>trvl</h1>
         <p class="hint">Esta página solo funciona mientras el diálogo de "Configurar desde el móvil" está abierto en la TV.</p>
+        <p id="status"></p>
         <div id="root">Cargando…</div>
         <script>
         const key = location.hash.slice(1);
         const api = (method, body) => fetch('/api/settings', {
-          method, headers: {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'},
+          method, headers: {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json; charset=utf-8'},
           body: body ? JSON.stringify(body) : undefined,
         }).then(async r => {
           if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
@@ -66,32 +70,52 @@ object RemotePage {
           el('div', {className: 'card'}, el('h2', {}, title), hint ? el('p', {className: 'hint'}, hint) : '', ...children);
         const COLOURS = {white: 'Blanco', yellow: 'Amarillo', cyan: 'Cian', green: 'Verde', magenta: 'Magenta', red: 'Rojo', blue: 'Azul', black: 'Negro'};
         const FONTS = {default: 'Normal', condensed: 'Estrecha', serif: 'Serif', mono: 'Monoespaciada', casual: 'Informal'};
-        let poll = null;
+        // What has been typed and not saved yet, by field: the page is rebuilt after every save, and this survives it.
+        const drafts = {};
+        const input = (id, value, props) => {
+          const e = el('input', {id, value: id in drafts ? drafts[id] : value, ...props});
+          e.oninput = () => { drafts[id] = e.value; };
+          return e;
+        };
+        let poll = null, last = null;
+
+        // While the TV syncs the catalog only this card changes, so nobody is interrupted while typing.
+        function showSync(catalog) {
+          clearTimeout(poll);
+          last.catalog = catalog;
+          document.getElementById('import').disabled = catalog.syncing;
+          const refresh = document.getElementById('refresh');
+          refresh.disabled = catalog.syncing;
+          refresh.textContent = catalog.syncing ? 'Actualizando…' : 'Actualizar ahora';
+          document.getElementById('sync-error').textContent =
+            catalog.failed && !catalog.syncing ? 'La última actualización del catálogo ha fallado.' : '';
+          const again = () => { poll = setTimeout(() => api('GET').then(d => showSync(d.catalog)).catch(again), 3000); };
+          if (catalog.syncing) again();
+        }
 
         function render(doc) {
+          last = doc;
           const root = document.getElementById('root');
+          const focused = document.activeElement && document.activeElement.id;
           root.innerHTML = '';
-          clearTimeout(poll);
-          // While the TV syncs the catalog, refresh this page until it's done.
-          if (doc.catalog.syncing) poll = setTimeout(() => api('GET').then(render).catch(() => {}), 3000);
 
-          const zip = el('input', {placeholder: 'https://…', inputMode: 'url'});
+          const zip = input('zip', '', {placeholder: 'https://…', inputMode: 'url'});
           root.append(card('Catálogo', 'Importa el catálogo y el proveedor desde un addon de Kodi. Basta la dirección de la web: se usa la versión más reciente. El addon no se instala ni se ejecuta.',
             el('label', {}, 'Dirección de la web o del ZIP del addon (https)'), zip,
-            el('button', {disabled: doc.catalog.syncing, onclick: () => { if (zip.value.trim()) save({catalog: {importUrl: zip.value}}, 'Importando…'); }}, 'Importar y actualizar'),
-            el('button', {className: 'secondary', disabled: doc.catalog.syncing, onclick: () => save({catalog: {refresh: true}})},
-              doc.catalog.syncing ? 'Actualizando…' : 'Actualizar ahora'),
+            el('button', {id: 'import', onclick: () => { if (zip.value.trim()) save({catalog: {importUrl: zip.value}}, ['zip', ...PROVIDER], 'Importando…'); }}, 'Importar y actualizar'),
+            el('button', {id: 'refresh', className: 'secondary', onclick: () => save({catalog: {refresh: true}})}),
+            el('p', {id: 'sync-error', className: 'error'}),
             el('label', {}, ''),
             check('Actualizar en segundo plano (cada día, con Wi-Fi y batería no baja)', doc.catalog.backgroundSync,
               v => save({catalog: {backgroundSync: v}})),
           ));
 
           const provider = doc.provider;
-          const url = el('input', {value: provider.url, placeholder: 'https://…'});
-          const agent = el('input', {value: provider.userAgent});
-          const client = el('input', {value: provider.client});
-          const version = el('input', {value: provider.version});
-          const secret = el('input', {type: 'password', placeholder: provider.hasSecret ? '(sin cambios)' : ''});
+          const url = input('url', provider.url, {placeholder: 'https://…'});
+          const agent = input('agent', provider.userAgent);
+          const client = input('client', provider.client);
+          const version = input('version', provider.version);
+          const secret = input('secret', '', {type: 'password', placeholder: provider.hasSecret ? '(sin cambios)' : ''});
           root.append(card('Proveedor del catálogo', 'El servicio que convierte los enlaces del catálogo en archivos reproducibles. Lo guardado se almacena cifrado.',
             el('label', {}, 'Dirección (https://…)'), url,
             el('label', {}, 'Nombre del cliente'), client,
@@ -101,25 +125,29 @@ object RemotePage {
             el('button', {onclick: () => {
               const body = {url: url.value, userAgent: agent.value, client: client.value, version: version.value};
               if (secret.value.trim()) body.secret = secret.value;
-              save({provider: body});
+              save({provider: body}, PROVIDER);
             }}, 'Guardar'),
+            // As in the app: every field, the secret included.
+            provider.url || provider.userAgent || provider.client || provider.version || provider.hasSecret
+              ? el('button', {className: 'secondary', onclick: () => save({provider: {url: '', userAgent: '', client: '', version: '', secret: ''}}, PROVIDER)}, 'Restablecer') : '',
           ));
 
           root.append(card('Proveedores de contenido', 'Los servicios que desbloquean los enlaces para reproducirlos.', ...doc.debrid.flatMap(d => {
-            const input = el('input', {type: 'password', placeholder: d.hasKey ? '(sin cambios)' : 'API key'});
+            const id = 'debrid-' + d.id;
+            const field = input(id, '', {type: 'password', placeholder: d.hasKey ? '(sin cambios)' : 'API key'});
             return [
               el('label', {}, d.label + ' (la API key está en ' + d.keyPage + ')'),
-              input,
-              el('button', {onclick: () => { if (input.value.trim()) save({debrid: {[d.id]: input.value}}); }}, 'Guardar'),
-              d.hasKey ? el('button', {className: 'secondary', onclick: () => save({debrid: {[d.id]: ''}})}, 'Quitar') : '',
+              field,
+              el('button', {onclick: () => { if (field.value.trim()) save({debrid: {[d.id]: field.value}}, [id]); }}, 'Guardar'),
+              d.hasKey ? el('button', {className: 'secondary', onclick: () => save({debrid: {[d.id]: ''}}, [id])}, 'Quitar') : '',
             ];
           })));
 
-          const tmdbInput = el('input', {type: 'password', placeholder: doc.tmdb.hasKey ? '(sin cambios)' : 'API key o token Bearer'});
+          const tmdbInput = input('tmdb', '', {type: 'password', placeholder: doc.tmdb.hasKey ? '(sin cambios)' : 'API key o token Bearer'});
           root.append(card('TMDB', 'Tu propia API key de TMDB (v3) o token Bearer (v4), para los logos de los títulos.',
             tmdbInput,
-            el('button', {onclick: () => { if (tmdbInput.value.trim()) save({tmdb: {key: tmdbInput.value}}); }}, 'Guardar'),
-            doc.tmdb.hasKey ? el('button', {className: 'secondary', onclick: () => save({tmdb: {key: ''}})}, 'Quitar') : '',
+            el('button', {onclick: () => { if (tmdbInput.value.trim()) save({tmdb: {key: tmdbInput.value}}, ['tmdb']); }}, 'Guardar'),
+            doc.tmdb.hasKey ? el('button', {className: 'secondary', onclick: () => save({tmdb: {key: ''}}, ['tmdb'])}, 'Quitar') : '',
           ));
 
           if (doc.language) root.append(card('Idioma', 'El idioma de la app en la TV.',
@@ -162,15 +190,29 @@ object RemotePage {
             check('Mantener el estilo del archivo (fuentes, posiciones, efectos); desactivado: usar el estilo de arriba',
               sb.assFileStyle, v => save({subtitles: {assFileStyle: v}})),
           ));
+
+          showSync(doc.catalog);
+          const back = focused && document.getElementById(focused);
+          if (back && back.tagName === 'INPUT') { back.focus(); back.setSelectionRange(back.value.length, back.value.length); }
         }
 
-        function save(partial, busyText) {
-          if (busyText) document.getElementById('root').prepend(el('p', {className: 'saved'}, busyText));
-          api('POST', partial).then(render).catch(e => {
-            const root = document.getElementById('root');
-            const msg = el('p', {className: 'error'}, e.message);
-            root.prepend(msg);
-            setTimeout(() => msg.remove(), 4000);
+        const PROVIDER = ['url', 'agent', 'client', 'version', 'secret'];
+
+        // fields: the text boxes this saves. What is typed in them meanwhile is newer, so it stays.
+        function save(partial, fields = [], busyText) {
+          const status = document.getElementById('status');
+          status.className = 'saved';
+          status.textContent = busyText || '';
+          const sent = fields.map(id => [id, drafts[id]]);
+          api('POST', partial).then(doc => {
+            sent.forEach(([id, value]) => { if (drafts[id] === value) delete drafts[id]; });
+            status.textContent = '';
+            render(doc);
+          }).catch(e => {
+            // Back to what the TV has: a refused choice must not look saved.
+            render(last);
+            status.className = 'error';
+            status.textContent = e.message;
           });
         }
 

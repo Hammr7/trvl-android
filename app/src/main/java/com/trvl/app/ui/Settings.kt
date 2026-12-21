@@ -1,10 +1,14 @@
 package com.trvl.app.ui
 
 import android.app.LocaleManager
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.LocaleList
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -274,8 +278,16 @@ private fun SubtitleSection() {
 @Composable
 private fun RemoteConfigSection() {
     var open by remember { mutableStateOf(false) }
+    var denied by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> open = granted; denied = !granted }
     SettingsSection(stringResource(R.string.remote_configure), stringResource(R.string.remote_configure_help)) {
-        TvButton(onClick = { open = true }) { Text(stringResource(R.string.remote_configure)) }
+        if (denied) Text(stringResource(R.string.remote_permission), color = MaterialTheme.colorScheme.error)
+        TvButton(onClick = {
+            // Android 17 lets nobody on the network reach the page without it.
+            if (Build.VERSION.SDK_INT < 37 || context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) open = true
+            else ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }) { Text(stringResource(R.string.remote_configure)) }
     }
     if (open) RemoteConfigDialog(onDismiss = { open = false })
 }
@@ -346,13 +358,14 @@ private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore) {
 
 /**
  * The app's language: automatic (the device's) or a fixed one, through Android's per-app language
- * (13+), the same setting the system shows under Apps; the activity restarts in the new language.
+ * (13+), the same setting the system shows under Apps. The screen changes in place (the manifest's configChanges).
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun LanguageSection() {
     val locales = LocalContext.current.getSystemService(LocaleManager::class.java)
-    var tag by remember { mutableStateOf(locales.applicationLocales.toLanguageTags()) }
+    // Read again when it changes elsewhere: from the phone page, or in Android's settings.
+    var tag by remember(LocalConfiguration.current) { mutableStateOf(locales.applicationLocales.toLanguageTags()) }
     SettingsSection(stringResource(R.string.language)) {
         SettingRow(stringResource(R.string.language_help)) {
             Chips {

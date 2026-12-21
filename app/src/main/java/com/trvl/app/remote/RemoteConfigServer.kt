@@ -6,7 +6,9 @@ import com.trvl.app.data.ProviderField
 import android.app.LocaleManager
 import android.os.Build
 import android.os.LocaleList
+import android.util.Log
 import com.trvl.app.catalog.Quality
+import com.trvl.app.data.CatalogState
 import com.trvl.app.data.SubtitleStyle
 import com.trvl.app.debrid.Debrid
 import com.trvl.app.nebula.ConfigImporter
@@ -15,6 +17,7 @@ import com.trvl.app.ui.isTv
 import com.trvl.app.work.CatalogWork
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.math.BigInteger
 import java.net.NetworkInterface
@@ -30,6 +33,25 @@ import org.bouncycastle.cert.X509v3CertificateBuilder
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+
+/** Why a request was refused, told to the page; never what was sent. */
+internal class SettingsRejected(message: String) : Exception(message)
+
+/** The whole form is a few KB. */
+internal const val MAX_BODY_BYTES = 64 * 1024
+
+/** A request must say its size, and it must fit. */
+internal fun bodySizeOk(contentLength: String?): Boolean = contentLength?.trim()?.toLongOrNull()?.let { it in 0..MAX_BODY_BYTES } == true
+
+private val SECTIONS = setOf("catalog", "provider", "debrid", "tmdb", "playback", "subtitles", "language")
+
+/** The request as JSON, its sections objects. */
+internal fun parseSettings(body: String?): JSONObject {
+    // Not the parser's own message: it quotes the text, which may be a key.
+    val doc = try { JSONObject(body ?: "") } catch (_: JSONException) { throw SettingsRejected("the request is not valid JSON") }
+    for (name in SECTIONS) if (doc.has(name) && doc.opt(name) !is JSONObject) throw SettingsRejected("$name must be an object")
+    return doc
+}
 
 /**
  * The phone-config server (docs/remote-config.md): open only while Settings shows its QR code, on a random
@@ -120,20 +142,26 @@ class RemoteConfigServer private constructor(
             when (session.method) {
                 Method.GET -> newFixedLengthResponse(Response.Status.OK, "application/json", settingsDocument().toString())
                 Method.POST -> {
+                    // NanoHTTPD reads as much as the request announces, to disk and memory: checked before it starts.
+                    if (!bodySizeOk(session.headers["content-length"])) return rejected("request too large").apply { closeConnection(true) }
                     val body = HashMap<String, String>()
                     session.parseBody(body)
-                    val doc = JSONObject(body["postData"] ?: "{}")
-                    applySettings(doc)
+                    applySettings(parseSettings(body["postData"]))
                     newFixedLengthResponse(Response.Status.OK, "application/json", settingsDocument().toString())
                 }
                 else -> newFixedLengthResponse(Response.Status.METHOD_NOT_ALLOWED, MIME_PLAINTEXT, "")
             }
         } catch (e: SettingsRejected) {
-            newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("error", e.message).toString())
+            rejected(e.message)
+        } catch (e: Exception) {
+            // Left to NanoHTTPD it would be logged with its message, which can hold what was sent (a key).
+            Log.w("trvl.remote", "settings request failed: ${e.javaClass.simpleName}")
+            newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "application/json", JSONObject().put("error", "internal error").toString())
         }
     }
 
-    private class SettingsRejected(message: String) : Exception(message)
+    private fun rejected(message: String?): Response =
+        newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("error", message).toString())
 
     /** Settings as the phone page sees them: secrets never leave the TV, only whether they're set. */
     private fun settingsDocument(): JSONObject {
@@ -144,7 +172,8 @@ class RemoteConfigServer private constructor(
         return JSONObject()
             .put(
                 "catalog",
-                JSONObject().put("backgroundSync", prefs.backgroundSync).put("syncing", app.catalog.syncing.value != null),
+                JSONObject().put("backgroundSync", prefs.backgroundSync).put("syncing", app.catalog.syncing.value != null)
+                    .put("failed", app.catalog.state.value is CatalogState.Failed),
             )
             .put(
                 "provider",

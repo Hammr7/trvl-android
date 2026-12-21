@@ -87,6 +87,7 @@
     <string name="remote_configure">Configure from phone</string>
     <string name="remote_configure_help">Scan a QR code to set the provider, debrid and TMDB keys from your phone\'s keyboard instead of the remote.</string>
     <string name="remote_title">Configure from phone</string>
+    <string name="remote_permission">Your phone can\'t reach this TV without the local network permission. Try again, or allow it for trvl in Android\'s settings.</string>
     <string name="remote_scan">Scan with your phone\'s camera, on the same network as this TV.</string>
     <string name="remote_no_network">No network connection found.</string>
     <string name="remote_error">Could not open the server: %1$s</string>

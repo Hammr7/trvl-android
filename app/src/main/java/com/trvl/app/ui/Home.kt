@@ -87,7 +87,7 @@ fun HomeScreen(repo: CatalogRepository, nav: Navigator, shown: Boolean, top: Dp,
     val watching = library.watching()
     val labels = rowLabels()
     var rows by remember(repo) { mutableStateOf<List<HomeRowData>?>(null) }
-    LaunchedEffect(repo) {
+    LaunchedEffect(repo, labels.text) { // the titles too: the language can change in place
         rows = withContext(Dispatchers.IO) { loadRows(repo, labels) }
     }
     // The first posters of every row are loaded at card size as soon as the rows are known, so scrolling meets them ready.

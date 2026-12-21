@@ -114,12 +114,7 @@ press only leaves that mode.
 7. Bump, build, tag and push **only when the user asks**.
 
 ## Known issues
-- Phone page, found by reading the code on 2026-12-21, not fixed: it redraws after each save and during a sync, losing
-  what is being typed; changing the language closes its server; the provider secret can't be removed there; a request
-  has no size cap (only for someone holding the key); malformed JSON can put its text, secrets included, in logcat;
-  non-ASCII text is damaged; a failed import keeps saying "Importando…". Its certificate lives in memory, not the Keystore.
-- Android 17 blocks local network connections, incoming ones included, for apps targeting 37 without
-  `ACCESS_LOCAL_NETWORK`. trvl doesn't declare it, so Configure from phone probably fails there. To be tested.
+- TV Home was once left with nothing focused, arrows dead, until the app restarted (2026-12-21). Cause not known yet.
 - `MpvStream` reads a private field of libmpv-android 1.1.0: re-check it on every update of that library.
 - With 24p on, a file without a catalog frame rate is probed first, which delays its start.
 

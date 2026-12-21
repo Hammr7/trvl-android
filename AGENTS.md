@@ -181,7 +181,8 @@ no extra headers or signature. Never hardcode another client's identity or secre
   into the Keystore once on first launch, the same path as a key typed in Settings, so Settings shows what is used and
   Remove sticks. Never a read-time fallback. Those APKs carry the keys in plain text: never share them.
   `trvl.catalog.zip` (the Kodi addon's site or ZIP URL) works the same way: imported once on first launch when no catalog is set.
-- Configure from phone over HTTPS (Keystore self-signed cert, one-time key in the QR's `#fragment`), passwords write-only.
+- Configure from phone over HTTPS (self-signed cert made in memory per opening, one-time key in the QR's `#fragment`),
+  passwords write-only. Rules: `docs/remote-config.md`.
   **Every Settings field must also be settable from the phone page** (`remote/`): a TV never needs the remote's
   keyboard. A new setting is added to both. The API validates the whole request before saving any of it.
 - Untrusted input: https only, size caps, validated before use.
