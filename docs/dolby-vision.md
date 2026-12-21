@@ -1,6 +1,6 @@
 # Dolby Vision profile 7 → 8.1
 
-Status: implemented, not yet tried on a device. A profile 7 track is converted to 8.1 when the setting is on
+Status: implemented; works on a Google TV Streamer (2026-12-21: a profile 7.6 film, 0 dropped frames). A profile 7 track is converted to 8.1 when the setting is on
 (default), libdovi loaded for the device's ABI, and the hardware has a profile 8 decoder and a Dolby Vision display
 but no profile 7 decoder. Everything else plays exactly as before. ExoPlayer only: the conversion is an extractor
 wrapper (`ExoEngine` in `player/Engine.kt`, layered over libass's MKV extractors), and the MPV engine demuxes with

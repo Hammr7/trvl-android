@@ -10,8 +10,7 @@ import java.io.ByteArrayOutputStream
 
 /*
  * Dolby Vision profile 7 → 8.1 on devices that decode 8.1 but not 7. Design and status: docs/dolby-vision.md.
- * Everything here is pure except DolbyVisionDevice.query(); the RPU conversion itself needs libdovi (not built yet),
- * so nothing turns the conversion on today.
+ * Everything here is pure except DolbyVisionDevice.query(); the RPU conversion itself is libdovi's (Dovi.kt).
  */
 
 /** Profile and level from an RFC 6381 Dolby Vision codecs string ("dvhe.07.06"), or null if it isn't one. */
