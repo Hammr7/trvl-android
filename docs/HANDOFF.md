@@ -12,7 +12,11 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-22)
 
-Last release: 0.6.2 (`v0.6.2`, versionCode 16), published and marked Latest, without Trakt. What it added since 0.6.1:
+Last release: 0.6.3 (`v0.6.3`, versionCode 17), published and marked Latest, without Trakt. What it added since 0.6.2:
+- two or more films, or series, in My List closed the app seconds after every start (`gridKey` in `ui/Browse.kt`), found
+  through the closing dialog on a Sony TV. Probably the OnePlus's closings too, **not yet confirmed there**
+
+What 0.6.2 added since 0.6.1:
 - TV boxes that run a tablet's Android get the TV interface (`ui/Device.kt`), and a setting to choose it by hand
   (`docs/ui.md`). Tried on an Android 7.1 emulator without a touchscreen, **not yet confirmed on the X96mini**
 
