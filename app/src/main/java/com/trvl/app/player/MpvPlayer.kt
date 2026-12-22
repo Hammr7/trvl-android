@@ -99,6 +99,7 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
     private var tracks = emptyList<MpvTrack>()
     private var trackParams = TrackSelectionParameters.DEFAULT
     private var speed = 1f
+    val traffic = Traffic()
     private var error: PlaybackException? = null
 
     init {
@@ -152,7 +153,7 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
         val url = pendingUrl ?: return
         pendingUrl = null
         MpvStream.forget(streamUri)
-        val uri = MpvStream.uriFor(url, usenet).also { streamUri = it }
+        val uri = MpvStream.uriFor(url, usenet, traffic).also { streamUri = it }
         mpv.setPropertyBoolean("pause", !playWhenReady)
         mpv.command(arrayOf("loadfile", uri, "replace", "-1", "start=%.3f".format(java.util.Locale.ROOT, startMs / 1000.0)))
     }

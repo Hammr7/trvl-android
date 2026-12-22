@@ -146,7 +146,10 @@
     <string name="info_tracks">Tracks</string>
     <string name="info_tracks_value">%1$d video · %2$d audio · %3$d subtitles</string>
     <string name="info_source">Source</string>
+    <string name="info_needs">Needs</string>
+    <string name="info_needs_value">%1$s Mbps on average</string>
     <string name="info_speed">Speed</string>
+    <string name="info_speed_value">%1$s Mbps · average %2$s / %3$s / %4$s (5/30/60 s) · max. %5$s</string>
     <string name="info_buffer">Buffer</string>
     <string name="info_buffer_value">%1$d s ahead</string>
     <string name="info_model">Model</string>

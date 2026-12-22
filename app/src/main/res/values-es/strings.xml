@@ -144,7 +144,10 @@
     <string name="info_tracks">Pistas</string>
     <string name="info_tracks_value">%1$d vídeo · %2$d audio · %3$d subtítulos</string>
     <string name="info_source">Origen</string>
+    <string name="info_needs">Necesita</string>
+    <string name="info_needs_value">%1$s Mbps de media</string>
     <string name="info_speed">Velocidad</string>
+    <string name="info_speed_value">%1$s Mbps · media %2$s / %3$s / %4$s (5/30/60 s) · máx. %5$s</string>
     <string name="info_buffer">Búfer</string>
     <string name="info_buffer_value">%1$d s por delante</string>
     <string name="info_model">Modelo</string>

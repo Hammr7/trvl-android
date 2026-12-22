@@ -475,6 +475,13 @@ private fun EnginePlayer(
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
+    // Panel open or not, so its averages are ready when it opens.
+    LaunchedEffect(engine, current) {
+        while (true) {
+            engine.traffic.sample(current.usenet)
+            delay(1000)
+        }
+    }
     // Every 30 s, so a crash or a killed app loses little; and on leaving.
     LaunchedEffect(Unit) {
         while (true) {

@@ -37,10 +37,6 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
-import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.TransferListener
-import java.util.concurrent.atomic.AtomicLong
 import com.trvl.app.R
 import com.trvl.app.nebula.ResolvedLink
 import com.trvl.app.ui.Tokens
@@ -52,16 +48,7 @@ import java.net.URI
  * Format, and which are selected, whenever either changes ("trvl.tracks"): diagnose formats from this, never from an error message.
  */
 @UnstableApi
-class PlaybackFacts : AnalyticsListener, TransferListener {
-    /** Bytes received from the network so far (loader threads). */
-    val received = AtomicLong()
-    override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {}
-    override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {}
-    override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
-        if (isNetwork) received.addAndGet(bytesTransferred.toLong())
-    }
-    override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {}
-
+class PlaybackFacts : AnalyticsListener {
     var video by mutableStateOf<String?>(null)
     var audio by mutableStateOf<String?>(null)
 
@@ -107,20 +94,12 @@ internal data class InfoSection(val title: String, val rows: List<Pair<String, S
  */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun InfoPanel(player: ExoPlayer, renderers: TrvlRenderersFactory, decoders: PlaybackFacts, link: ResolvedLink, reason: EngineReason, modifier: Modifier) {
+internal fun InfoPanel(player: ExoPlayer, renderers: TrvlRenderersFactory, decoders: PlaybackFacts, traffic: Traffic, link: ResolvedLink, reason: EngineReason, modifier: Modifier) {
     val ctx = LocalContext.current
     var sections by remember { mutableStateOf<List<InfoSection>>(emptyList()) }
     LaunchedEffect(player) {
-        // Usenet has its own connections, which the HTTP listener never sees.
-        val received = { link.usenet?.received?.get() ?: decoders.received.get() }
-        var lastBytes = received()
-        var lastAt = System.nanoTime()
         while (true) {
-            val bytes = received()
-            val now = System.nanoTime()
-            val mbps = (bytes - lastBytes) * 8.0 / ((now - lastAt) / 1e9).coerceAtLeast(0.001) / 1e6
-            lastBytes = bytes; lastAt = now
-            sections = listOf(videoSection(ctx, player, decoders, reason), audioSection(ctx, player, renderers, decoders), fileSection(ctx, player, link, mbps), deviceSection(ctx))
+            sections = listOf(videoSection(ctx, player, decoders, reason), audioSection(ctx, player, renderers, decoders), fileSection(ctx, player, link, traffic), deviceSection(ctx))
             delay(1000)
         }
     }
@@ -254,7 +233,7 @@ private fun deviceVolume(ctx: Context): String {
 }
 
 @OptIn(UnstableApi::class)
-private fun fileSection(ctx: Context, player: ExoPlayer, link: ResolvedLink, mbps: Double): InfoSection {
+private fun fileSection(ctx: Context, player: ExoPlayer, link: ResolvedLink, traffic: Traffic): InfoSection {
     val name = link.filename ?: runCatching { URI(link.url).path.substringAfterLast('/') }.getOrNull()
     val host = runCatching { URI(link.url).host }.getOrNull()
     val groups = player.currentTracks.groups
@@ -269,8 +248,7 @@ private fun fileSection(ctx: Context, player: ExoPlayer, link: ResolvedLink, mbp
     )
     // The host only: the full URL may carry a token.
     rows += ctx.getString(R.string.info_source) to listOfNotNull(link.via, host).joinToString(" · ").ifEmpty { "—" }
-    // Measured over the last second; 0 while the buffer is full and the player isn't loading.
-    rows += ctx.getString(R.string.info_speed) to "%.1f Mbps".format(mbps)
+    rows += trafficRows(ctx, traffic, player.duration)
     rows += ctx.getString(R.string.info_buffer) to ctx.getString(R.string.info_buffer_value, ((player.bufferedPosition - player.currentPosition) / 1000).coerceAtLeast(0))
     return InfoSection(ctx.getString(R.string.info_file), rows)
 }

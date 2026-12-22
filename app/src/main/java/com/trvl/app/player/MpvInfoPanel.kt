@@ -57,7 +57,7 @@ private fun mpvSections(ctx: android.content.Context, player: MpvPlayer, link: R
         p("file-format")?.let { ctx.getString(R.string.info_container) to it },
         // The host only: the full URL may carry a token.
         ctx.getString(R.string.info_source) to listOfNotNull(link.via, host).joinToString(" · ").ifEmpty { "—" },
-        p("cache-speed")?.toDoubleOrNull()?.let { ctx.getString(R.string.info_speed) to "%.1f Mbps".format(it * 8 / 1e6) },
+        *trafficRows(ctx, player.traffic, p("duration")?.toDoubleOrNull()?.let { (it * 1000).toLong() } ?: 0).toTypedArray(),
         p("demuxer-cache-duration")?.toDoubleOrNull()?.let { ctx.getString(R.string.info_buffer) to ctx.getString(R.string.info_buffer_value, it.toInt()) },
     )
     return listOf(

@@ -25,7 +25,8 @@ internal object MpvStream {
     private const val SCHEME = "trvl://"
 
     /** One URL mpv was told to play; [failed] once a read of it broke (the player then asks for a fresh link). */
-    class Entry(val url: String, val usenet: com.trvl.app.usenet.UsenetStream? = null) {
+    class Entry(val url: String, val usenet: com.trvl.app.usenet.UsenetStream? = null, traffic: Traffic? = null) {
+        val http by lazy { ParallelHttpDataSource.Factory(videoHttpFactory().setTransferListener(traffic)) }
         @Volatile var failed = false
         @Volatile var released = false
         /** The stream being opened, so [release] can give up on it. */
@@ -36,7 +37,6 @@ internal object MpvStream {
     private val nextEntry = AtomicLong()
     private val sessions = ConcurrentHashMap<Long, Session>()
     private val nextSession = AtomicLong()
-    private val factory by lazy { ParallelHttpDataSource.Factory(videoHttpFactory()) }
 
     /**
      * Registers `trvl://` on [mpv]'s core. libmpv-android's wrapper keeps its native state in the private field
@@ -50,9 +50,9 @@ internal object MpvStream {
     }.onFailure { Log.w("trvl.mpv", "stream protocol unavailable: $it") }.getOrDefault(false)
 
     /** The `trvl://` URI mpv opens for [url]. */
-    fun uriFor(url: String, usenet: com.trvl.app.usenet.UsenetStream? = null): String {
+    fun uriFor(url: String, usenet: com.trvl.app.usenet.UsenetStream? = null, traffic: Traffic? = null): String {
         val id = nextEntry.incrementAndGet()
-        entries[id] = Entry(url, usenet)
+        entries[id] = Entry(url, usenet, traffic)
         return "$SCHEME$id"
     }
 
@@ -82,7 +82,7 @@ internal object MpvStream {
 
     private fun open(entry: Entry): Session {
         val session = Session(onFailure = { entry.failed = true }) { position ->
-            val source = entry.usenet?.let { com.trvl.app.usenet.UsenetDataSource(it) } ?: factory.createDataSource()
+            val source = entry.usenet?.let { com.trvl.app.usenet.UsenetDataSource(it) } ?: entry.http.createDataSource()
             val length = source.open(DataSpec.Builder().setUri(Uri.parse(entry.url)).setPosition(position).build())
             source to length
         }

@@ -46,6 +46,8 @@ fun softwareDecodable(width: Int, height: Int): Boolean = maxOf(width, height) <
 internal interface PlaybackEngine {
     val kind: EngineKind
     val player: Player
+    /** What this playback downloads, for the info panel. */
+    val traffic: Traffic
     /** Plays [link] from [positionMs], replacing what was playing. */
     fun load(link: ResolvedLink, positionMs: Long)
     /** Expired or broken link: worth asking the resolver for a fresh one. */
@@ -89,8 +91,8 @@ internal class ExoEngine(
     private val styled = if (assFileStyle) StyledSubtitles.createOrNull() else null
     private val renderers = TrvlRenderersFactory(context, styled)
     private val facts = PlaybackFacts().apply { dolbyVision = DolbyVisionDevice.query(context) }
-    // Counts the bytes really received, for the info panel's speed.
-    private val http = videoHttpFactory().setTransferListener(facts)
+    override val traffic = Traffic()
+    private val http = videoHttpFactory().setTransferListener(traffic)
 
     /**
      * MKV/MP4 extraction: libass's MKV support when styled ASS is on, wrapped by the Dolby Vision profile 7 → 8.1
@@ -232,7 +234,7 @@ internal class ExoEngine(
     private var currentFit = VideoFit.FIT
 
     @Composable
-    override fun Info(link: ResolvedLink, reason: EngineReason, modifier: Modifier) = InfoPanel(player, renderers, facts, link, reason, modifier)
+    override fun Info(link: ResolvedLink, reason: EngineReason, modifier: Modifier) = InfoPanel(player, renderers, facts, traffic, link, reason, modifier)
 
     override fun release() = player.release()
 }
@@ -264,6 +266,7 @@ private fun sizeSurface(view: SurfaceView, video: MpvTrack?) {
 internal class MpvEngine(context: Context, private val req: PlayRequest, private val assFileStyle: Boolean, bufferBytes: Int?) : PlaybackEngine {
     override val kind = EngineKind.MPV
     override val player = MpvPlayer(context, bufferBytes)
+    override val traffic get() = player.traffic
 
     override fun load(link: ResolvedLink, positionMs: Long) = player.load(link.url, positionMs, mediaItem(link, req), link.usenet)
 

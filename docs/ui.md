@@ -156,6 +156,10 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 - Info panel, Audio: say what is measured and what is only asked for. "Sound level" is read from the decoded samples (peak
   of the last 1–2 s, or how long it has been silent), the one row that proves there is sound up to Android. "Sent to
   Android" is the format handed over, not what leaves by HDMI.
+- Info panel, File and network (`player/Traffic.kt`): "Needs" is file size ÷ duration, an average (scenes go above it).
+  "Speed" is the last second, then the averages of the last 5, 30 and 60 s, "—" until that long has been measured, sampled once a second from the
+  start, panel open or not. With the buffer full only what the film uses is downloaded, so those settle at "Needs"; "max."
+  (highest 5 s average) shows what the connection has managed.
 - Volume boost: 100 / 125 / 150 % (`player/VolumeBoost.kt`), a volume button in the row that cycles the levels,
   also in Settings → Playback and on the phone page; one global preference (`UserPrefs.volumeBoost`, default 100 %),
   so the player's button changes it too. A platform `LoudnessEnhancer` on the player's audio session (re-attached
