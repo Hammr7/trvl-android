@@ -12,7 +12,12 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-22)
 
-Last release: 0.6.0 (`v0.6.0`, versionCode 14), published and marked Latest, without Trakt. What it added since 0.5.0:
+Last release: 0.6.1 (`v0.6.1`, versionCode 15), published and marked Latest, without Trakt. What it added since 0.6.0:
+- a dialog that says why trvl closed by itself (AGENTS.md, Unexpected closings). **Open:** a user's OnePlus Nord 3
+  (Android 16, 16 GB) closes while updating and while searching; not reproduced here, waiting for what the dialog says there
+- video read-ahead scaled to the heap (`player/ReadAhead.kt`): a 192 MB heap ran out 15 s into a film
+
+What 0.6.0 added since 0.5.0:
 - audio and subtitle combinations in order (`catalog/TrackCombo.kt`, `player/DefaultTracks.kt`; rules in `docs/ui.md`)
 - audio decoded in the app when the device's decoder gives only silence, a setting and a per-title switch
   (`player/AudioDecoding.kt`). Reported on an X96mini (Android 7.1); tried with a simulated silent decoder on the Streamer,
