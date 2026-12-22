@@ -93,7 +93,7 @@ data class PlayRequest(
 
 /** Resolve the file, ask whether to resume, then play. [next]: the following episode, if any, for autoplay. */
 @Composable
-fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, displayRate: DisplayRate?, onDone: () -> Unit, onFiles: () -> Unit, onNext: (PlayRequest) -> Unit) {
+fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, displayRate: DisplayRate?, originalLanguage: String?, onDone: () -> Unit, onFiles: () -> Unit, onNext: (PlayRequest) -> Unit) {
     val library = LocalLibrary.current
     val resume = remember { library.resumePoint(req.key) }
     var startAt by remember { mutableStateOf(if (resume == null) 0L else if (resumeDirectly) resume.positionMs else null) }
@@ -175,7 +175,7 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, di
         e != null -> PlaybackError(req.card, stringResource(R.string.playback_failed), resolveErrorText(e), onFiles = onFiles) { attempt++ }
         l == null -> Box(Modifier.fillMaxSize()) { TitleBackdrop(req.card); Box(Modifier.safeDrawingPadding()) { LoadingView(stringResource(R.string.resolving)) } }
         !screenReady -> ScreenRateGate(req, l, displayRate!!, matchRate, matchSize) { paused -> startPaused = paused; screenReady = true }
-        else -> Player(req, l, startAt!!, startPaused, next, onDone, onFiles, onRestart = { at ->
+        else -> Player(req, originalLanguage, l, startAt!!, startPaused, next, onDone, onFiles, onRestart = { at ->
             startAt = at; startPaused = false; link = null; attempt++
         }, onNext)
     }
@@ -291,7 +291,7 @@ private class ViewerState {
  * [hdrHandover]); falling back once to the other one if it can't start this file (see [fallbackEngine]).
  */
 @Composable
-private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, startPaused: Boolean, next: PlayRequest?, onDone: () -> Unit, onFiles: () -> Unit, onRestart: (positionMs: Long) -> Unit, onNext: (PlayRequest) -> Unit) {
+private fun Player(req: PlayRequest, originalLanguage: String?, first: ResolvedLink, startAtMs: Long, startPaused: Boolean, next: PlayRequest?, onDone: () -> Unit, onFiles: () -> Unit, onRestart: (positionMs: Long) -> Unit, onNext: (PlayRequest) -> Unit) {
     val prefs = com.trvl.app.ui.LocalPrefs.current
     var choice by remember { mutableStateOf(startEngine(prefs.playerEngine, req.hdr)) }
     var fellBack by remember { mutableStateOf(false) }
@@ -299,7 +299,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, start
     var link by remember { mutableStateOf(first) }
     val viewer = remember { ViewerState().apply { paused = startPaused } }
     androidx.compose.runtime.key(choice) {
-        EnginePlayer(req, link, resumeAt, choice, viewer, next, onDone, onFiles, onRestart, onNext, onStartFailed = { at, current, linkFailure ->
+        EnginePlayer(req, originalLanguage, link, resumeAt, choice, viewer, next, onDone, onFiles, onRestart, onNext, onStartFailed = { at, current, linkFailure ->
             val other = if (!mpvAvailable) null else fallbackEngine(choice.kind, everReady = false, alreadyFellBack = fellBack, linkFailure = linkFailure)
             if (other != null) { fellBack = true; resumeAt = at; link = current; choice = EngineChoice(other, EngineReason.FALLBACK) }
             other != null
@@ -311,7 +311,7 @@ private fun Player(req: PlayRequest, first: ResolvedLink, startAtMs: Long, start
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun EnginePlayer(
-    req: PlayRequest, first: ResolvedLink, startAtMs: Long, choice: EngineChoice, viewer: ViewerState, next: PlayRequest?, onDone: () -> Unit, onFiles: () -> Unit,
+    req: PlayRequest, originalLanguage: String?, first: ResolvedLink, startAtMs: Long, choice: EngineChoice, viewer: ViewerState, next: PlayRequest?, onDone: () -> Unit, onFiles: () -> Unit,
     /** A broken Usenet download can't be prepared again: the whole playback starts over at that position. */
     onRestart: (positionMs: Long) -> Unit,
     onNext: (PlayRequest) -> Unit,
@@ -550,6 +550,7 @@ private fun EnginePlayer(
             onCycleBoost = { userPrefs.volumeBoost = nextBoost(boost) },
             savedTracks = savedTracks,
             seriesTracks = seriesTracks,
+            defaults = TrackDefaults(userPrefs.audioLanguages, userPrefs.subtitleLanguages, userPrefs.forcedSubtitles, originalLanguage),
             subtitleDelayMs = subtitleDelayMs,
             onSubtitleDelay = { subtitleDelayMs = it; library.saveTracks(req.uri, subtitleDelayMs = it) },
             onTracksPicked = { a, s, traits ->

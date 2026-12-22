@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.LocaleList
 import android.util.Log
 import com.trvl.app.catalog.Quality
+import com.trvl.app.catalog.SourceInfo
 import com.trvl.app.data.CatalogState
 import com.trvl.app.data.SubtitleStyle
 import com.trvl.app.debrid.Debrid
@@ -15,6 +16,7 @@ import com.trvl.app.usenet.toJson
 import com.trvl.app.nebula.ConfigImporter
 import com.trvl.app.player.BOOST_LEVELS
 import com.trvl.app.ui.isTv
+import com.trvl.app.ui.languageChoiceName
 import com.trvl.app.work.CatalogWork
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
@@ -27,6 +29,7 @@ import java.security.KeyStore
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.Date
+import java.util.Locale
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import org.bouncycastle.asn1.x500.X500Name
@@ -187,10 +190,12 @@ class RemoteConfigServer private constructor(
                     JSONObject().put("id", d.name).put("label", d.label).put("keyPage", d.keyPage).put("hasKey", secrets.has(d))
                 }),
             )
+            // The page is in Spanish whatever the app's language.
+            .put("languageChoices", JSONArray(SourceInfo.CHOICES.map { JSONArray(listOf(it, languageChoiceName(it, Locale.forLanguageTag("es")))) }))
             .put("tmdb", JSONObject().put("hasKey", secrets.hasTmdbKey()))
             .put(
                 "playback",
-                JSONObject().put("audioLanguage", prefs.audioLanguage).put("maxQuality", prefs.maxQuality?.name ?: "")
+                JSONObject().put("audioLanguages", JSONArray(prefs.audioLanguages)).put("maxQuality", prefs.maxQuality?.name ?: "")
                     .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux)
                     .put("engine", prefs.playerEngine.name.takeIf { com.trvl.app.player.mpvAvailable })
                     .put("volumeBoost", prefs.volumeBoost).put("volumeBoostOptions", JSONArray(BOOST_LEVELS))
@@ -203,6 +208,7 @@ class RemoteConfigServer private constructor(
                 JSONObject().put("size", sub.size).put("text", sub.text).put("textOpacity", sub.textOpacity)
                     .put("background", sub.background).put("backgroundOpacity", sub.backgroundOpacity).put("font", sub.font)
                     .put("assFileStyle", prefs.assFileStyle)
+                    .put("languages", JSONArray(prefs.subtitleLanguages)).put("forced", prefs.forcedSubtitles)
                     .put(
                         "options",
                         JSONObject().put("size", JSONArray(SubtitleStyle.SIZES)).put("colour", JSONArray(SubtitleStyle.COLOURS.keys))
@@ -270,10 +276,8 @@ class RemoteConfigServer private constructor(
             }
         }
         doc.optJSONObject("playback")?.let { p ->
-            if (p.has("audioLanguage")) {
-                val v = p.optString("audioLanguage")
-                if (v !in Options.AUDIO_LANGUAGES) throw SettingsRejected("playback.audioLanguage must be one of ${Options.AUDIO_LANGUAGES}")
-                saves += { prefs.audioLanguage = v }
+            if (p.has("audioLanguages")) {
+                val v = languages(p, "audioLanguages", "playback"); saves += { prefs.audioLanguages = v }
             }
             if (p.has("maxQuality")) {
                 val v = p.optString("maxQuality")
@@ -309,6 +313,8 @@ class RemoteConfigServer private constructor(
         }
         doc.optJSONObject("subtitles")?.let { s ->
             val c = prefs.subtitleStyle
+            if (s.has("languages")) { val v = languages(s, "languages", "subtitles"); saves += { prefs.subtitleLanguages = v } }
+            if (s.has("forced")) { val v = bool(s, "forced", "subtitles"); saves += { prefs.forcedSubtitles = v } }
             fun int(name: String, allowed: List<Int>, current: Int): Int {
                 if (!s.has(name)) return current
                 val v = s.opt(name) as? Int ?: throw SettingsRejected("subtitles.$name must be a number")
@@ -373,9 +379,16 @@ class RemoteConfigServer private constructor(
     private fun bool(o: JSONObject, name: String, section: String): Boolean =
         o.opt(name) as? Boolean ?: throw SettingsRejected("$section.$name must be true or false")
 
+    /** Known codes, each once, in order of preference; empty is valid. */
+    private fun languages(o: JSONObject, name: String, section: String): List<String> {
+        val a = o.opt(name) as? JSONArray ?: throw SettingsRejected("$section.$name must be a list")
+        val v = List(a.length()) { a.opt(it) as? String }.filterNotNull()
+        if (v.size != a.length() || v.distinct() != v || !SourceInfo.CHOICES.containsAll(v)) throw SettingsRejected("$section.$name must be a list of ${SourceInfo.CHOICES}, without repeats")
+        return v
+    }
+
     private object Options {
         /** Same choices as Settings → Playback and Language. */
-        val AUDIO_LANGUAGES = listOf("es", "en")
         val MAX_QUALITIES = listOf(Quality.FHD, Quality.UHD)
         val APP_LANGUAGES = listOf("", "es", "en")
     }

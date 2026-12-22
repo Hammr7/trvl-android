@@ -151,6 +151,15 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   (`AudioRoute.bitstream` on ExoPlayer; MPV decodes everything) the button is disabled
   and its label reads "Vol. passthrough"; if the device refuses the effect it reads "Vol. unavailable". Never shown as active when it can't act.
 
+- Default tracks (`player/DefaultTracks.kt`, both engines), for a file and series with nothing picked by hand:
+  1. Audio: the first of Settings → Playback → Audio languages the file has; else the title's original language (TMDB, so
+     only with the user's key); else the file's default. Never a commentary. Then `preferBitstream`, within that language.
+  2. That audio is in the list: no subtitles but its forced ones (`forcedSubtitles`, on by default). It isn't: full
+     subtitles in the first of Settings → Subtitles → languages the file has (those for the hard of hearing last), else none.
+  3. Changing the audio in the player applies 2 again, until subtitles are picked by hand for that file or its series.
+  Spanish is two languages, `es` (Spain) and `es-419` (Latin America, flag of Mexico, "LAT" in subtitle lists): the tag's
+  region or the track's name tells them apart (`SourceInfo.trackLanguage`), and Spanish that doesn't say is Spain's. A file
+  that labels no audio at all counts as Spanish, as when picking the file.
 - Subtitle delay: a row at the bottom of the player's subtitles menu (label and value, −/+ buttons in 100 ms steps,
   Reset; ±30 s; `+0.3 s` = subtitles show later). Remembered per file with the track pick (`TrackPick`);
   a series also remembers the last audio and subtitle pick (`SeriesTracks`: language, forced, label) for its other
@@ -283,7 +292,9 @@ One titled section per topic (General/Language, Playback, Subtitles, Catalog (a 
 then the version line), each a title and help above a hairline card (`SettingsSection`) whose rows are
 `SettingRow`: label and help left, control right (`Chips` of `SelectChip`, a button), stacked when the row is narrower
 than 560 dp. A chip holds a short value (a few words); any explanation goes in the row's help, because a long chip
-squeezes the label. Text fields sit full width in the card (they are `surface`, the card is outlined, not filled, so they
+squeezes the label. An ordered list (`LanguageOrder`) is a title row with its add button on the right, which opens the
+choices below it, then a row per item with ↑, ↓ and Remove; controls stay on the right, because a remote's Down skips one
+on the left. Text fields sit full width in the card (they are `surface`, the card is outlined, not filled, so they
 stay visible). On tablets and TV the cards run from the rail to the right margin, like the tabs above them; phones use the `s2`
 margin. The list fills the screen and takes the bars' heights as content padding (`LocalStatusInset` on top, pill +
 `LocalNavInset` at the bottom on phones), so it scrolls under the fade bars and the last row clears the pill.

@@ -191,7 +191,7 @@ private fun SettingsSection(title: String, help: String? = null, content: @Compo
 /** A setting: the label (and its help) on the left, the control on the right; stacked when the width is short. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SettingRow(label: String, help: String? = null, control: @Composable () -> Unit) {
+internal fun SettingRow(label: String, help: String? = null, control: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val text: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
@@ -216,7 +216,7 @@ private fun SettingRow(label: String, help: String? = null, control: @Composable
 /** The chips of a [SettingRow]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Chips(content: @Composable () -> Unit) {
+internal fun Chips(content: @Composable () -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s1), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) { content() }
 }
 
@@ -226,12 +226,7 @@ private fun PlaybackSection() {
     val prefs = LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
     SettingsSection(stringResource(R.string.playback), stringResource(R.string.playback_help)) {
-        SettingRow(stringResource(R.string.audio_language)) {
-            Chips {
-                SelectChip(stringResource(R.string.lang_es), prefs.audioLanguage == "es", { prefs.audioLanguage = "es" })
-                SelectChip(stringResource(R.string.lang_en), prefs.audioLanguage == "en", { prefs.audioLanguage = "en" })
-            }
-        }
+        LanguageOrder(stringResource(R.string.audio_languages), stringResource(R.string.audio_languages_help), prefs.audioLanguages) { prefs.audioLanguages = it }
         SettingRow(stringResource(R.string.max_quality)) {
             Chips {
                 SelectChip(stringResource(R.string.quality_device), prefs.maxQuality == null, { prefs.maxQuality = null })
@@ -282,6 +277,10 @@ private fun SubtitleSection() {
     val prefs = LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
     SettingsSection(stringResource(R.string.subtitles), stringResource(R.string.subtitles_help)) {
+        LanguageOrder(stringResource(R.string.subtitle_languages), stringResource(R.string.subtitle_languages_help), prefs.subtitleLanguages) { prefs.subtitleLanguages = it }
+        SettingRow(stringResource(R.string.forced_subtitles), stringResource(R.string.forced_subtitles_help)) {
+            Chips { SelectChip(stringResource(R.string.forced_subtitles_on), prefs.forcedSubtitles, { prefs.forcedSubtitles = !prefs.forcedSubtitles }) }
+        }
         SubtitleStyleSettings()
         SettingRow(stringResource(R.string.subtitles_ass), stringResource(R.string.subtitles_ass_help)) {
             Chips {

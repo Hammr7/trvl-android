@@ -188,7 +188,12 @@ fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogSt
                     // Outside the key: the screen's rate outlives an episode, and goes back when the player closes.
                     val displayRate = com.trvl.app.player.rememberDisplayRate()
                     androidx.compose.runtime.key(route.req) {
-                        com.trvl.app.player.PlayScreen(route.req, route.resume, route.next, displayRate, onDone = back, onFiles = {
+                        val original by androidx.compose.runtime.produceState<String?>(null, catalog.repo()) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { catalog.repo()?.originalLanguage(route.req.card) }.getOrNull()
+                            }
+                        }
+                        com.trvl.app.player.PlayScreen(route.req, route.resume, route.next, displayRate, original, onDone = back, onFiles = {
                             stack.removeAt(stack.lastIndex)
                             if (route.req.card.tmdbId == 0L) return@PlayScreen
                             if (stack.last() is Route.Title) stack.removeAt(stack.lastIndex)

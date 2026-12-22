@@ -12,7 +12,7 @@ enum class SourceFilter(val group: Int, val matches: (Source) -> Boolean) {
     DD(6, { it.hasAudio("DD") }),
     ATMOS(2, { it.atmos }),
     REMUX(3, { it.remux }),
-    SPANISH(4, { "es" in it.languages }),
+    SPANISH(4, { "es" in it.languages || SourceInfo.LATIN_AMERICAN in it.languages }),
     ENGLISH(5, { "en" in it.languages }),
     ;
 

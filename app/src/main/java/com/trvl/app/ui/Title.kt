@@ -93,6 +93,7 @@ import com.trvl.app.catalog.MediaType
 import com.trvl.app.catalog.PlaybackPrefs
 import com.trvl.app.catalog.Quality
 import com.trvl.app.catalog.Source
+import com.trvl.app.catalog.SourceInfo
 import com.trvl.app.catalog.SourceFilter
 import com.trvl.app.catalog.SourcePicker
 import com.trvl.app.catalog.filteredBy
@@ -491,7 +492,7 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
                     if (language != null) LanguageTag(languageBadges(listOf(language)))
                     text(names.joinToString(" · "))
                 }
-                if (s.subtitles.isNotEmpty()) text("CC " + s.subtitles.joinToString(" ") { it.uppercase() })
+                if (s.subtitles.isNotEmpty()) text("CC " + s.subtitles.joinToString(" ") { if (it == SourceInfo.LATIN_AMERICAN) "LAT" else it.uppercase() })
             }
         }
     }

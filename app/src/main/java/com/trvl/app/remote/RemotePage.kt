@@ -23,6 +23,9 @@ object RemotePage {
           button { background: #6d5df6; color: white; border: none; border-radius: 8px; padding: 10px 16px;
                    font-size: 15px; margin-top: 12px; }
           button.secondary { background: transparent; border: 1px solid #444; color: #e8e8ea; margin-left: 8px; }
+          .order { display: flex; align-items: center; margin-bottom: 8px; font-size: 15px; }
+          .order span { flex: 1; }
+          .order button { margin-top: 0; }
           button.back { background: transparent; color: #a79dff; padding: 8px 0; margin: 8px 0; }
           .list { background: #141518; border: 1px solid #222; border-radius: 12px; overflow: hidden; margin-top: 16px; }
           button.row { display: flex; justify-content: space-between; width: 100%; background: transparent; color: #e8e8ea;
@@ -70,6 +73,19 @@ object RemotePage {
         const check = (text, checked, onchange) => {
           const box = el('input', {type: 'checkbox', checked, onchange: () => onchange(box.checked)});
           return el('label', {className: 'check'}, box, text);
+        };
+        // Languages by preference: one row each to move or remove, and a list of the ones left to add.
+        const order = (choices, chosen, onchange) => {
+          const swap = i => { const l = chosen.slice(); [l[i - 1], l[i]] = [l[i], l[i - 1]]; onchange(l); };
+          const button = (text, label, onclick) => el('button', {className: 'secondary', ariaLabel: label, onclick}, text);
+          const left = choices.filter(([c]) => !chosen.includes(c));
+          return el('div', {}, ...chosen.map((code, i) => {
+            const name = (choices.find(([c]) => c === code) || [code, code])[1];
+            return el('div', {className: 'order'}, el('span', {}, (i + 1) + '. ' + name),
+              i > 0 ? button('↑', 'Subir ' + name, () => swap(i)) : '',
+              i < chosen.length - 1 ? button('↓', 'Bajar ' + name, () => swap(i + 1)) : '',
+              button('Quitar', 'Quitar ' + name, () => onchange(chosen.filter(c => c !== code))));
+          }), left.length ? select([['', 'Añadir idioma…'], ...left], '', v => { if (v) onchange([...chosen, v]); }) : '');
         };
         const card = (title, hint, ...children) =>
           el('div', {className: 'card'}, el('h2', {}, title), hint ? el('p', {className: 'hint'}, hint) : '', ...children);
@@ -226,9 +242,9 @@ object RemotePage {
           ));
 
           const pb = doc.playback;
-          put('Reproducción', card('Reproducción', 'Qué archivo elige el botón Reproducir.',
-            el('label', {}, 'Idioma del audio'),
-            select([['es', 'Español'], ['en', 'Inglés']], pb.audioLanguage, v => save({playback: {audioLanguage: v}})),
+          put('Reproducción', card('Reproducción', 'Qué archivo elige el botón Reproducir y cómo se reproduce.',
+            el('label', {}, 'Idiomas del audio, por orden (se ven sin subtítulos)'),
+            order(doc.languageChoices, pb.audioLanguages, v => save({playback: {audioLanguages: v}})),
             el('label', {}, 'Calidad máxima'),
             select([['', 'La del dispositivo'], ['FHD', '1080p'], ['UHD', '4K']], pb.maxQuality, v => save({playback: {maxQuality: v}})),
             el('label', {}, ''),
@@ -252,7 +268,11 @@ object RemotePage {
           const pct = list => list.map(v => [v, v + ' %']);
           const named = (list, names) => list.map(v => [v, names[v] || v]);
           const sub = (name, num) => v => save({subtitles: {[name]: num ? Number(v) : v}});
-          put('Subtítulos', card('Subtítulos', 'Cómo se ven los subtítulos en el reproductor.',
+          put('Subtítulos', card('Subtítulos', 'Idiomas y aspecto en el reproductor.',
+            el('label', {}, 'Idiomas, por orden (si el audio no está en ninguno de los tuyos)'),
+            order(doc.languageChoices, sb.languages, v => save({subtitles: {languages: v}})),
+            el('label', {}, 'Con el audio en tus idiomas'),
+            check('Mostrar los subtítulos forzados (lo que se dice en otro idioma)', sb.forced, v => save({subtitles: {forced: v}})),
             el('label', {}, 'Tamaño'), select(pct(o.size), sb.size, sub('size', true)),
             el('label', {}, 'Color del texto'), select(named(o.colour, COLOURS), sb.text, sub('text')),
             el('label', {}, 'Opacidad del texto'), select(pct(o.textOpacity), sb.textOpacity, sub('textOpacity', true)),

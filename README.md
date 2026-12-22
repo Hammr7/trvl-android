@@ -56,6 +56,8 @@ Settings → About turns that off. Versions before 0.4.0 can't do this: install 
 
 ### Watch
 - From a debrid service, or straight from your own Usenet servers over TLS, with backup servers.
+- Your audio and subtitle languages in order: a film in one of your languages plays without subtitles (only the forced
+  ones), any other with subtitles in yours. Spanish from Spain and from Latin America are told apart when the file does.
 - Resume where you stopped, next-episode card, and audio and subtitle choices remembered per title.
 - Speed 0.25–4×, subtitle delay and style editor, volume boost up to 150 %, and Fit / Zoom / Cinema / Stretch.
 - Styled ASS/SSA subtitles with the file's own fonts, positions and effects, or in your own style.

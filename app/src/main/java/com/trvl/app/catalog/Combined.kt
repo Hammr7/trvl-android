@@ -181,6 +181,9 @@ class CatalogRepository private constructor(
         return data
     }
 
+    /** ISO 639-1, from TMDB: null without the user's key. Blocking. */
+    fun originalLanguage(c: TitleCard): String? = metadata(c)?.text("original_language")
+
     private val opened = object : LinkedHashMap<Long, List<Source>>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, List<Source>>?) = size > 4
     }

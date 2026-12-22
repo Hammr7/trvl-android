@@ -97,6 +97,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import com.trvl.app.R
+import com.trvl.app.catalog.SourceInfo
 import com.trvl.app.ui.Tokens
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -118,6 +119,12 @@ private class TrackChoice(val label: String, val group: Tracks.Group?, val index
         val forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0 || label?.contains(FORCED_LABEL) == true
         com.trvl.app.data.TrackTraits(f.language?.takeIf { it.isNotBlank() && it != C.LANGUAGE_UNDETERMINED }, label, forced)
     }
+}
+
+/** Same language (Spain's and Latin American Spanish are two), and a commentary only stands for a commentary. */
+private fun TrackChoice.sameSpeech(o: TrackChoice): Boolean {
+    val (a, b) = traits()!! to o.traits()!!
+    return SourceInfo.trackLanguage(a.language, a.label) == SourceInfo.trackLanguage(b.language, b.label) && a.commentary() == b.commentary()
 }
 
 private val FORCED_LABEL = Regex("forced|forzad", RegexOption.IGNORE_CASE)
@@ -152,6 +159,8 @@ fun PlayerControls(
     savedTracks: com.trvl.app.data.TrackPick? = null,
     /** The series' last choice, for what [savedTracks] doesn't say. */
     seriesTracks: com.trvl.app.data.SeriesTracks? = null,
+    /** What plays where neither of those says. */
+    defaults: TrackDefaults = TrackDefaults(),
     /** Exactly one id per call ("off" for no subtitles); traits are null for "off". */
     onTracksPicked: (audio: String?, subtitle: String?, traits: com.trvl.app.data.TrackTraits?) -> Unit = { _, _, _ -> },
     /** The info panel, drawn over the controls and under the side sheets. */
@@ -191,19 +200,31 @@ fun PlayerControls(
         onDispose { player.removeListener(listener) }
     }
     var restored by remember { mutableStateOf(false) }
+    // Until subtitles are picked by hand, they follow the audio.
+    var subtitlesPicked by remember { mutableStateOf(savedTracks?.subtitle != null || seriesTracks?.subtitleOff == true) }
+    fun followAudio(audio: TrackChoice?) {
+        val audios = audioChoices(tracks)
+        val language = audios.indexOfFirst { it.trackId() == audio?.trackId() }.takeIf { it >= 0 }?.let { spoken(audios.map { a -> a.traits()!! })[it] }
+        val subs = subtitleChoices(tracks, offLabel = "", forced = "")
+        val real = subs.filter { it.group != null }
+        val pick = defaultSubtitle(language, real.map { it.traits()!! }, defaults)?.let { real[it] } ?: subs.firstOrNull { it.group == null }
+        pick?.let { select(player, C.TRACK_TYPE_TEXT, it) }
+    }
     LaunchedEffect(tracks) {
         if (restored || tracks.groups.isEmpty()) return@LaunchedEffect
         restored = true
         val audios = audioChoices(tracks)
         val savedAudio = savedTracks?.audio?.let { id -> audios.firstOrNull { it.trackId() == id } }
-        if (savedAudio != null) select(player, C.TRACK_TYPE_AUDIO, savedAudio)
+        val audio = if (savedAudio != null) savedAudio
         else {
-            val series = seriesTracks?.audio?.let { alike(it, audios.filter { c -> c.supported }) }
+            val playable = audios.filter { c -> c.supported }
+            val series = seriesTracks?.audio?.let { alike(it, playable) }
+            val start = series ?: defaultAudio(playable.map { it.traits()!! }, defaults)?.let { playable[it] } ?: audios.firstOrNull { it.selected }
             // The very track picked before stays as picked; another in its language may still give way to a bitstream.
             val exact = series != null && series.traits()?.label == seriesTracks.audio.label
-            val pick = if (exact) series else (series ?: audios.firstOrNull { it.selected })?.let { preferBitstream(audios, it, bitstreams) } ?: series
-            pick?.let { select(player, C.TRACK_TYPE_AUDIO, it) }
+            if (exact) series else start?.let { preferBitstream(audios, it, bitstreams) ?: it }
         }
+        audio?.let { select(player, C.TRACK_TYPE_AUDIO, it) }
         val subs = subtitleChoices(tracks, offLabel = "", forced = "")
         val off = savedTracks?.subtitle == "off" || (savedTracks?.subtitle == null && seriesTracks?.subtitleOff == true)
         val sub = when {
@@ -211,7 +232,10 @@ fun PlayerControls(
             savedTracks?.subtitle != null -> subs.firstOrNull { it.trackId() == savedTracks.subtitle }
             else -> seriesTracks?.subtitle?.let { alike(it, subs) }
         }
-        sub?.let { select(player, C.TRACK_TYPE_TEXT, it) }
+        if (sub != null) {
+            subtitlesPicked = true
+            select(player, C.TRACK_TYPE_TEXT, sub)
+        } else followAudio(audio)
     }
     // Only while shown: hidden, the time and bar would recompose four times a second for nothing.
     LaunchedEffect(player, visible) {
@@ -472,6 +496,7 @@ fun PlayerControls(
                     select(player, if (m == Menu.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT, c)
                     val id = if (c.group == null) "off" else c.trackId()
                     if (m == Menu.AUDIO) onTracksPicked(id, null, c.traits()) else onTracksPicked(null, id, c.traits())
+                    if (m == Menu.SUBTITLES) subtitlesPicked = true else if (!subtitlesPicked) followAudio(c)
                     menu = null
                 }
             }
@@ -726,7 +751,7 @@ private fun preferBitstream(choices: List<TrackChoice>, picked: TrackChoice, bit
     return choices
         .filter { it.supported && it.group != null }
         .map { it to it.group!!.getTrackFormat(it.index) }
-        .filter { (_, f) -> f.language == pf.language && bitstreams(f) }
+        .filter { (c, f) -> c.sameSpeech(picked) && bitstreams(f) }
         .maxByOrNull { (_, f) -> (if (f.sampleMimeType == androidx.media3.common.MimeTypes.AUDIO_E_AC3_JOC) 100 else 0) + f.channelCount }
         ?.first
 }

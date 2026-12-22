@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.trvl.app.catalog.AudioTrack
 import com.trvl.app.catalog.Quality
 import com.trvl.app.catalog.Source
+import com.trvl.app.catalog.SourceInfo
 import com.trvl.app.data.Playback
 import com.trvl.app.nebula.ResolvedLink
 import com.trvl.app.reborn.matchingVideos
@@ -173,7 +174,7 @@ private fun facts(tracks: Tracks): FileFacts {
     )
 }
 
-private fun languages(formats: List<Format>) = formats.mapNotNull { it.language?.substringBefore('-') }.filter { it != "und" }.distinct()
+private fun languages(formats: List<Format>) = formats.mapNotNull { SourceInfo.trackLanguage(it.language, it.label) }.distinct()
 
 /** By width first: a 2.40:1 film in 4K is only 1600 lines tall. */
 internal fun qualityOf(width: Int, height: Int): Quality = when {
