@@ -46,7 +46,7 @@ import java.util.Base64
  */
 @OptIn(UnstableApi::class)
 @androidx.annotation.RequiresApi(26)
-class MpvPlayer(private val context: Context, usenetBufferBytes: Int? = null) : SimpleBasePlayer(Looper.getMainLooper()), MPVLib.EventObserver, SurfaceHolder.Callback {
+class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : SimpleBasePlayer(Looper.getMainLooper()), MPVLib.EventObserver, SurfaceHolder.Callback {
     private val main = Handler(Looper.getMainLooper())
     private val mpv = MPVLib.create(context.applicationContext) ?: throw IllegalStateException("libmpv failed to start")
 
@@ -116,8 +116,8 @@ class MpvPlayer(private val context: Context, usenetBufferBytes: Int? = null) : 
         opt("tls-verify", "yes"); opt("tls-ca-file", writeSystemCas(context).path)
         opt("user-agent", "trvl-android/${BuildConfig.VERSION_NAME}")
         opt("network-timeout", "30"); opt("cache", "yes"); opt("cache-on-disk", "no")
-        val backBytes = usenetBufferBytes?.div(3) ?: (32 * 1024 * 1024)
-        opt("demuxer-max-bytes", (usenetBufferBytes?.minus(backBytes) ?: (64 * 1024 * 1024)).toString())
+        val backBytes = bufferBytes?.div(3) ?: (32 * 1024 * 1024)
+        opt("demuxer-max-bytes", (bufferBytes?.minus(backBytes) ?: (64 * 1024 * 1024)).toString())
         opt("demuxer-max-back-bytes", backBytes.toString())
         // Subtitles: libass with the fonts in the file (MKV attachments) and a few system ones (no fontconfig scan).
         val fonts = prepareFonts(context)

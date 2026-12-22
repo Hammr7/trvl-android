@@ -82,7 +82,7 @@ internal class ExoEngine(
     context: Context, private val req: PlayRequest, assFileStyle: Boolean, dolbyVisionConvert: Boolean,
     /** [DisplayRate] sets the screen's rate, so Media3 must not ask for one of its own (Surface.setFrameRate). */
     screenRateMatched: Boolean,
-    usenetBufferBytes: Int?,
+    bufferBytes: Int?,
 ) : PlaybackEngine {
     override val kind = EngineKind.EXO
     // SSA/ASS keep the file's styling through libass unless the user asked for their own style (read once per player).
@@ -123,9 +123,9 @@ internal class ExoEngine(
             .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
         ExoPlayer.Builder(context, renderers).setTrackSelector(selector)
             .apply {
-                if (usenetBufferBytes != null) setLoadControl(
+                if (bufferBytes != null) setLoadControl(
                     androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                        .setTargetBufferBytes(usenetBufferBytes).build(),
+                        .setTargetBufferBytes(bufferBytes).build(),
                 )
             }
             .setVideoChangeFrameRateStrategy(if (screenRateMatched) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)
@@ -261,9 +261,9 @@ private fun sizeSurface(view: SurfaceView, video: MpvTrack?) {
 /** libmpv ([MpvPlayer]) on a SurfaceView. mpv reads through the same parallel-range data source ([MpvStream]). */
 @OptIn(UnstableApi::class)
 @androidx.annotation.RequiresApi(26)
-internal class MpvEngine(context: Context, private val req: PlayRequest, private val assFileStyle: Boolean, usenetBufferBytes: Int?) : PlaybackEngine {
+internal class MpvEngine(context: Context, private val req: PlayRequest, private val assFileStyle: Boolean, bufferBytes: Int?) : PlaybackEngine {
     override val kind = EngineKind.MPV
-    override val player = MpvPlayer(context, usenetBufferBytes)
+    override val player = MpvPlayer(context, bufferBytes)
 
     override fun load(link: ResolvedLink, positionMs: Long) = player.load(link.url, positionMs, mediaItem(link, req), link.usenet)
 

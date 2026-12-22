@@ -39,7 +39,7 @@ fun videoHttpFactory(): DefaultHttpDataSource.Factory = DefaultHttpDataSource.Fa
 class ParallelHttpDataSource(
     private val upstream: DataSource.Factory,
     private val connections: Int = 4,
-    private val chunkBytes: Int = 8 shl 20,
+    private val chunkBytes: Int = ReadAhead.of().chunkBytes,
     private val windowChunks: Int = 12,
 ) : BaseDataSource(/* isNetwork = */ true) {
 
@@ -179,9 +179,9 @@ class ParallelHttpDataSource(
                 return
             } catch (e: InterruptedException) {
                 throw e
-            } catch (e: Exception) {
-                // Also non-IO failures: close() or a seek can pull a source out from under a read, and a worker thread must
-                // never take the process down with it.
+            } catch (e: Throwable) {
+                // Also non-IO failures: close() or a seek can pull a source out from under a read, there may be no memory
+                // left for the chunk, and a worker thread must never take the process down with it.
                 if (synchronized(lock) { stale(gen) }) return
                 if (++attempt > RETRIES) {
                     synchronized(lock) { if (!stale(gen) && failure == null) failure = e as? IOException ?: IOException(e); lock.notifyAll() }

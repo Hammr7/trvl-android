@@ -350,8 +350,8 @@ private fun EnginePlayer(
     val created: Result<PlaybackEngine> = remember {
         runCatching {
             when (choice.kind) {
-                EngineKind.EXO -> ExoEngine(context, req, assFileStyle, dvConvert, matchRate, first.usenet?.playerBytes)
-                EngineKind.MPV -> if (mpvAvailable) MpvEngine(context, req, assFileStyle, first.usenet?.playerBytes) else error("MPV requires Android 8")
+                EngineKind.EXO -> ExoEngine(context, req, assFileStyle, dvConvert, matchRate, first.usenet?.playerBytes ?: ReadAhead.of().playerBytes)
+                EngineKind.MPV -> if (mpvAvailable) MpvEngine(context, req, assFileStyle, first.usenet?.playerBytes ?: ReadAhead.of().playerBytes) else error("MPV requires Android 8")
             }.apply {
                 setAudioDecoding(decoding)
                 load(first, startAtMs)

@@ -4,9 +4,11 @@ import androidx.compose.runtime.mutableStateOf
 import com.trvl.app.catalog.CatalogRepository
 import com.trvl.app.nebula.Boot
 import com.trvl.app.nebula.HttpsTransport
+import com.trvl.app.nebula.NebulaError
 import com.trvl.app.nebula.NebulaException
 import com.trvl.app.nebula.NebulaSync
 import com.trvl.app.nebula.SyncProgress
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Deferred
@@ -103,6 +105,12 @@ class CatalogStore(dataDir: File, userAgent: String, private val scope: Coroutin
                 true
             } catch (e: NebulaException) {
                 state.value = CatalogState.Failed(e, before)
+                false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Anything else (no space, no memory): said, instead of showing progress for ever.
+                state.value = CatalogState.Failed(NebulaException(NebulaError.STORAGE, "sync failed: ${e.message}", e), before)
                 false
             } finally {
                 syncing.value = null

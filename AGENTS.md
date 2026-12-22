@@ -130,6 +130,9 @@ editable. Never hardcode another client's identity or secret.
 - HDR/Dolby Vision always plays on ExoPlayer whatever engine is chosen (MPV tone-maps): catalog `Source.hdr` first,
   else MPV's decoded `video-params/gamma` (`pq`/`hlg`) hands over; MPV stays the start-failure fallback. Rule in
   `player/EngineChoice.kt`, details in `docs/ui.md`.
+- Read-ahead (`player/ReadAhead.kt`): the 96 MB range window plus the engine's own buffer (~138 MB on ExoPlayer) only fit where
+  Android allows the app 448 MB or more; below that both scale with the heap and stay under half of it (a 192 MB heap
+  ran out 15 s into a film, 2026-12-22). A chunk that finds no memory is a read error, never a crash.
 - Expired link (403/404/410/429/5xx from the CDN): up to 2 silent re-resolves at the same position, then an error
   with Retry.
 - Extras: speed 0.25–4×, subtitle delay ±30 s, picture Fit/Zoom/Cinema/Stretch (`player/VideoFit.kt`, one mode list
@@ -178,7 +181,7 @@ editable. Never hardcode another client's identity or secret.
   protocol → MpvPlayer fails to start (fail closed). Threads: mpv's demuxer thread blocks in read; cancel (stop, new
   file) closes the source under it, and connecting runs on its own thread so cancel and `MpvStream.release` (called
   before `mpv.destroy()`, which blocks the main thread until mpv's threads end) never wait for a slow server; native threads are attached on first use and detached at exit. A seek reopens
-  lazily at the new offset. mpv's RAM cache: 64 MB ahead, 32 MB behind. No scripts, config files or youtube-dl hook.
+  lazily at the new offset. mpv's RAM cache: 64 MB ahead, 32 MB behind (less on small heaps, below). No scripts, config files or youtube-dl hook.
   libmpv-android copies mpv's own log to logcat; it can't
   carry the URL, which mpv never has. Every open/read failure is reported as a network error, so the re-resolve
   rule applies (a failed read is flagged; a stream ending more than 30 s before its duration also counts).
