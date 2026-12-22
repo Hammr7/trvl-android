@@ -1,3 +1,6 @@
+# Free software: nothing to hide, and an error's details (data/CrashLog.kt) must be readable without this build's map.
+-dontobfuscate
+
 # ass-media (styled subtitles) reads these two private MatroskaExtractor fields by reflection; R8 must not rename or
 # drop them, or embedded SSA/ASS fails at runtime in release builds only.
 -keepclassmembers class androidx.media3.extractor.mkv.MatroskaExtractor {

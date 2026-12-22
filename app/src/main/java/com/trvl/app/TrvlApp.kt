@@ -30,6 +30,7 @@ class TrvlApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.trvl.app.data.CrashLog.install(this)
         userPrefs = com.trvl.app.data.UserPrefs(getSharedPreferences("settings", MODE_PRIVATE))
         Playback.secrets = Secrets(getSharedPreferences("secrets", MODE_PRIVATE))
         com.trvl.app.player.FileFactsStore.init(this)

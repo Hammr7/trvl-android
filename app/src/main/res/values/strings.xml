@@ -297,6 +297,15 @@
     <string name="file_unplayable">Not playable here</string>
     <string name="choose_video">Choose a video</string>
     <string name="all_files">Files</string>
+    <string name="closing_title">trvl closed by itself last time</string>
+    <string name="closing_help">Nothing is sent. To report it, copy this text or take a photo.</string>
+    <string name="closing_copy">Copy</string>
+    <string name="closing_copied">Copied</string>
+    <string name="closing_error">There was an error in trvl.</string>
+    <string name="closing_native">A video or system component failed.</string>
+    <string name="closing_frozen">It stopped responding.</string>
+    <string name="closing_memory">The device ran out of memory.</string>
+    <string name="closing_system">The system closed it.</string>
     <string name="update_section">Updates</string>
     <string name="update_check">Look for new versions</string>
     <string name="update_check_help">Asks GitHub each time you open trvl. Nothing is installed until you say so.</string>

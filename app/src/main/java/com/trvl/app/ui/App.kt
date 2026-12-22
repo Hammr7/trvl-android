@@ -208,7 +208,14 @@ fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogSt
             }
             catalog.repo()?.let { CardMenuDialog(it) }
             // Never over a video: it waits for the player to close.
-            if (route !is Route.Play) updates.offered.value?.let { UpdateDialog(updates, it) }
+            val context = androidx.compose.ui.platform.LocalContext.current
+            var closing by remember { mutableStateOf<com.trvl.app.data.Closing?>(null) }
+            LaunchedEffect(Unit) { closing = withContext(Dispatchers.IO) { com.trvl.app.data.CrashLog.news(context) } }
+            val closed = closing
+            if (route !is Route.Play) {
+                if (closed != null) ClosingDialog(closed) { com.trvl.app.data.CrashLog.seen(context, closed); closing = null }
+                else updates.offered.value?.let { UpdateDialog(updates, it) }
+            }
         }
     }
 }

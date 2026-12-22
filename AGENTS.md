@@ -108,6 +108,13 @@ SHA-256 match; Android enforces the signature, so it is off in debug and perf bu
 **Every release must keep the tag `vX.Y.Z` and one asset `trvl-X.Y.Z.apk`**, or installed apps won't see it. Notes are shown
 as plain text up to `**Instalación**`.
 
+## Unexpected closings (`data/CrashLog.kt`, `ui/ClosingDialog.kt`)
+The next time trvl opens after closing by itself, a dialog says why, once, with a Copy button; before the update dialog,
+never over the player. Sources: Android's record (`ApplicationExitInfo`, 11+, outlives an update; a native crash's
+tombstone is read by `NativeCrash`) and the app's own note of each uncaught error. Closings by the user and in the
+background don't count. On the device only. Everything passes `redact` (no addresses or keys), and network and file errors keep no message.
+Release builds are not obfuscated, so the details read as they are.
+
 ## Nebula resolver
 `nebula://<id>` → `GET <base>/api/v1/public/resolve/<id>` (no system proxy) → `{url, filename}` or `{error|status}`.
 The original posed as the official Kodi addon (its User-Agent, `X-Nebula-Client: kodi`, `X-Nebula-Version`, and an

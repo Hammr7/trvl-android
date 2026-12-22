@@ -295,6 +295,15 @@
     <string name="file_unplayable">No compatible</string>
     <string name="choose_video">Elige un vídeo</string>
     <string name="all_files">Archivos</string>
+    <string name="closing_title">trvl se cerró solo la última vez</string>
+    <string name="closing_help">No se envía nada. Para informar del problema, copia este texto o haz una foto.</string>
+    <string name="closing_copy">Copiar</string>
+    <string name="closing_copied">Copiado</string>
+    <string name="closing_error">Hubo un error en trvl.</string>
+    <string name="closing_native">Falló un componente de vídeo o del sistema.</string>
+    <string name="closing_frozen">Dejó de responder.</string>
+    <string name="closing_memory">El dispositivo se quedó sin memoria.</string>
+    <string name="closing_system">Lo cerró el sistema.</string>
     <string name="update_section">Actualizaciones</string>
     <string name="update_check">Buscar versiones nuevas</string>
     <string name="update_check_help">Pregunta a GitHub cada vez que abres trvl. No se instala nada sin que lo pidas.</string>
