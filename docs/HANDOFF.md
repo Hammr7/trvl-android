@@ -12,7 +12,11 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-22)
 
-Last release: 0.6.1 (`v0.6.1`, versionCode 15), published and marked Latest, without Trakt. What it added since 0.6.0:
+Last release: 0.6.2 (`v0.6.2`, versionCode 16), published and marked Latest, without Trakt. What it added since 0.6.1:
+- TV boxes that run a tablet's Android get the TV interface (`ui/Device.kt`), and a setting to choose it by hand
+  (`docs/ui.md`). Tried on an Android 7.1 emulator without a touchscreen, **not yet confirmed on the X96mini**
+
+What 0.6.1 added since 0.6.0:
 - a dialog that says why trvl closed by itself (AGENTS.md, Unexpected closings). **Open:** a user's OnePlus Nord 3
   (Android 16, 16 GB) closes while updating and while searching; not reproduced here, waiting for what the dialog says there
 - video read-ahead scaled to the heap (`player/ReadAhead.kt`): a 192 MB heap ran out 15 s into a film
