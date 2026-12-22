@@ -127,8 +127,8 @@
     <string name="info_format">Format</string>
     <string name="info_output">Output</string>
     <string name="info_out_bitstream">Bitstream: the TV or receiver decodes it</string>
-    <string name="info_out_app">Decoded in the app (FFmpeg) to %1$d-channel PCM</string>
-    <string name="info_out_android">Decoded by Android to %1$d-channel PCM</string>
+    <string name="info_out_app">In trvl (FFmpeg) · PCM, %1$d channels</string>
+    <string name="info_out_android">By Android · PCM, %1$d channels</string>
     <string name="info_why">Why</string>
     <string name="info_why_dts">This device can\'t send DTS out as is</string>
     <string name="info_why_no_bitstream">This device can\'t send %1$s out as is</string>
@@ -147,7 +147,7 @@
     <string name="info_display">Display</string>
     <string name="info_display_hdr">Display HDR</string>
     <string name="info_hdmi_stereo">→ stereo (all HDMI accepts now)</string>
-    <string name="info_hdmi_audio">HDMI audio</string>
+    <string name="info_hdmi_audio">HDMI accepts</string>
     <string name="info_none">None</string>
     <string name="nothing_here">Nothing here</string>
     <string name="filter_all_genres">All genres</string>
@@ -312,4 +312,22 @@
     <string name="update_downloading">Downloading…</string>
     <string name="update_installing">Installing…</string>
     <string name="update_failed">Couldn’t update: %1$s</string>
+    <string name="info_decoded">Decoded</string>
+    <string name="info_level">Sound level</string>
+    <string name="info_level_value">%1$d dB (peak)</string>
+    <string name="info_level_silence">Silence for %1$d s</string>
+    <string name="info_level_unknown">Not measurable: the TV or receiver decodes it</string>
+    <string name="info_sent">Sent to Android</string>
+    <string name="info_dropouts">%1$d dropouts</string>
+    <string name="info_volume">Volume</string>
+    <string name="info_muted">Muted</string>
+    <string name="info_why_software">Decoding in software is on</string>
+    <string name="info_why_silent">The device\'s decoder gave no sound</string>
+    <string name="audio_software">Decode in software</string>
+    <string name="audio_software_note">Only for this title, if there is no sound. Nothing goes to the receiver untouched</string>
+    <string name="audio_decoding">Audio decoding</string>
+    <string name="audio_decoding_help">Automatic uses the device\'s decoder. If it gives no sound with a format, trvl uses its own (FFmpeg) for that format and remembers it. If a video is still silent, choose In software: Dolby and DTS then no longer reach the receiver untouched. ExoPlayer only.</string>
+    <string name="audio_decoding_auto">Automatic</string>
+    <string name="audio_decoding_device">Device</string>
+    <string name="audio_decoding_software">In software</string>
 </resources>

@@ -336,6 +336,16 @@ private fun EnginePlayer(
     val assFileStyle = com.trvl.app.ui.LocalPrefs.current.assFileStyle
     val dvConvert = com.trvl.app.ui.LocalPrefs.current.dolbyVisionConvert
     val matchRate = com.trvl.app.ui.isTv() && com.trvl.app.ui.LocalPrefs.current.matchFrameRate
+    val userPrefs = com.trvl.app.ui.LocalPrefs.current
+    @Suppress("UNUSED_VARIABLE") val prefsRev = userPrefs.revision.intValue
+    // The setting, unless this title says otherwise (its audio menu).
+    var softwareHere by remember { mutableStateOf(library.softwareAudioFor(req.card)) }
+    val softwareSetting = userPrefs.audioDecoding == AudioDecoding.SOFTWARE
+    val decoding = when (softwareHere) {
+        true -> AudioDecoding.SOFTWARE
+        false -> if (softwareSetting) AudioDecoding.AUTO else userPrefs.audioDecoding
+        null -> userPrefs.audioDecoding
+    }
     // libmpv can fail to start (native library, GL): that counts as a start failure too.
     val created: Result<PlaybackEngine> = remember {
         runCatching {
@@ -343,6 +353,7 @@ private fun EnginePlayer(
                 EngineKind.EXO -> ExoEngine(context, req, assFileStyle, dvConvert, matchRate, first.usenet?.playerBytes)
                 EngineKind.MPV -> if (mpvAvailable) MpvEngine(context, req, assFileStyle, first.usenet?.playerBytes) else error("MPV requires Android 8")
             }.apply {
+                setAudioDecoding(decoding)
                 load(first, startAtMs)
                 if (viewer.speed != 1f) player.setPlaybackSpeed(viewer.speed)
                 if (viewer.paused) player.pause()
@@ -522,12 +533,11 @@ private fun EnginePlayer(
         onDispose { player.removeListener(listener) }
     }
     var controlsVisible by remember { mutableStateOf(true) }
-    val userPrefs = com.trvl.app.ui.LocalPrefs.current
-    @Suppress("UNUSED_VARIABLE") val prefsRev = userPrefs.revision.intValue
     val subtitleStyle = userPrefs.subtitleStyle
     val boost = userPrefs.volumeBoost
     booster.setLevel(boost)
     engine.setVolumeBoost(boost)
+    engine.setAudioDecoding(decoding)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         engine.Video(viewer.fit, controlsVisible, subtitleStyle, Modifier.fillMaxSize())
         if (!rendered) TitleBackdrop(req.card)
@@ -548,6 +558,11 @@ private fun EnginePlayer(
             },
             boostAvailable = engine.boostable && boostAvailable(engine.outputBitstream, booster.working),
             onCycleBoost = { userPrefs.volumeBoost = nextBoost(boost) },
+            softwareAudio = if (engine.choosesDecoder) decoding == AudioDecoding.SOFTWARE else null,
+            onSoftwareAudio = { on ->
+                softwareHere = on.takeIf { it != softwareSetting }
+                library.saveSoftwareAudio(req.card, softwareHere)
+            },
             savedTracks = savedTracks,
             seriesTracks = seriesTracks,
             defaults = TrackDefaults(userPrefs.trackCombos, userPrefs.forcedSubtitles, originalLanguage),

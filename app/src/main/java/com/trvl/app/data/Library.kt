@@ -53,6 +53,7 @@ fun matchTrack(wanted: TrackTraits, tracks: List<TrackTraits>): Int? {
 class Library(json: String?, private val persist: (String) -> Unit) {
     private val tracks = HashMap<String, Pair<TrackPick, Instant>>() // by file uri
     private val seriesTracks = HashMap<Long, Pair<SeriesTracks, Instant>>() // by TMDB id
+    private val softwareAudio = HashMap<String, Pair<Boolean, Instant>>() // by [titleKey]
     private val resume = LinkedHashMap<String, Pair<ResumePoint, Instant>>()
     private val playing = HashMap<String, Playing>()
     private val watched = HashMap<String, Instant>()
@@ -177,6 +178,18 @@ class Library(json: String?, private val persist: (String) -> Unit) {
         save()
     }
 
+    private fun titleKey(card: TitleCard) = "${card.type.name}:${card.tmdbId}"
+
+    /** Whether this title's audio is decoded in the app, chosen in its player; null follows the setting. */
+    @Synchronized fun softwareAudioFor(card: TitleCard): Boolean? = softwareAudio[titleKey(card)]?.first
+
+    @Synchronized
+    fun saveSoftwareAudio(card: TitleCard, value: Boolean?) {
+        if (value == null) softwareAudio.remove(titleKey(card)) else softwareAudio[titleKey(card)] = value to Instant.now()
+        if (softwareAudio.size > MAX_TRACK_PICKS) softwareAudio.remove(softwareAudio.minBy { it.value.second }.key)
+        save()
+    }
+
     @Synchronized
     fun encode(): String = JSONObject()
         .put("resume", JSONObject().apply {
@@ -211,6 +224,9 @@ class Library(json: String?, private val persist: (String) -> Unit) {
                 })
             }
         })
+        .put("softwareAudio", JSONObject().apply {
+            softwareAudio.forEach { (k, v) -> put(k, JSONObject().put("on", v.first).put("updated", v.second.toString())) }
+        })
         .put("myList", JSONArray().apply {
             myList.values.forEach { (card, at) -> put(JSONObject().put("card", cardToJson(card)).put("added", at.toString())) }
         })
@@ -243,6 +259,12 @@ class Library(json: String?, private val persist: (String) -> Unit) {
                 val v = t.optJSONObject(k) ?: continue
                 val at = instant(v.optString("updated")) ?: continue
                 seriesTracks[id] = SeriesTracks(traitsFromJson(v.optJSONObject("audio")), traitsFromJson(v.optJSONObject("subtitle")), v.optBoolean("subtitleOff")) to at
+            }
+        }
+        o.optJSONObject("softwareAudio")?.let { t ->
+            for (k in t.keys()) {
+                val v = t.optJSONObject(k) ?: continue
+                softwareAudio[k] = v.optBoolean("on") to (instant(v.optString("updated")) ?: continue)
             }
         }
         o.optJSONObject("watched")?.let { w -> for (k in w.keys()) instant(w.optString(k))?.let { watched[k] = it } }

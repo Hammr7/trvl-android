@@ -57,6 +57,9 @@ internal interface PlaybackEngine {
     val boostable: Boolean
     /** Applies a [BOOST_LEVELS] level; ExoPlayer's boost is the LoudnessEnhancer on its audio session instead. */
     fun setVolumeBoost(percent: Int) {}
+    /** Whether [setAudioDecoding] changes anything: mpv decodes everything itself. */
+    val choosesDecoder: Boolean get() = false
+    fun setAudioDecoding(mode: AudioDecoding) {}
     /** The audio output's configuration: true when bitstreaming, false for PCM, null before it is known. Compose state. */
     val outputBitstream: Boolean?
     /** Whether [f] would go out untouched (bitstream) on this device. */
@@ -103,12 +106,17 @@ internal class ExoEngine(
         else DolbyVisionExtractorsFactory(base, converter) { codecs -> dolbyVisionDecision(codecs, device, true) }
     }
 
+    /** Lets the decoder be chosen again while playing. */
+    private class Selector(context: Context) : androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context) {
+        fun chooseAgain() = invalidate(null)
+    }
+    // No tunneling (as Replayer: brief freezes on the Streamer). Never pick a track the device can't play (it
+    // would stall): with none playable for a type, that type stays off.
+    private val selector = Selector(context).apply {
+        setParameters(buildUponParameters().setExceedRendererCapabilitiesIfNecessary(false))
+    }
+
     override val player: ExoPlayer = run {
-        // No tunneling (as Replayer: brief freezes on the Streamer). Never pick a track the device can't play (it
-        // would stall): with none playable for a type, that type stays off.
-        val selector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context).apply {
-            setParameters(buildUponParameters().setExceedRendererCapabilitiesIfNecessary(false))
-        }
         // As any video app: take audio focus (pauses for a call, other media stops), and pause when headphones are
         // unplugged instead of carrying on through the speaker.
         val attributes = androidx.media3.common.AudioAttributes.Builder()
@@ -125,6 +133,32 @@ internal class ExoEngine(
             // Session "skip back/forward" (Assistant, system controls) jumps as far as the on-screen buttons.
             .setSeekBackIncrementMs(SEEK_STEP_MS).setSeekForwardIncrementMs(SEEK_STEP_MS).build()
             .apply { styled?.bind(this); addAnalyticsListener(facts) }
+    }
+
+    private val main = android.os.Handler(player.applicationLooper)
+
+    init {
+        renderers.record.newPlayback()
+        renderers.onSound = { heard, atUs -> main.post { onSound(heard, atUs) } }
+    }
+
+    /** Learns which device decoders work; one that has only ever given silence is dropped for FFmpeg ([DecoderRecord]). */
+    private fun onSound(heard: Boolean, atUs: Long) {
+        val name = facts.audio ?: return
+        val mime = player.audioFormat?.sampleMimeType ?: return
+        if (inAppDecoder(name)) { if (heard) renderers.record.heardInApp(mime, atUs); return }
+        if (heard) { renderers.record.heard(name, mime); return }
+        if (renderers.decoding != AudioDecoding.AUTO || !androidx.media3.decoder.ffmpeg.FfmpegLibrary.supportsFormat(mime)) return
+        if (!renderers.record.silence(name, mime)) return
+        android.util.Log.w("trvl.audio", "$name gives only silence for $mime: decoding in the app")
+        selector.chooseAgain()
+    }
+
+    override val choosesDecoder = true
+    override fun setAudioDecoding(mode: AudioDecoding) {
+        if (renderers.decoding == mode) return
+        renderers.decoding = mode
+        selector.chooseAgain()
     }
 
     override fun load(link: ResolvedLink, positionMs: Long) {
@@ -151,7 +185,7 @@ internal class ExoEngine(
     override val boostable = true
     override val outputBitstream: Boolean? get() = renderers.route.value?.bitstream
 
-    override fun bitstreams(f: Format) = f.sampleMimeType in renderers.bitstreamMimes
+    override fun bitstreams(f: Format) = renderers.decoding != AudioDecoding.SOFTWARE && f.sampleMimeType in renderers.bitstreamMimes
 
     override fun audioNote(ctx: Context, f: Format, supported: Boolean, selected: Boolean): String? {
         val isDts = f.sampleMimeType?.startsWith("audio/vnd.dts") == true

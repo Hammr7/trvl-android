@@ -1,6 +1,7 @@
 package com.trvl.app.remote
 
 import com.trvl.app.data.Playback
+import com.trvl.app.player.AudioDecoding
 import com.trvl.app.player.EngineKind
 import android.app.LocaleManager
 import android.os.Build
@@ -199,6 +200,7 @@ class RemoteConfigServer private constructor(
                 JSONObject().put("combos", JSONArray(prefs.trackCombos.map { it.toJson() })).put("forcedSubtitles", prefs.forcedSubtitles).put("maxQuality", prefs.maxQuality?.name ?: "")
                     .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux)
                     .put("engine", prefs.playerEngine.name.takeIf { com.trvl.app.player.mpvAvailable })
+                    .put("audioDecoding", prefs.audioDecoding.name)
                     .put("volumeBoost", prefs.volumeBoost).put("volumeBoostOptions", JSONArray(BOOST_LEVELS))
                     .put("dolbyVisionConvert", prefs.dolbyVisionConvert)
                     // TVs only: absent elsewhere, so the page doesn't show it.
@@ -296,6 +298,11 @@ class RemoteConfigServer private constructor(
                 val e = EngineKind.entries.firstOrNull { it.name == v }
                     ?: throw SettingsRejected("playback.engine must be one of ${EngineKind.entries.map { it.name }}")
                 saves += { prefs.playerEngine = e }
+            }
+            if (p.has("audioDecoding")) {
+                val v = AudioDecoding.entries.firstOrNull { it.name == p.optString("audioDecoding") }
+                    ?: throw SettingsRejected("playback.audioDecoding must be one of ${AudioDecoding.entries.map { it.name }}")
+                saves += { prefs.audioDecoding = v }
             }
             if (p.has("volumeBoost")) {
                 val v = p.opt("volumeBoost") as? Int

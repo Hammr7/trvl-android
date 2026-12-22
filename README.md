@@ -67,6 +67,7 @@ Settings → About turns that off. Versions before 0.4.0 can't do this: install 
 ### Picture and sound
 - HDR and Dolby Vision. Profile 7 files are converted to 8.1 on devices that only decode 8.1.
 - On ExoPlayer, Dolby, Atmos and DTS go untouched to a TV or receiver that supports them, and are decoded otherwise.
+- If a device's own audio decoder gives no sound, trvl switches to its own (FFmpeg). You can also force it, for everything or for one title.
 - On TVs, the screen can match the video. Both options are off by default, and the screen goes black for 1–2 s at each
   switch:
   - Refresh rate, so 24 fps films don't judder.

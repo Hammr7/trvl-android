@@ -64,6 +64,10 @@ class PlaybackFacts : AnalyticsListener, TransferListener {
 
     var video by mutableStateOf<String?>(null)
     var audio by mutableStateOf<String?>(null)
+
+    /** Times the output ran out of sound data. */
+    var audioDropouts by mutableStateOf(0)
+    override fun onAudioUnderrun(e: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) { audioDropouts++ }
     override fun onVideoDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) { video = name }
     override fun onAudioDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) { audio = name }
 
@@ -205,18 +209,31 @@ private fun audioSection(ctx: Context, player: ExoPlayer, renderers: TrvlRendere
     if (f != null) rows += ctx.getString(R.string.info_format) to audioLine(f)
     if (route != null) {
         val isDts = f?.sampleMimeType?.startsWith("audio/vnd.dts") == true
-        val inApp = decoders.audio?.contains("ffmpeg", ignoreCase = true) == true
-        rows += ctx.getString(R.string.info_output) to when {
+        val inApp = decoders.audio?.let(::inAppDecoder) == true
+        rows += ctx.getString(R.string.info_decoded) to when {
             route.bitstream -> ctx.getString(R.string.info_out_bitstream)
             inApp -> ctx.getString(R.string.info_out_app, route.input.channelCount)
             else -> ctx.getString(R.string.info_out_android, route.input.channelCount)
         }
         if (!route.bitstream && f != null && isSurroundCodec(f.sampleMimeType)) {
             rows += ctx.getString(R.string.info_why) to
-                if (isDts && renderers.dts == DtsOutput.DECODE) ctx.getString(R.string.info_why_dts)
+                if (renderers.decoding == AudioDecoding.SOFTWARE) ctx.getString(R.string.info_why_software)
+                else if (inApp && f.sampleMimeType?.let(renderers.record::anySilent) == true) ctx.getString(R.string.info_why_silent)
+                else if (isDts && renderers.dts == DtsOutput.DECODE) ctx.getString(R.string.info_why_dts)
                 else ctx.getString(R.string.info_why_no_bitstream, codecLongName(f.sampleMimeType))
         }
-        rows += "HDMI" to (if (route.bitstream) codecLongName(route.input.sampleMimeType) else "PCM") + " · " + ctx.getString(R.string.info_channels, route.input.channelCount) + stereoNote(ctx, route.input.channelCount)
+        // Measured on the samples themselves: the only row that says whether there is any sound.
+        val peak = renderers.meter.peak
+        val silentS = renderers.meter.silentUs / 1_000_000
+        rows += ctx.getString(R.string.info_level) to when {
+            route.bitstream -> ctx.getString(R.string.info_level_unknown)
+            peak == null -> "—"
+            silentS >= 2 -> ctx.getString(R.string.info_level_silence, silentS)
+            else -> ctx.getString(R.string.info_level_value, decibels(peak))
+        }
+        rows += ctx.getString(R.string.info_sent) to (if (route.bitstream) codecLongName(route.input.sampleMimeType) else "PCM") + " · " + ctx.getString(R.string.info_channels, route.input.channelCount) + stereoNote(ctx, route.input.channelCount) +
+            " · " + ctx.getString(R.string.info_dropouts, decoders.audioDropouts)
+        rows += ctx.getString(R.string.info_volume) to deviceVolume(ctx)
     }
     decoders.audio?.takeIf { route?.bitstream != true }?.let { rows += ctx.getString(R.string.info_decoder) to it }
     groups.flatMap { g -> (0 until g.length).filter { !g.isTrackSupported(it) }.map { g.getTrackFormat(it) } }.forEach {
@@ -224,6 +241,16 @@ private fun audioSection(ctx: Context, player: ExoPlayer, renderers: TrvlRendere
     }
     if (rows.isEmpty()) rows += ctx.getString(R.string.info_format) to "—"
     return InfoSection(ctx.getString(R.string.info_audio), rows)
+}
+
+/** By name: `ffmpeg…` is ours, whatever else is the device's. */
+internal fun inAppDecoder(name: String) = name.contains("ffmpeg", ignoreCase = true)
+
+private fun deviceVolume(ctx: Context): String {
+    val audio = ctx.getSystemService(AudioManager::class.java)
+    val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+    return if (audio.isStreamMute(AudioManager.STREAM_MUSIC)) ctx.getString(R.string.info_muted)
+    else "${audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max.coerceAtLeast(1)} %"
 }
 
 @OptIn(UnstableApi::class)

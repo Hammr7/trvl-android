@@ -140,6 +140,19 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 - Remote, controls hidden: OK plays/pauses; every other D-pad key, Left/Right included, only shows them (no 10 s
   jump: a jump freezes the picture ~350 ms while it decodes). Media fast-forward/rewind keys still jump.
 
+- Audio decoding (`player/AudioDecoding.kt`, ExoPlayer only): Settings → Playback and the phone page, `UserPrefs.audioDecoding`.
+  *Automatic* (default): untouched to the output if it takes it, else the device's decoder, else FFmpeg. It passes over
+  `OMX.google.*` for Dolby (Android never had one: the box's maker added it, and an X96mini's is reported silent) and any decoder
+  found silent. *Device*: never passes one over. *In software*: FFmpeg for all it can decode, and nothing goes out untouched.
+  - Found silent (`DecoderRecord`, per decoder **and format**, kept until the firmware changes): 5 s under −80 dBFS from a
+    decoder that never gave sound for that format switches to FFmpeg at the same position; it is remembered only if
+    FFmpeg then gives sound within 1 s. Otherwise the film was silent there and the next playback uses the device again.
+    A track that goes out untouched can't be measured, so it is never judged.
+  - "Decode in software", under the tracks in the player's audio menu, is for that title only (a series: all its episodes)
+    and remembered with it (`Library.softwareAudioFor`); it never changes the setting.
+- Info panel, Audio: say what is measured and what is only asked for. "Sound level" is read from the decoded samples (peak
+  of the last 1–2 s, or how long it has been silent), the one row that proves there is sound up to Android. "Sent to
+  Android" is the format handed over, not what leaves by HDMI.
 - Volume boost: 100 / 125 / 150 % (`player/VolumeBoost.kt`), a volume button in the row that cycles the levels,
   also in Settings → Playback and on the phone page; one global preference (`UserPrefs.volumeBoost`, default 100 %),
   so the player's button changes it too. A platform `LoudnessEnhancer` on the player's audio session (re-attached

@@ -132,6 +132,16 @@ class LibraryTest {
     }
 
     @Test
+    fun softwareAudioIsPerTitle() {
+        val film = card(7); val series = card(7, MediaType.SERIES)
+        lib().saveSoftwareAudio(film, true)
+        assertEquals(true, lib().softwareAudioFor(film))
+        assertNull("same TMDB number, another title", lib().softwareAudioFor(series))
+        lib().saveSoftwareAudio(film, null)
+        assertNull(lib().softwareAudioFor(film))
+    }
+
+    @Test
     fun tracksMatchAcrossEpisodes() {
         val forced = TrackTraits("es", "Forzados", true)
         val full = TrackTraits("es", "Completos")

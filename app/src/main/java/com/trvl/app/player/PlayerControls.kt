@@ -155,6 +155,9 @@ fun PlayerControls(
     boostLabel: String = "",
     boostAvailable: Boolean = false,
     onCycleBoost: () -> Unit = {},
+    /** Whether audio is decoded in the app whatever the device offers, switched from the audio menu; null hides it. */
+    softwareAudio: Boolean? = null,
+    onSoftwareAudio: (Boolean) -> Unit = {},
     /** The audio and subtitles last picked for this release, restored once tracks are known. */
     savedTracks: com.trvl.app.data.TrackPick? = null,
     /** The series' last choice, for what [savedTracks] doesn't say. */
@@ -492,6 +495,7 @@ fun PlayerControls(
                     stringResource(if (m == Menu.AUDIO) R.string.audio_track else R.string.subtitles), choices,
                     extra = if (m == Menu.SUBTITLES) stringResource(R.string.subtitle_style) to { menu = Menu.STYLE } else null,
                     delay = if (m == Menu.SUBTITLES && choices.any { it.group != null }) subtitleDelayMs else null, onDelay = onSubtitleDelay,
+                    software = softwareAudio.takeIf { m == Menu.AUDIO }, onSoftware = onSoftwareAudio,
                 ) { c ->
                     select(player, if (m == Menu.AUDIO) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT, c)
                     val id = if (c.group == null) "off" else c.trackId()
@@ -658,6 +662,8 @@ private fun TrackMenu(
     title: String, choices: List<TrackChoice>, extra: Pair<String, () -> Unit>? = null,
     /** Subtitle delay row under the tracks (null: none). */
     delay: Int? = null, onDelay: (Int) -> Unit = {},
+    /** "Decode in software" under the audio tracks (null: not offered). */
+    software: Boolean? = null, onSoftware: (Boolean) -> Unit = {},
     onPick: (TrackChoice) -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -675,27 +681,14 @@ private fun TrackMenu(
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = Tokens.s2))
         Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
             choices.forEachIndexed { i, c ->
-                val source = remember { MutableInteractionSource() }
-                val focused by source.collectIsFocusedAsState()
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .then(if (i == focusIndex) Modifier.focusRequester(first) else Modifier)
-                        .clip(RoundedCornerShape(Tokens.radius))
-                        .background(if (focused) Tokens.focusRing else Tokens.surfaceHigh)
-                        .clickable(interactionSource = source, indication = null, enabled = c.supported) { onPick(c) }
-                        .padding(horizontal = Tokens.s2, vertical = Tokens.s1 + Tokens.s1 / 2),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(c.label, color = if (focused) Color.Black else if (c.supported) Color.White else Tokens.textSecondary, style = MaterialTheme.typography.titleSmall)
-                        (c.note ?: if (!c.supported) stringResource(R.string.track_unsupported) else null)?.let {
-                            Text(it, color = if (focused) Color.Black else Tokens.textSecondary, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    if (c.selected) Icon(Icons.Rounded.Check, null, tint = if (focused) Color.Black else Tokens.accent, modifier = Modifier.size(20.dp))
-                }
+                CheckRow(
+                    c.label, c.note ?: if (!c.supported) stringResource(R.string.track_unsupported) else null, c.selected, c.supported,
+                    if (i == focusIndex) Modifier.focusRequester(first) else Modifier,
+                ) { onPick(c) }
             }
+            if (software != null) CheckRow(
+                stringResource(R.string.audio_software), stringResource(R.string.audio_software_note), software, true, Modifier.padding(top = Tokens.s1),
+            ) { onSoftware(!software) }
             if (delay != null) DelayRow(delay, onDelay)
             if (extra != null) {
                 val source = remember { MutableInteractionSource() }
@@ -716,6 +709,28 @@ private fun TrackMenu(
                 }
             }
         }
+    }
+}
+
+/** One row of a side sheet: on or off, with a line under its name. */
+@Composable
+private fun CheckRow(label: String, note: String?, checked: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Tokens.radius))
+            .background(if (focused) Tokens.focusRing else Tokens.surfaceHigh)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
+            .padding(horizontal = Tokens.s2, vertical = Tokens.s1 + Tokens.s1 / 2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = if (focused) Color.Black else if (enabled) Color.White else Tokens.textSecondary, style = MaterialTheme.typography.titleSmall)
+            note?.let { Text(it, color = if (focused) Color.Black else Tokens.textSecondary, style = MaterialTheme.typography.bodySmall) }
+        }
+        if (checked) Icon(Icons.Rounded.Check, null, tint = if (focused) Color.Black else Tokens.accent, modifier = Modifier.size(20.dp))
     }
 }
 

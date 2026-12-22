@@ -125,8 +125,8 @@
     <string name="info_format">Formato</string>
     <string name="info_output">Salida</string>
     <string name="info_out_bitstream">Bitstream: lo decodifica la tele o el receptor</string>
-    <string name="info_out_app">Decodificado en la app (FFmpeg) a PCM de %1$d canales</string>
-    <string name="info_out_android">Decodificado por Android a PCM de %1$d canales</string>
+    <string name="info_out_app">En trvl (FFmpeg) · PCM de %1$d canales</string>
+    <string name="info_out_android">Por Android · PCM de %1$d canales</string>
     <string name="info_why">Motivo</string>
     <string name="info_why_dts">Este dispositivo no puede sacar DTS tal cual</string>
     <string name="info_why_no_bitstream">Este dispositivo no puede sacar %1$s tal cual</string>
@@ -145,7 +145,7 @@
     <string name="info_display">Pantalla</string>
     <string name="info_display_hdr">HDR de la pantalla</string>
     <string name="info_hdmi_stereo">→ estéreo (lo que admite ahora el HDMI)</string>
-    <string name="info_hdmi_audio">Audio HDMI</string>
+    <string name="info_hdmi_audio">El HDMI admite</string>
     <string name="info_none">Ninguno</string>
     <string name="nothing_here">No hay nada aquí</string>
     <string name="filter_all_genres">Todos los géneros</string>
@@ -310,4 +310,22 @@
     <string name="update_downloading">Descargando…</string>
     <string name="update_installing">Instalando…</string>
     <string name="update_failed">No se pudo actualizar: %1$s</string>
+    <string name="info_decoded">Decodificado</string>
+    <string name="info_level">Nivel de sonido</string>
+    <string name="info_level_value">%1$d dB (pico)</string>
+    <string name="info_level_silence">Silencio desde hace %1$d s</string>
+    <string name="info_level_unknown">No se puede medir: lo decodifica la tele o el receptor</string>
+    <string name="info_sent">Enviado a Android</string>
+    <string name="info_dropouts">%1$d cortes</string>
+    <string name="info_volume">Volumen</string>
+    <string name="info_muted">Silenciado</string>
+    <string name="info_why_software">Decodificar por software está activado</string>
+    <string name="info_why_silent">El decodificador del dispositivo no daba sonido</string>
+    <string name="audio_software">Decodificar por software</string>
+    <string name="audio_software_note">Solo en este título, si no se oye. Nada llega al receptor sin tocar</string>
+    <string name="audio_decoding">Decodificar el audio</string>
+    <string name="audio_decoding_help">Automático usa el decodificador del dispositivo. Si no da sonido con un formato, trvl usa el suyo (FFmpeg) para ese formato y lo recuerda. Si un vídeo sigue sin oírse, elige Por software: el Dolby y el DTS dejan de llegar sin tocar al receptor. Solo con ExoPlayer.</string>
+    <string name="audio_decoding_auto">Automático</string>
+    <string name="audio_decoding_device">Dispositivo</string>
+    <string name="audio_decoding_software">Por software</string>
 </resources>

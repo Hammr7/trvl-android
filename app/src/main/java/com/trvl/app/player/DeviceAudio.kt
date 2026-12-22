@@ -7,12 +7,15 @@ import android.media.AudioTrack
 import android.util.Log
 import java.nio.ByteBuffer
 import androidx.compose.runtime.mutableStateOf
+import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 
 /** How this device outputs DTS, asked of the hardware at each playback (the HDMI sink can change). */
 enum class DtsOutput {
@@ -46,7 +49,24 @@ class TrvlRenderersFactory(context: Context, private val styled: StyledSubtitles
     /** Updated from the playback thread; read by the UI. */
     val route = mutableStateOf<AudioRoute?>(null)
 
+    /** Read on the playback thread each time tracks are chosen; after changing it, choose them again. */
+    @Volatile var decoding = AudioDecoding.AUTO
+
+    /** The decoded sound on its way to the output; it measures nothing on a track that goes out untouched. */
+    val meter = SoundMeter()
+
+    val record = DecoderRecord.of(context)
+
+    /** Called on the playback thread: the decoder gives sound ([atUs] after it started), or has only given silence. */
+    @Volatile var onSound: (heard: Boolean, atUs: Long) -> Unit = { _, _ -> }
+
     init {
+        // Asked only for tracks that don't go out untouched.
+        setMediaCodecSelector { mime, secure, tunneling ->
+            val all = MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling)
+            if (!MimeTypes.isAudio(mime)) all
+            else FfmpegLibrary.supportsFormat(mime).let { inApp -> all.filterNot { skipDecoder(decoding, mime, it.name, inApp, record.silent(it.name, mime)) } }
+        }
         setEnableDecoderFallback(true)
         setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON)
     }
@@ -80,6 +100,9 @@ class TrvlRenderersFactory(context: Context, private val styled: StyledSubtitles
         override fun supportsFormat(format: Format) = getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
 
         override fun getFormatSupport(format: Format): Int {
+            if (decoding == AudioDecoding.SOFTWARE && format.sampleMimeType?.let { it != MimeTypes.AUDIO_RAW && FfmpegLibrary.supportsFormat(it) } == true) {
+                return AudioSink.SINK_FORMAT_UNSUPPORTED
+            }
             val support = if (format.sampleMimeType in DTS && mode() == DtsOutput.DECODE) AudioSink.SINK_FORMAT_UNSUPPORTED
                 else super.getFormatSupport(format)
             val mime = format.sampleMimeType
@@ -90,6 +113,24 @@ class TrvlRenderersFactory(context: Context, private val styled: StyledSubtitles
         /** Set on each configure for an encoded input: log the first bytes of what really reaches the output. */
         private var headerPending: String? = null
 
+        private var pcm: Format? = null
+        private var measuredUs = C.TIME_UNSET
+        private var told: Boolean? = null
+
+        /** The sink is handed the same buffer until it takes it whole: measured once. */
+        private fun measure(buffer: ByteBuffer, timeUs: Long) {
+            val f = pcm ?: return
+            if (timeUs == measuredUs || !buffer.hasRemaining()) return
+            measuredUs = timeUs
+            val float = f.pcmEncoding == C.ENCODING_PCM_FLOAT
+            val frames = buffer.remaining() / ((if (float) 4 else 2) * f.channelCount.coerceAtLeast(1))
+            meter.add(peakLevel(buffer, float), frames * 1_000_000L / f.sampleRate.coerceAtLeast(1))
+            val heard = if (meter.silentUs == 0L) true else if (meter.silentUs >= SoundMeter.BROKEN_AFTER_US) false else return
+            if (told == null || (heard && told == false)) { told = heard; onSound(heard, meter.totalUs) }
+        }
+
+        override fun flush() { measuredUs = C.TIME_UNSET; super.flush() }
+
         override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
             headerPending?.let { mime ->
                 if (buffer.remaining() > 0) {
@@ -98,12 +139,15 @@ class TrvlRenderersFactory(context: Context, private val styled: StyledSubtitles
                     Log.i("trvl.audio", "first $mime frame to the output: $hex (${buffer.remaining()} bytes)")
                 }
             }
+            measure(buffer, presentationTimeUs)
             return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         }
 
         override fun configure(config: AudioSink.AudioSinkConfig) {
             headerPending = config.format.sampleMimeType?.takeIf { it != MimeTypes.AUDIO_RAW }
             route.value = AudioRoute(config.format, bitstream = config.format.sampleMimeType != MimeTypes.AUDIO_RAW)
+            meter.reset(); measuredUs = C.TIME_UNSET; told = null
+            pcm = config.format.takeIf { it.pcmEncoding == C.ENCODING_PCM_16BIT || it.pcmEncoding == C.ENCODING_PCM_FLOAT }
             super.configure(config)
         }
     }

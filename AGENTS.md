@@ -153,6 +153,7 @@ editable. Never hardcode another client's identity or secret.
   thread (the sink's direct support, `AudioTrack.isDirectPlaybackSupported`), never assumed per device. A
   surround track the device can't bitstream is decoded: by Android, or in the app by FFmpeg (Jellyfin's prebuilt
   `media3-ffmpeg-decoder`) for DTS. Among same-language tracks a bitstreamable one is preferred (E-AC-3 JOC first).
+  A device decoder that gives only silence is replaced by FFmpeg (`player/AudioDecoding.kt`, rules in `docs/ui.md`).
   TrueHD → MAT and DTS-HD passthrough need an IEC 61937 packer (planned, Rust).
 - **Diagnose formats from the stream, never from an error message.** Playback logs every track's Format
   (`adb logcat -s trvl.tracks`) and the first bytes of each encoded frame reaching the output (`trvl.audio`); the

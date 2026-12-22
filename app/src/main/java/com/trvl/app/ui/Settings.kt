@@ -66,6 +66,7 @@ import com.trvl.app.debrid.Debrid
 import com.trvl.app.usenet.ServerRole
 import com.trvl.app.usenet.UsenetAccount
 import com.trvl.app.nebula.ConfigImporter
+import com.trvl.app.player.AudioDecoding
 import com.trvl.app.player.EngineKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -247,6 +248,13 @@ private fun PlaybackSection() {
             Chips {
                 SelectChip("ExoPlayer", prefs.playerEngine == EngineKind.EXO, { prefs.playerEngine = EngineKind.EXO })
                 SelectChip(stringResource(R.string.engine_mpv), prefs.playerEngine == EngineKind.MPV, { prefs.playerEngine = EngineKind.MPV })
+            }
+        }
+        SettingRow(stringResource(R.string.audio_decoding), stringResource(R.string.audio_decoding_help)) {
+            Chips {
+                SelectChip(stringResource(R.string.audio_decoding_auto), prefs.audioDecoding == AudioDecoding.AUTO, { prefs.audioDecoding = AudioDecoding.AUTO })
+                SelectChip(stringResource(R.string.audio_decoding_device), prefs.audioDecoding == AudioDecoding.DEVICE, { prefs.audioDecoding = AudioDecoding.DEVICE })
+                SelectChip(stringResource(R.string.audio_decoding_software), prefs.audioDecoding == AudioDecoding.SOFTWARE, { prefs.audioDecoding = AudioDecoding.SOFTWARE })
             }
         }
         SettingRow(stringResource(R.string.volume_boost), stringResource(R.string.volume_boost_help)) {

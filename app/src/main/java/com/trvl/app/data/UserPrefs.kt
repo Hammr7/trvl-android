@@ -71,6 +71,11 @@ class UserPrefs(private val sp: SharedPreferences) {
             ?: com.trvl.app.player.EngineKind.EXO
         set(v) = put { putString("player_engine", v.name) }
 
+    /** Who decodes the audio (player/AudioDecoding.kt); a title can differ ([Library.softwareAudioFor]). */
+    var audioDecoding: com.trvl.app.player.AudioDecoding
+        get() = com.trvl.app.player.AudioDecoding.entries.firstOrNull { it.name == sp.getString("audio_decoding", null) } ?: com.trvl.app.player.AudioDecoding.AUTO
+        set(v) = put { putString("audio_decoding", v.name) }
+
     /**
      * SSA/ASS keep their own styling (drawn by libass) instead of [subtitleStyle]; like mpv's `sub-ass-override=no`.
      * Off: they are drawn as plain text in the user's style. Read when a player opens.
