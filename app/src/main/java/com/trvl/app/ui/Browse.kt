@@ -165,6 +165,12 @@ private fun rememberPages(repo: CatalogRepository, filter: BrowseFilter): Pages 
 }
 
 /**
+ * Tells posters apart in a grid; a repeated one closes the app. Both ids: a saved card (My List) has no row id,
+ * and a catalog's card may have no TMDB id.
+ */
+internal fun gridKey(c: TitleCard) = "${c.type}:${c.tmdbId}:${c.titleId}"
+
+/**
  * Titles as a poster grid (Movies, Series, Search, My List, a collection). [done]: nothing more to load; until then
  * [onNearEnd] is called as the last rows come into view. Focus starts on the first poster when [autofocus].
  */
@@ -196,7 +202,7 @@ fun TitleGrid(
             verticalArrangement = Arrangement.spacedBy(Tokens.s2),
             modifier = modifier.fillMaxSize(),
         ) {
-            itemsIndexed(items, key = { _, it -> "${it.type}:${it.titleId}" }) { i, card ->
+            itemsIndexed(items, key = { _, it -> gridKey(it) }) { i, card ->
                 PosterCard(
                     card.title, card.year?.toString(), TmdbImages.poster(card.posterPath), onClick = { nav.open(Route.Title(card)) },
                     modifier = if (i == firstVisible) Modifier.focusRequester(restore.entry) else Modifier,
