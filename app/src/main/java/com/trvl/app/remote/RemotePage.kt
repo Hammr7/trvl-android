@@ -74,18 +74,32 @@ object RemotePage {
           const box = el('input', {type: 'checkbox', checked, onchange: () => onchange(box.checked)});
           return el('label', {className: 'check'}, box, text);
         };
-        // Languages by preference: one row each to move or remove, and a list of the ones left to add.
-        const order = (choices, chosen, onchange) => {
-          const swap = i => { const l = chosen.slice(); [l[i - 1], l[i]] = [l[i], l[i - 1]]; onchange(l); };
+        // Audio and subtitles by preference: one row each to move or remove, and a form for a new one.
+        const newCombo = {audio: 'original', onlyOriginal: false, subtitles: ''};
+        const combos = (choices, list, onchange) => {
+          const audios = [['original', 'Versión original'], ...choices], subs = [['', 'Sin subtítulos'], ...choices];
+          const named = (options, code) => (options.find(([c]) => c === code) || [code, code])[1];
+          const swap = i => { const l = list.slice(); [l[i - 1], l[i]] = [l[i], l[i - 1]]; onchange(l); };
           const button = (text, label, onclick) => el('button', {className: 'secondary', ariaLabel: label, onclick}, text);
-          const left = choices.filter(([c]) => !chosen.includes(c));
-          return el('div', {}, ...chosen.map((code, i) => {
-            const name = (choices.find(([c]) => c === code) || [code, code])[1];
+          const only = check('Solo si es el idioma original', newCombo.onlyOriginal, v => { newCombo.onlyOriginal = v; });
+          const showOnly = () => { only.style.display = newCombo.audio === 'original' ? 'none' : ''; };
+          showOnly();
+          return el('div', {}, ...list.map((c, i) => {
+            const name = named(audios, c.audio) + (c.onlyOriginal ? ' (solo si es el original)' : '') + ' · ' +
+              (c.subtitles ? 'Subtítulos: ' : '') + named(subs, c.subtitles);
             return el('div', {className: 'order'}, el('span', {}, (i + 1) + '. ' + name),
               i > 0 ? button('↑', 'Subir ' + name, () => swap(i)) : '',
-              i < chosen.length - 1 ? button('↓', 'Bajar ' + name, () => swap(i + 1)) : '',
-              button('Quitar', 'Quitar ' + name, () => onchange(chosen.filter(c => c !== code))));
-          }), left.length ? select([['', 'Añadir idioma…'], ...left], '', v => { if (v) onchange([...chosen, v]); }) : '');
+              i < list.length - 1 ? button('↓', 'Bajar ' + name, () => swap(i + 1)) : '',
+              button('Quitar', 'Quitar ' + name, () => onchange(list.filter(x => x !== c))));
+          }),
+            el('label', {}, 'Nueva combinación: audio'),
+            select(audios, newCombo.audio, v => { newCombo.audio = v; showOnly(); }), only,
+            el('label', {}, 'Nueva combinación: subtítulos'),
+            select(subs, newCombo.subtitles, v => { newCombo.subtitles = v; }),
+            el('button', {onclick: () => {
+              const c = {...newCombo, onlyOriginal: newCombo.onlyOriginal && newCombo.audio !== 'original'};
+              if (!list.some(x => x.audio === c.audio && x.onlyOriginal === c.onlyOriginal && x.subtitles === c.subtitles)) onchange([...list, c]);
+            }}, 'Añadir combinación'));
         };
         const card = (title, hint, ...children) =>
           el('div', {className: 'card'}, el('h2', {}, title), hint ? el('p', {className: 'hint'}, hint) : '', ...children);
@@ -243,8 +257,10 @@ object RemotePage {
 
           const pb = doc.playback;
           put('Reproducción', card('Reproducción', 'Qué archivo elige el botón Reproducir y cómo se reproduce.',
-            el('label', {}, 'Idiomas del audio, por orden (se ven sin subtítulos)'),
-            order(doc.languageChoices, pb.audioLanguages, v => save({playback: {audioLanguages: v}})),
+            el('label', {}, 'Audio y subtítulos, por orden: se reproduce con la primera que tenga el archivo'),
+            combos(doc.languageChoices, pb.combos, v => save({playback: {combos: v}})),
+            el('label', {}, 'En las combinaciones sin subtítulos'),
+            check('Mostrar los forzados (lo que se dice en otro idioma)', pb.forcedSubtitles, v => save({playback: {forcedSubtitles: v}})),
             el('label', {}, 'Calidad máxima'),
             select([['', 'La del dispositivo'], ['FHD', '1080p'], ['UHD', '4K']], pb.maxQuality, v => save({playback: {maxQuality: v}})),
             el('label', {}, ''),
@@ -268,11 +284,7 @@ object RemotePage {
           const pct = list => list.map(v => [v, v + ' %']);
           const named = (list, names) => list.map(v => [v, names[v] || v]);
           const sub = (name, num) => v => save({subtitles: {[name]: num ? Number(v) : v}});
-          put('Subtítulos', card('Subtítulos', 'Idiomas y aspecto en el reproductor.',
-            el('label', {}, 'Idiomas, por orden (si el audio no está en ninguno de los tuyos)'),
-            order(doc.languageChoices, sb.languages, v => save({subtitles: {languages: v}})),
-            el('label', {}, 'Con el audio en tus idiomas'),
-            check('Mostrar los subtítulos forzados (lo que se dice en otro idioma)', sb.forced, v => save({subtitles: {forced: v}})),
+          put('Subtítulos', card('Subtítulos', 'Cómo se ven los subtítulos en el reproductor.',
             el('label', {}, 'Tamaño'), select(pct(o.size), sb.size, sub('size', true)),
             el('label', {}, 'Color del texto'), select(named(o.colour, COLOURS), sb.text, sub('text')),
             el('label', {}, 'Opacidad del texto'), select(pct(o.textOpacity), sb.textOpacity, sub('textOpacity', true)),

@@ -214,18 +214,18 @@ fun PlayerControls(
         if (restored || tracks.groups.isEmpty()) return@LaunchedEffect
         restored = true
         val audios = audioChoices(tracks)
+        val subs = subtitleChoices(tracks, offLabel = "", forced = "")
         val savedAudio = savedTracks?.audio?.let { id -> audios.firstOrNull { it.trackId() == id } }
         val audio = if (savedAudio != null) savedAudio
         else {
             val playable = audios.filter { c -> c.supported }
             val series = seriesTracks?.audio?.let { alike(it, playable) }
-            val start = series ?: defaultAudio(playable.map { it.traits()!! }, defaults)?.let { playable[it] } ?: audios.firstOrNull { it.selected }
+            val start = series ?: defaultAudio(playable.map { it.traits()!! }, subs.mapNotNull { it.traits() }, defaults)?.let { playable[it] } ?: audios.firstOrNull { it.selected }
             // The very track picked before stays as picked; another in its language may still give way to a bitstream.
             val exact = series != null && series.traits()?.label == seriesTracks.audio.label
             if (exact) series else start?.let { preferBitstream(audios, it, bitstreams) ?: it }
         }
         audio?.let { select(player, C.TRACK_TYPE_AUDIO, it) }
-        val subs = subtitleChoices(tracks, offLabel = "", forced = "")
         val off = savedTracks?.subtitle == "off" || (savedTracks?.subtitle == null && seriesTracks?.subtitleOff == true)
         val sub = when {
             off -> subs.firstOrNull { it.group == null }

@@ -550,7 +550,7 @@ private fun EnginePlayer(
             onCycleBoost = { userPrefs.volumeBoost = nextBoost(boost) },
             savedTracks = savedTracks,
             seriesTracks = seriesTracks,
-            defaults = TrackDefaults(userPrefs.audioLanguages, userPrefs.subtitleLanguages, userPrefs.forcedSubtitles, originalLanguage),
+            defaults = TrackDefaults(userPrefs.trackCombos, userPrefs.forcedSubtitles, originalLanguage),
             subtitleDelayMs = subtitleDelayMs,
             onSubtitleDelay = { subtitleDelayMs = it; library.saveTracks(req.uri, subtitleDelayMs = it) },
             onTracksPicked = { a, s, traits ->

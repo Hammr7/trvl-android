@@ -72,7 +72,7 @@ fun randomEpisodeOf(repo: CatalogRepository, library: Library, prefs: PlaybackPr
         val season = seasons.randomOrNull() ?: return null
         val episodes = repo.episodes(card.titleId, season.number)
         val e = (episodes.filter { (it.season to it.episode) !in watched }.ifEmpty { episodes }).randomOrNull() ?: return@repeat
-        val best = SourcePicker.best(e.sources, prefs, Playback.deviceCaps()) ?: return@repeat
+        val best = SourcePicker.best(e.sources, prefs.copy(original = detail.originalLanguage), Playback.deviceCaps()) ?: return@repeat
         return PlayRequest(card, best.uri, e.season, e.episode, best.hdr, best.fps)
     }
     return null
@@ -102,7 +102,7 @@ fun RandomScreen(repo: CatalogRepository, nav: Navigator) {
                 Text(stringResource(R.string.random_any), Modifier.padding(start = Tokens.s1))
             }
             TvOutlinedButton({ run { pick(repo, library, MediaType.MOVIE)?.let { Route.Title(it) } } }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.random_movie)) }
-            TvOutlinedButton({ run { pickEpisode(repo, library, prefs)?.let { Route.Play(it, next = nextEpisode(repo, it, prefs)) } } }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.random_episode)) }
+            TvOutlinedButton({ run { pickEpisode(repo, library, prefs)?.let { Route.Play(it, next = nextEpisode(repo, it, prefs.copy(original = repo.originalLanguage(it.card)))) } } }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.random_episode)) }
             if (busy) CircularProgressIndicator(color = Tokens.accent)
             if (failed) Text(stringResource(R.string.random_none), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         }

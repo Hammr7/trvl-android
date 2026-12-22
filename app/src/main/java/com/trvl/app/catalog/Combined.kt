@@ -208,7 +208,7 @@ class CatalogRepository private constructor(
             meta?.text("release_date") ?: meta?.text("first_air_date") ?: n?.releaseDate ?: r?.text("release_date"),
             meta?.optInt("runtime")?.takeIf { it > 0 }?.times(60) ?: n?.durationSec,
             (0 until genres.length()).mapNotNull { genres.optJSONObject(it)?.text("name") }.ifEmpty { n?.genres.orEmpty() },
-            n?.category.orEmpty(), n?.collection, n?.imdbId, seasons.values.sortedBy { it.number })
+            n?.category.orEmpty(), n?.collection, n?.imdbId, seasons.values.sortedBy { it.number }, meta?.text("original_language"))
     }
 
     private fun files(id: Long) = synchronized(opened) { opened[id].orEmpty() }

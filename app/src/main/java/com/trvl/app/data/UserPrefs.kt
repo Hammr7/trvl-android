@@ -6,7 +6,9 @@ import androidx.core.content.edit
 import com.trvl.app.catalog.PlaybackPrefs
 import com.trvl.app.catalog.Quality
 import com.trvl.app.catalog.SourceInfo
+import com.trvl.app.catalog.TrackCombo
 import com.trvl.app.nebula.Boot
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -16,24 +18,16 @@ import org.json.JSONObject
 class UserPrefs(private val sp: SharedPreferences) {
     val revision = mutableIntStateOf(0)
 
-    /** Most wanted first, of [SourceInfo.CHOICES]: they pick the file and its audio, and need no subtitles. */
-    var audioLanguages: List<String>
-        get() = languages("audio_languages")
-        set(v) = put { putString("audio_languages", v.joinToString(",")) }
+    /** Most wanted first: they pick the file, its audio and its subtitles. Until set: the audio language of versions up to 0.5.0. */
+    var trackCombos: List<TrackCombo>
+        get() = sp.getString("track_combos", null)?.let { TrackCombo.parse(JSONArray(it)) }
+            ?: TrackCombo.defaults(sp.getString("audio_language", null)?.takeIf { it in SourceInfo.CHOICES } ?: "es")
+        set(v) = put { putString("track_combos", JSONArray(v.map { it.toJson() }).toString()) }
 
-    /** Most wanted first: subtitles for audio in none of [audioLanguages]. */
-    var subtitleLanguages: List<String>
-        get() = languages("subtitle_languages")
-        set(v) = put { putString("subtitle_languages", v.joinToString(",")) }
-
-    /** Audio in one of [audioLanguages] still gets its forced subtitles (what is said in other languages). */
+    /** A combination without subtitles still gets the audio's forced ones (what is said in other languages). */
     var forcedSubtitles: Boolean
         get() = sp.getBoolean("forced_subtitles", true)
         set(v) = put { putBoolean("forced_subtitles", v) }
-
-    /** Until one is set: the single audio language of versions up to 0.5.0. Empty is a valid choice. */
-    private fun languages(key: String) = (sp.getString(key, null) ?: sp.getString("audio_language", null) ?: "es")
-        .split(',').filter { it in SourceInfo.CHOICES }.distinct()
 
     /** Never pick a file above this; null = whatever the device supports. */
     var maxQuality: Quality?
@@ -132,9 +126,9 @@ class UserPrefs(private val sp: SharedPreferences) {
         get() = sp.getString("catalog_boot", null)?.let { Boot.parse(JSONObject(it)) }
         set(v) = put { if (v == null) remove("catalog_boot") else putString("catalog_boot", v.toJson().toString()) }
 
-    /** For picking a file only: the chosen languages, then Spanish and English before any other. */
-    fun playback() = PlaybackPrefs(
-        audioLanguages = (audioLanguages + listOf("es", "en")).distinct(),
+    /** [original]: the title's original language, null when unknown. */
+    fun playback(original: String? = null) = PlaybackPrefs(
+        combos = trackCombos, original = original,
         maxQuality = maxQuality, preferAtmos = preferAtmos, preferRemux = preferRemux,
     )
 

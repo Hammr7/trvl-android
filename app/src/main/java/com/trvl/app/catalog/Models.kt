@@ -80,6 +80,8 @@ data class TitleDetail(
     val imdbId: String?,
     /** Series only: seasons that have at least one file, with the catalog's names and posters where it has them. */
     val seasons: List<SeasonInfo>,
+    /** ISO 639-1, from TMDB; null without the user's key. */
+    val originalLanguage: String? = null,
 )
 
 data class CollectionInfo(val name: String, val count: Int, val posterPath: String?) {

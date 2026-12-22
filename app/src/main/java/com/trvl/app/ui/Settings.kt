@@ -226,7 +226,10 @@ private fun PlaybackSection() {
     val prefs = LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
     SettingsSection(stringResource(R.string.playback), stringResource(R.string.playback_help)) {
-        LanguageOrder(stringResource(R.string.audio_languages), stringResource(R.string.audio_languages_help), prefs.audioLanguages) { prefs.audioLanguages = it }
+        TrackCombos(prefs.trackCombos) { prefs.trackCombos = it }
+        SettingRow(stringResource(R.string.forced_subtitles), stringResource(R.string.forced_subtitles_help)) {
+            Chips { SelectChip(stringResource(R.string.forced_subtitles_on), prefs.forcedSubtitles, { prefs.forcedSubtitles = !prefs.forcedSubtitles }) }
+        }
         SettingRow(stringResource(R.string.max_quality)) {
             Chips {
                 SelectChip(stringResource(R.string.quality_device), prefs.maxQuality == null, { prefs.maxQuality = null })
@@ -277,10 +280,6 @@ private fun SubtitleSection() {
     val prefs = LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
     SettingsSection(stringResource(R.string.subtitles), stringResource(R.string.subtitles_help)) {
-        LanguageOrder(stringResource(R.string.subtitle_languages), stringResource(R.string.subtitle_languages_help), prefs.subtitleLanguages) { prefs.subtitleLanguages = it }
-        SettingRow(stringResource(R.string.forced_subtitles), stringResource(R.string.forced_subtitles_help)) {
-            Chips { SelectChip(stringResource(R.string.forced_subtitles_on), prefs.forcedSubtitles, { prefs.forcedSubtitles = !prefs.forcedSubtitles }) }
-        }
         SubtitleStyleSettings()
         SettingRow(stringResource(R.string.subtitles_ass), stringResource(R.string.subtitles_ass_help)) {
             Chips {

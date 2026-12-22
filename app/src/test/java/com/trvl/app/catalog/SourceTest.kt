@@ -61,8 +61,20 @@ class SourceTest {
     fun anUnlabelledFileCountsAsSpanish() {
         assertEquals("4K without a language beats a labelled 1080p", 1L, best(src(1, Quality.UHD, emptyList()), src(2, Quality.FHD)))
         assertEquals("the labelled one wins at the same resolution", 2L, best(src(1, Quality.UHD, emptyList()), src(2, Quality.UHD)))
-        val english = PlaybackPrefs(audioLanguages = listOf("en", "es"))
+        val english = PlaybackPrefs(combos = listOf(TrackCombo("en"), TrackCombo("es")))
         assertEquals(2L, best(src(1, Quality.UHD, emptyList()), src(2, Quality.FHD, listOf("en")), prefs = english))
+    }
+
+    @Test
+    fun aJapaneseTitlePicksItsJapaneseFileButADubDoesNot() {
+        val anime = PlaybackPrefs(combos = listOf(TrackCombo("ja", onlyOriginal = true, subtitles = "es"), TrackCombo("es")), original = "ja")
+        val dual = src(1, Quality.FHD, listOf("ja", "es"))
+        val dubbed = src(2, Quality.UHD)
+        assertEquals(1L, best(dubbed, dual, prefs = anime))
+        assertEquals("made in English", 2L, best(dubbed, dual, prefs = anime.copy(original = "en")))
+        assertEquals("nobody knows", 2L, best(dubbed, dual, prefs = anime.copy(original = null)))
+        val read = dual.copy(subtitles = listOf("en"))
+        assertEquals("read, and without the subtitles", 2L, best(dubbed, read, prefs = anime))
     }
 
     @Test

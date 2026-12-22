@@ -201,7 +201,7 @@ fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogSt
                         }) { n ->
                             // Autoplay replaces this episode, so Back still returns to the title page.
                             val repo = (catalog.state.value as? CatalogState.Ready)?.repo
-                            stack[stack.lastIndex] = Route.Play(n, next = repo?.let { nextEpisode(it, n, prefs.playback()) })
+                            stack[stack.lastIndex] = Route.Play(n, next = repo?.let { nextEpisode(it, n, prefs.playback(original)) })
                         }
                     }
                 }

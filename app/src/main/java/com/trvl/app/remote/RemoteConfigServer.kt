@@ -8,6 +8,7 @@ import android.os.LocaleList
 import android.util.Log
 import com.trvl.app.catalog.Quality
 import com.trvl.app.catalog.SourceInfo
+import com.trvl.app.catalog.TrackCombo
 import com.trvl.app.data.CatalogState
 import com.trvl.app.data.SubtitleStyle
 import com.trvl.app.debrid.Debrid
@@ -195,7 +196,7 @@ class RemoteConfigServer private constructor(
             .put("tmdb", JSONObject().put("hasKey", secrets.hasTmdbKey()))
             .put(
                 "playback",
-                JSONObject().put("audioLanguages", JSONArray(prefs.audioLanguages)).put("maxQuality", prefs.maxQuality?.name ?: "")
+                JSONObject().put("combos", JSONArray(prefs.trackCombos.map { it.toJson() })).put("forcedSubtitles", prefs.forcedSubtitles).put("maxQuality", prefs.maxQuality?.name ?: "")
                     .put("preferAtmos", prefs.preferAtmos).put("preferRemux", prefs.preferRemux)
                     .put("engine", prefs.playerEngine.name.takeIf { com.trvl.app.player.mpvAvailable })
                     .put("volumeBoost", prefs.volumeBoost).put("volumeBoostOptions", JSONArray(BOOST_LEVELS))
@@ -208,7 +209,6 @@ class RemoteConfigServer private constructor(
                 JSONObject().put("size", sub.size).put("text", sub.text).put("textOpacity", sub.textOpacity)
                     .put("background", sub.background).put("backgroundOpacity", sub.backgroundOpacity).put("font", sub.font)
                     .put("assFileStyle", prefs.assFileStyle)
-                    .put("languages", JSONArray(prefs.subtitleLanguages)).put("forced", prefs.forcedSubtitles)
                     .put(
                         "options",
                         JSONObject().put("size", JSONArray(SubtitleStyle.SIZES)).put("colour", JSONArray(SubtitleStyle.COLOURS.keys))
@@ -276,9 +276,12 @@ class RemoteConfigServer private constructor(
             }
         }
         doc.optJSONObject("playback")?.let { p ->
-            if (p.has("audioLanguages")) {
-                val v = languages(p, "audioLanguages", "playback"); saves += { prefs.audioLanguages = v }
+            if (p.has("combos")) {
+                val v = (p.opt("combos") as? JSONArray)?.let(TrackCombo::parse)
+                    ?: throw SettingsRejected("playback.combos must be a list of different {audio, onlyOriginal, subtitles}, with ${SourceInfo.CHOICES}; audio can also be ${TrackCombo.ORIGINAL}, and subtitles \"\"")
+                saves += { prefs.trackCombos = v }
             }
+            if (p.has("forcedSubtitles")) { val v = bool(p, "forcedSubtitles", "playback"); saves += { prefs.forcedSubtitles = v } }
             if (p.has("maxQuality")) {
                 val v = p.optString("maxQuality")
                 val q = if (v.isEmpty()) null else Options.MAX_QUALITIES.firstOrNull { it.name == v }
@@ -313,8 +316,6 @@ class RemoteConfigServer private constructor(
         }
         doc.optJSONObject("subtitles")?.let { s ->
             val c = prefs.subtitleStyle
-            if (s.has("languages")) { val v = languages(s, "languages", "subtitles"); saves += { prefs.subtitleLanguages = v } }
-            if (s.has("forced")) { val v = bool(s, "forced", "subtitles"); saves += { prefs.forcedSubtitles = v } }
             fun int(name: String, allowed: List<Int>, current: Int): Int {
                 if (!s.has(name)) return current
                 val v = s.opt(name) as? Int ?: throw SettingsRejected("subtitles.$name must be a number")
@@ -378,14 +379,6 @@ class RemoteConfigServer private constructor(
 
     private fun bool(o: JSONObject, name: String, section: String): Boolean =
         o.opt(name) as? Boolean ?: throw SettingsRejected("$section.$name must be true or false")
-
-    /** Known codes, each once, in order of preference; empty is valid. */
-    private fun languages(o: JSONObject, name: String, section: String): List<String> {
-        val a = o.opt(name) as? JSONArray ?: throw SettingsRejected("$section.$name must be a list")
-        val v = List(a.length()) { a.opt(it) as? String }.filterNotNull()
-        if (v.size != a.length() || v.distinct() != v || !SourceInfo.CHOICES.containsAll(v)) throw SettingsRejected("$section.$name must be a list of ${SourceInfo.CHOICES}, without repeats")
-        return v
-    }
 
     private object Options {
         /** Same choices as Settings → Playback and Language. */

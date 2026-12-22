@@ -135,7 +135,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
     val logo = com.trvl.app.data.TmdbLogos.url(card.type, card.tmdbId)
     val prefsStore = LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val prefsRev = prefsStore.revision.intValue
-    val prefs = prefsStore.playback()
+    val prefs = prefsStore.playback(d.originalLanguage)
     // The episode Continue watching shows for this series: Play starts it, and the page opens on its season.
     val library = LocalLibrary.current
     val continueAt = remember(card.tmdbId) {
