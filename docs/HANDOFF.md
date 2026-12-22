@@ -10,9 +10,16 @@ This temporary checklist covers the work since 0.1.7.
 - Use the phone and TV emulators for debug and performance builds. Only install production-signed releases on the
   physical Streamer with the user's approval. Never uninstall to resolve a signing mismatch.
 
-## Repository snapshot (2026-12-21)
+## Repository snapshot (2026-12-22)
 
-Last release: 0.5.0 (`v0.5.0`, versionCode 13), published and marked Latest, without Trakt. What it added since 0.4.0:
+Last release: 0.6.0 (`v0.6.0`, versionCode 14), published and marked Latest, without Trakt. What it added since 0.5.0:
+- audio and subtitle combinations in order (`catalog/TrackCombo.kt`, `player/DefaultTracks.kt`; rules in `docs/ui.md`)
+- audio decoded in the app when the device's decoder gives only silence, a setting and a per-title switch
+  (`player/AudioDecoding.kt`). Reported on an X96mini (Android 7.1); tried with a simulated silent decoder on the Streamer,
+  **not yet confirmed on that box**
+- the info panel shows the measured sound level
+
+What 0.5.0 added since 0.4.0:
 - screen resolution setting: 1080p videos go out at 1080p (`docs/ui.md`, Screen resolution); TVs only, off by default
 - "Add catalog" on a fresh install, and a notice to accept before the first one
 - phone page in sections (tested in Chrome with made-up data, not yet on a real phone); a tick on active chips
