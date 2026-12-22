@@ -102,6 +102,12 @@
     <string name="audio_out_pcm">PCM: decoded on this device</string>
     <string name="audio_dts_decoded">Decoded in the app to multichannel PCM: this device can\'t send DTS-HD or full-rate DTS out as is</string>
     <string name="language">Language</string>
+    <string name="interface_title">Interface</string>
+    <string name="interface_mode">Interface for</string>
+    <string name="interface_help">Automatic picks it from the device. Change it if trvl takes your TV box for a tablet.</string>
+    <string name="interface_auto">Automatic</string>
+    <string name="interface_tv">TV (remote)</string>
+    <string name="interface_touch">Phone or tablet</string>
     <string name="language_help">Automatic follows the device language.</string>
     <string name="language_auto">Automatic</string>
     <string name="language_es" translatable="false">Español</string>

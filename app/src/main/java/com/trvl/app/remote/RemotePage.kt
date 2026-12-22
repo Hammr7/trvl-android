@@ -251,8 +251,12 @@ object RemotePage {
             doc.tmdb.hasKey ? el('button', {className: 'secondary', onclick: () => save({tmdb: {key: ''}}, ['tmdb'])}, 'Quitar') : '',
           ));
 
-          if (doc.language) put('Idioma', card('Idioma', 'El idioma de la app en la TV.',
+          if (doc.language) put('Interfaz', card('Idioma', 'El idioma de la app en la TV.',
             select([['', 'Automático'], ['es', 'Español'], ['en', 'English']], doc.language.tag, v => save({language: {tag: v}})),
+          ));
+
+          put('Interfaz', card('Interfaz', 'Automática la elige según el dispositivo. Cámbiala si trvl no reconoce tu TV box. Al cambiar de interfaz puede cerrarse esta página.',
+            select([['AUTO', 'Automática'], ['TV', 'TV (mando)'], ['TOUCH', 'Móvil o tablet']], doc.interface.mode, v => save({interface: {mode: v}})),
           ));
 
           const pb = doc.playback;

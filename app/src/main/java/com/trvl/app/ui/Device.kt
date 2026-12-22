@@ -17,12 +17,41 @@ val LocalNavInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
 @Composable
 fun isTv(): Boolean = isTv(androidx.compose.ui.platform.LocalContext.current)
 
-fun isTv(context: android.content.Context): Boolean =
-    // Once per process: it's a system-service call, and every card asks.
-    tvDevice ?: ((context.getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType ==
-        android.content.res.Configuration.UI_MODE_TYPE_TELEVISION).also { tvDevice = it }
+fun isTv(context: android.content.Context): Boolean = when (interfaceMode.value) {
+    InterfaceMode.TV -> true
+    InterfaceMode.TOUCH -> false
+    // Once per process: these are system-service calls, and every card asks.
+    InterfaceMode.AUTO -> tvDevice ?: detectTv(context).also { tvDevice = it }
+}
+
+/** Which interface to show: worked out from the device, or the user's choice when that gets it wrong. */
+enum class InterfaceMode { AUTO, TV, TOUCH }
+
+/** The mode in use ([com.trvl.app.data.UserPrefs.interfaceMode]): Compose state, so a change redraws the app at once. */
+val interfaceMode = androidx.compose.runtime.mutableStateOf(InterfaceMode.AUTO)
 
 private var tvDevice: Boolean? = null
+
+private fun detectTv(context: android.content.Context): Boolean {
+    val features = context.packageManager
+    return looksLikeTv(
+        tvMode = (context.getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType ==
+            android.content.res.Configuration.UI_MODE_TYPE_TELEVISION,
+        tvFeature = TV_FEATURES.any(features::hasSystemFeature),
+        computerOrCar = OTHER_FEATURES.any(features::hasSystemFeature),
+        // The screens really connected: cheap boxes declare the touchscreen feature without having one.
+        touchscreen = android.view.InputDevice.getDeviceIds().any { id ->
+            android.view.InputDevice.getDevice(id)?.supportsSource(android.view.InputDevice.SOURCE_TOUCHSCREEN) == true
+        },
+    )
+}
+
+private val TV_FEATURES = listOf("android.software.leanback", "android.hardware.type.television", "amazon.hardware.fire_tv")
+private val OTHER_FEATURES = listOf("android.hardware.type.pc", "org.chromium.arc", "android.hardware.type.automotive")
+
+/** Many TV boxes run a tablet's Android and never say they are TVs, but a phone or tablet always has a touchscreen. */
+internal fun looksLikeTv(tvMode: Boolean, tvFeature: Boolean, computerOrCar: Boolean, touchscreen: Boolean): Boolean =
+    tvMode || tvFeature || (!touchscreen && !computerOrCar)
 
 /** TVs may crop the picture edges: keep content inside the overscan-safe area there (docs/ui.md). */
 @Composable

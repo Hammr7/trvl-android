@@ -65,6 +65,11 @@ class UserPrefs(private val sp: SharedPreferences) {
             putString("sub_bg", v.background).putInt("sub_bg_opacity", v.backgroundOpacity).putString("sub_font", v.font)
         }
 
+    /** TV or touch interface (ui/Device.kt). */
+    var interfaceMode: com.trvl.app.ui.InterfaceMode
+        get() = com.trvl.app.ui.InterfaceMode.entries.firstOrNull { it.name == sp.getString("interface_mode", null) } ?: com.trvl.app.ui.InterfaceMode.AUTO
+        set(v) = put { putString("interface_mode", v.name) }
+
     /** Which library plays video (ExoPlayer by default); unknown values read as the default. */
     var playerEngine: com.trvl.app.player.EngineKind
         get() = if (!com.trvl.app.player.mpvAvailable) com.trvl.app.player.EngineKind.EXO else sp.getString("player_engine", null)?.let { n -> com.trvl.app.player.EngineKind.entries.firstOrNull { it.name == n } }

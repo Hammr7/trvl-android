@@ -88,6 +88,9 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 `LoadingView`, `ErrorView` (with Retry when it helps), `EmptyView`.
 
 ## TV
+- What counts as a TV (`isTv`, `ui/Device.kt`): Android's TV mode, a TV feature (Leanback, Fire TV), or no touchscreen connected, for the
+  boxes that run a tablet's Android and never say they are TVs. Settings → Interface (and the phone page) overrides it. Always ask `isTv()`.
+- The interface is fitted to 960 dp of width, a TV's own, because those boxes have other densities.
 - The whole interface is drawn at `Tokens.TV_SCALE` (0.9) through `LocalDensity`; type is `TvTypography` (LG's scale / 2).
 - Overscan: `overscanH` 48 dp / `overscanV` 27 dp. One margin, `railMarginTv`, from the screen edge to the rail, from
   the rail to the content and from the content to the right edge (`contentStartTv`, `Modifier.tvEndMargins()`). Both leave
@@ -305,7 +308,7 @@ Without any provider, the screens that need a catalog show "Add catalog" (Settin
 TV, "Configure from phone" (`FirstCatalog`). The first provider ever added asks to accept a notice that catalogs are third
 parties' (`CatalogNotice`, `UserPrefs.catalogNotice`).
 
-One titled section per topic (General/Language, Playback, Subtitles, Catalog (a row per provider with chips only, never chips mixed with buttons; "Add provider" opens one form with a type, its address, and a key if the type has one; a new type goes there, never in its own section), one per debrid account (all on the "Content providers" tab, also a new service's),
+One titled section per topic (Interface with the language, Playback, Subtitles, Catalog (a row per provider with chips only, never chips mixed with buttons; "Add provider" opens one form with a type, its address, and a key if the type has one; a new type goes there, never in its own section), one per debrid account (all on the "Content providers" tab, also a new service's),
 then the version line), each a title and help above a hairline card (`SettingsSection`) whose rows are
 `SettingRow`: label and help left, control right (`Chips` of `SelectChip`, a button), stacked when the row is narrower
 than 560 dp. A chip holds a short value (a few words); any explanation goes in the row's help, because a long chip

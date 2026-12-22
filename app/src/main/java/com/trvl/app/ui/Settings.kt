@@ -95,7 +95,10 @@ fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore, addC
             UsenetSection()
         })
         add(SettingsPage(stringResource(R.string.tmdb)) { TmdbSection() })
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(SettingsPage(stringResource(R.string.language)) { LanguageSection() })
+        add(SettingsPage(stringResource(R.string.interface_title)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) LanguageSection()
+            InterfaceSection()
+        })
         add(SettingsPage(stringResource(R.string.playback)) { PlaybackSection() })
         add(SettingsPage(stringResource(R.string.subtitles)) { SubtitleSection() })
         add(SettingsPage(stringResource(R.string.settings_about)) { AboutSection() })
@@ -520,6 +523,25 @@ private fun LanguageSection() {
                     SelectChip(stringResource(label), tag.substringBefore('-') == t, {
                         tag = t
                         locales.applicationLocales = LocaleList.forLanguageTags(t)
+                    })
+                }
+            }
+        }
+    }
+}
+
+/** For the TV boxes (or tablets) that [isTv] takes for something else. */
+@Composable
+private fun InterfaceSection() {
+    val prefs = LocalPrefs.current
+    @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
+    SettingsSection(stringResource(R.string.interface_title)) {
+        SettingRow(stringResource(R.string.interface_mode), stringResource(R.string.interface_help)) {
+            Chips {
+                listOf(InterfaceMode.AUTO to R.string.interface_auto, InterfaceMode.TV to R.string.interface_tv, InterfaceMode.TOUCH to R.string.interface_touch).forEach { (m, label) ->
+                    SelectChip(stringResource(label), prefs.interfaceMode == m, {
+                        prefs.interfaceMode = m
+                        interfaceMode.value = m
                     })
                 }
             }

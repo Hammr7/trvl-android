@@ -18,6 +18,8 @@ import com.trvl.app.usenet.toJson
 import com.trvl.app.nebula.ConfigImporter
 import com.trvl.app.player.BOOST_LEVELS
 import com.trvl.app.ui.isTv
+import com.trvl.app.ui.InterfaceMode
+import com.trvl.app.ui.interfaceMode
 import com.trvl.app.ui.languageChoiceName
 import com.trvl.app.work.CatalogWork
 import fi.iki.elonen.NanoHTTPD
@@ -49,7 +51,7 @@ internal const val MAX_BODY_BYTES = 64 * 1024
 /** A request must say its size, and it must fit. */
 internal fun bodySizeOk(contentLength: String?): Boolean = contentLength?.trim()?.toLongOrNull()?.let { it in 0..MAX_BODY_BYTES } == true
 
-private val SECTIONS = setOf("catalog", "reborn", "debrid", "tmdb", "playback", "subtitles", "language", "app")
+private val SECTIONS = setOf("catalog", "reborn", "debrid", "tmdb", "playback", "subtitles", "language", "interface", "app")
 
 /** The request as JSON, its sections objects. */
 internal fun parseSettings(body: String?): JSONObject {
@@ -220,6 +222,7 @@ class RemoteConfigServer private constructor(
                     ),
             )
             .apply { if (com.trvl.app.data.AppUpdates.enabled) put("app", JSONObject().put("updateCheck", prefs.updateCheck)) }
+            .put("interface", JSONObject().put("mode", prefs.interfaceMode.name))
             .apply { languageTag()?.let { put("language", JSONObject().put("tag", it)) } }
     }
 
@@ -345,6 +348,15 @@ class RemoteConfigServer private constructor(
             )
             saves += { prefs.subtitleStyle = style }
             if (s.has("assFileStyle")) { val v = bool(s, "assFileStyle", "subtitles"); saves += { prefs.assFileStyle = v } }
+        }
+        doc.optJSONObject("interface")?.let { i ->
+            val v = InterfaceMode.entries.firstOrNull { it.name == i.optString("mode") }
+                ?: throw SettingsRejected("interface.mode must be one of ${InterfaceMode.entries.map { it.name }}")
+            saves += {
+                prefs.interfaceMode = v
+                // It redraws the app, which closes this page's server: once the answer has gone out.
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ interfaceMode.value = v }, 1_000)
+            }
         }
         doc.optJSONObject("language")?.let { l ->
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) throw SettingsRejected("language needs Android 13 or newer")

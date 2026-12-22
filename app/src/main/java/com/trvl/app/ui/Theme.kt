@@ -200,8 +200,10 @@ fun TrvlTheme(content: @Composable () -> Unit) {
         if (!isTv()) return@MaterialTheme content()
         // TV: the whole interface at TV_SCALE (text, bars, cards, spacing alike). LG applies the same factor.
         val d = androidx.compose.ui.platform.LocalDensity.current
+        // TVs are 960 dp wide; boxes with a tablet's Android have other densities, where everything came out too small or too big.
+        val fit = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 960f
         androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * Tokens.TV_SCALE, d.fontScale),
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * Tokens.TV_SCALE * fit, d.fontScale),
             content = content,
         )
     }
