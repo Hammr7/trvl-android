@@ -12,7 +12,10 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-23)
 
-Last release: 0.6.5 (`v0.6.5`, versionCode 19, 2026-12-23), published and marked Latest, without Trakt. What it added since 0.6.4:
+Last release: 0.6.6 (`v0.6.6`, versionCode 20, 2026-12-23), published and marked Latest, without Trakt. Only a fix on 0.6.5:
+lists on Home and the title page were set from the thread that read them, which closed the app now and then (reported on a phone).
+
+What 0.6.5 added since 0.6.4:
 - keys and logins checked with their services (`data/ServiceCheck.kt`), and pasted keys cleaned; a friend of the user's had
   one with a line break inside, **not yet confirmed that this fixes it there**
 - phones: new title page (`PhoneTitle`), a layout of their own on their side, player controls in two rows upright. Checked on
