@@ -645,9 +645,11 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
     val gap = Arrangement.spacedBy(Tokens.s1)
     val picture: @Composable () -> Unit = {
         label?.let { Text(it, fontWeight = FontWeight.Bold) }
-        // The quality in a column of its own, so every line starts alike; empty when unknown, never a bare "?".
-        Text(
-            if (s.quality == Quality.UNKNOWN) "" else qualityLabel(s.quality), Modifier.widthIn(min = Tokens.fileQualityWidth),
+        // On wide screens the quality has a column of its own, so every line starts alike; empty when unknown, never a bare
+        // "?". On a phone each file is a card of its own: the tags follow the quality.
+        val phone = isPhone()
+        if (!phone || s.quality != Quality.UNKNOWN) Text(
+            if (s.quality == Quality.UNKNOWN) "" else qualityLabel(s.quality), if (phone) Modifier else Modifier.widthIn(min = Tokens.fileQualityWidth),
             if (best) Tokens.accent2 else Tokens.textPrimary, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
         )
         if (!s.playable) Tag(stringResource(R.string.file_unplayable), textColor = Tokens.danger)
