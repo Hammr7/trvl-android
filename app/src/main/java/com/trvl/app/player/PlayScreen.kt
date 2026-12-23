@@ -523,6 +523,13 @@ private fun EnginePlayer(
             PlaybackError(req.card, stringResource(R.string.playback_failed), stringResource(R.string.video_unsupported), stringResource(R.string.all_files), onRetry = onFiles)
             return
         }
+        if (f.errorCode == PlaybackException.ERROR_CODE_TIMEOUT && engine.kind == EngineKind.MPV) {
+            // This player is lost: Retry needs a new one.
+            PlaybackError(req.card, stringResource(R.string.playback_stopped), stringResource(R.string.mpv_stuck), onFiles = onFiles) {
+                onRestart(player.currentPosition.coerceAtLeast(0))
+            }
+            return
+        }
         PlaybackError(req.card, stringResource(R.string.playback_stopped), stringResource(R.string.unknown_error), onFiles = onFiles) {
             failure = null; recoveries = 0; player.prepare(); player.play()
         }

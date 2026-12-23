@@ -42,13 +42,16 @@ import java.util.Base64
  * parallel ranges, the same HTTP rules as ExoPlayer), demuxes with FFmpeg into its RAM cache, renders subtitles with
  * libass, and outputs audio through AudioTrack.
  *
- * Threading: Media3 calls arrive on the main looper; mpv's events arrive on its own thread and are posted back.
+ * Threading: Media3 calls arrive on the main looper and reach mpv through [MpvCore]'s thread, because every mpv call
+ * waits for mpv's core; mpv's events arrive on its own thread and are posted back.
  */
 @OptIn(UnstableApi::class)
 @androidx.annotation.RequiresApi(26)
 class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : SimpleBasePlayer(Looper.getMainLooper()), MPVLib.EventObserver, SurfaceHolder.Callback {
     private val main = Handler(Looper.getMainLooper())
     private val mpv = MPVLib.create(context.applicationContext) ?: throw IllegalStateException("libmpv failed to start")
+
+    private val core = MpvCore()
 
     // Audio focus and unplugged headphones: what ExoPlayer does with setAudioAttributes(…, true) and
     // setHandleAudioBecomingNoisy(true).
@@ -93,7 +96,7 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
     private var seeking = false
     private var ended = false
     @Volatile private var released = false
-    /** Held by property reads off the main thread, so [handleRelease] never frees mpv's core under one. */
+    /** Held by property reads, so [handleRelease] never frees mpv's core under one. */
     private val coreLock = Any()
     private var firstFrame = false
     private var tracks = emptyList<MpvTrack>()
@@ -133,7 +136,16 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
         }
         mpv.addObserver(this)
         for ((name, format) in OBSERVED) mpv.observeProperty(name, format)
+        main.postDelayed(::checkCore, CORE_CHECK_MS)
         ContextCompat.registerReceiver(context, noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    /** A core that stopped answering is an error of its own: the other engine takes over, or the viewer is told. */
+    private fun checkCore() {
+        if (released) return
+        if (core.check { mpv.getPropertyBoolean("pause") }) {
+            fail(PlaybackException("mpv: not responding", null, PlaybackException.ERROR_CODE_TIMEOUT))
+        } else main.postDelayed(::checkCore, CORE_CHECK_MS)
     }
 
     /** Plays [url] from [positionMs]; replaces whatever was playing. Waits for the surface if it isn't there yet. */
@@ -154,18 +166,18 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
         pendingUrl = null
         MpvStream.forget(streamUri)
         val uri = MpvStream.uriFor(url, usenet, traffic).also { streamUri = it }
-        mpv.setPropertyBoolean("pause", !playWhenReady)
-        mpv.command(arrayOf("loadfile", uri, "replace", "-1", "start=%.3f".format(java.util.Locale.ROOT, startMs / 1000.0)))
+        val paused = !playWhenReady
+        val start = "start=%.3f".format(java.util.Locale.ROOT, startMs / 1000.0)
+        core.send { mpv.setPropertyBoolean("pause", paused); mpv.command(arrayOf("loadfile", uri, "replace", "-1", start)) }
     }
 
     /** Applies mpv properties (subtitle style, fit); bad values are mpv's to refuse, so failures are ignored. */
     fun setProperties(props: List<Pair<String, String>>) {
-        if (released) return
-        for ((k, v) in props) runCatching { mpv.setPropertyString(k, v) }
+        core.send { for ((k, v) in props) runCatching { mpv.setPropertyString(k, v) } }
     }
 
     var subtitleDelayMs: Int = 0
-        set(v) { field = v; if (!released) mpv.setPropertyDouble("sub-delay", v / 1000.0) }
+        set(v) { field = v; core.send { mpv.setPropertyDouble("sub-delay", v / 1000.0) } }
 
     /** For the info panel: a property as mpv formats it, or null. */
     fun property(name: String): String? = synchronized(coreLock) {
@@ -175,22 +187,24 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
     // Surface (SurfaceView in [MpvVideo]).
     override fun surfaceCreated(holder: SurfaceHolder) {
         if (released) return
-        mpv.attachSurface(holder.surface)
-        mpv.setOptionString("force-window", "yes")
+        val surface = holder.surface
+        core.send { mpv.attachSurface(surface); mpv.setOptionString("force-window", "yes") }
         surfaceReady = true
-        if (pendingUrl != null) startPending() else mpv.setPropertyString("vo", "gpu")
+        if (pendingUrl != null) startPending() else core.send { mpv.setPropertyString("vo", "gpu") }
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        if (!released) mpv.setPropertyString("android-surface-size", "${width}x$height")
+        core.send { mpv.setPropertyString("android-surface-size", "${width}x$height") }
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         surfaceReady = false
-        if (released) return
-        mpv.setPropertyString("vo", "null")
-        mpv.setOptionString("force-window", "no")
-        mpv.detachSurface()
+        // Android takes the surface back when this returns.
+        core.sendAndWait {
+            mpv.setPropertyString("vo", "null")
+            mpv.setOptionString("force-window", "no")
+            mpv.detachSurface()
+        }
     }
 
     // mpv → state (mpv's thread).
@@ -245,7 +259,7 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
 
     /** Volume boost as mpv's software volume ([mpvBoostVolume]); it can't act on a passthrough track. */
     fun setVolumeBoost(percent: Int) {
-        if (!released) runCatching { mpv.setPropertyInt("volume", mpvBoostVolume(percent)) }
+        core.send { mpv.setPropertyInt("volume", mpvBoostVolume(percent)) }
     }
 
     override fun event(eventId: Int) {
@@ -321,7 +335,7 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         this.playWhenReady = playWhenReady
         if (playWhenReady) requestFocus()
-        mpv.setPropertyBoolean("pause", !playWhenReady)
+        core.send { mpv.setPropertyBoolean("pause", !playWhenReady) }
         return Futures.immediateVoidFuture()
     }
 
@@ -337,14 +351,15 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
         if (positionMs == C.TIME_UNSET) return Futures.immediateVoidFuture()
         this.positionMs = positionMs
         ended = false
-        if (loaded) mpv.command(arrayOf("seek", "%.3f".format(java.util.Locale.ROOT, positionMs / 1000.0), "absolute"))
+        if (loaded) core.send { mpv.command(arrayOf("seek", "%.3f".format(java.util.Locale.ROOT, positionMs / 1000.0), "absolute")) }
         else startMs = positionMs
         return Futures.immediateVoidFuture()
     }
 
     override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {
         speed = playbackParameters.speed
-        mpv.setPropertyDouble("speed", speed.toDouble())
+        val value = speed.toDouble()
+        core.send { mpv.setPropertyDouble("speed", value) }
         return Futures.immediateVoidFuture()
     }
 
@@ -352,10 +367,10 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
     override fun handleSetTrackSelectionParameters(trackSelectionParameters: TrackSelectionParameters): ListenableFuture<*> {
         trackParams = trackSelectionParameters
         fun pick(type: Int, prop: String, prefix: String) {
-            if (trackSelectionParameters.disabledTrackTypes.contains(type)) { mpv.setPropertyString(prop, "no"); return }
+            if (trackSelectionParameters.disabledTrackTypes.contains(type)) { core.send { mpv.setPropertyString(prop, "no") }; return }
             val id = trackSelectionParameters.overrides.values.firstOrNull { it.mediaTrackGroup.id.startsWith(prefix) }
                 ?.mediaTrackGroup?.id?.removePrefix(prefix)?.toIntOrNull() ?: return
-            mpv.setPropertyInt(prop, id)
+            core.send { mpv.setPropertyInt(prop, id) }
         }
         pick(C.TRACK_TYPE_AUDIO, "aid", "mpv:audio:")
         pick(C.TRACK_TYPE_TEXT, "sid", "mpv:sub:")
@@ -363,7 +378,7 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
     }
 
     override fun handleStop(): ListenableFuture<*> {
-        mpv.command(arrayOf("stop"))
+        core.send { mpv.command(arrayOf("stop")) }
         return Futures.immediateVoidFuture()
     }
 
@@ -372,10 +387,14 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
             released = true
             runCatching { context.unregisterReceiver(noisy) }
             abandonFocus()
-            mpv.removeObserver(this)
-            // First, so a connection still being opened can't hold up destroy, which waits for mpv's threads on this one.
+            main.removeCallbacksAndMessages(null)
+            // First, so a connection still being opened can't hold up destroy, which waits for mpv's threads.
             MpvStream.release(streamUri)
-            synchronized(coreLock) { mpv.destroy() }
+            // A stuck core is never freed: its thread keeps it, and the decoder it waits for, until the app closes.
+            core.close {
+                mpv.removeObserver(this)
+                synchronized(coreLock) { mpv.destroy() }
+            }
         }
         return Futures.immediateVoidFuture()
     }
@@ -403,6 +422,7 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
 
     companion object {
         private const val EARLY_EOF_MS = 30_000L
+        private const val CORE_CHECK_MS = 4_000L
 
         private const val AUDIO_OUT_FORMAT = "audio-out-params/format"
         private val OBSERVED = listOf(

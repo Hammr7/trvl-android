@@ -71,6 +71,7 @@
     <string name="next_in">%1$s · in %2$d s</string>
     <string name="play_now">Play now</string>
     <string name="cancel">Cancel</string>
+    <string name="mpv_stuck">MPV stopped responding. Try again or choose another file.</string>
     <string name="playback_failed">Couldn’t start playback</string>
     <string name="save">Save</string>
     <string name="remove">Remove</string>

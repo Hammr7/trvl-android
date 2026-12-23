@@ -188,7 +188,8 @@ editable. Never hardcode another client's identity or secret.
   protocol → MpvPlayer fails to start (fail closed). Threads: mpv's demuxer thread blocks in read; cancel (stop, new
   file) closes the source under it, and connecting runs on its own thread so cancel and `MpvStream.release` (called
   before `mpv.destroy()`, which blocks the main thread until mpv's threads end) never wait for a slow server; native threads are attached on first use and detached at exit. A seek reopens
-  lazily at the new offset. mpv's RAM cache: 64 MB ahead, 32 MB behind (less on small heaps, below). No scripts, config files or youtube-dl hook.
+  lazily at the new offset. **Never call mpv from the main thread** (creation aside): every call waits for its core, which can hang in a device's
+  decoder; writes, surface and destroy go through `player/MpvCore.kt`, which also notices a core that stopped answering. mpv's RAM cache: 64 MB ahead, 32 MB behind (less on small heaps, below). No scripts, config files or youtube-dl hook.
   libmpv-android copies mpv's own log to logcat; it can't
   carry the URL, which mpv never has. Every open/read failure is reported as a network error, so the re-resolve
   rule applies (a failed read is flagged; a stream ending more than 30 s before its duration also counts).

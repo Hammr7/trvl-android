@@ -159,10 +159,10 @@ press only leaves that mode.
 7. Bump, build, tag and push **only when the user asks**.
 
 ## Known issues
-- MPV can freeze the app (seen once on the Streamer, 0.1.7, 2026-12-20; paused by the user). Android's trace: the main
-  thread waited in `MpvPlayer.setSubtitleDelayMs`, because every mpv property write waits for mpv's core thread, which
-  was inside `MediaCodec.dequeueOutputBuffer`. Not reproduced since, and why the core was busy is unknown. Likely fix:
-  send mpv's writes and commands from a thread of their own; surface loss and release still need care.
+- MPV can hang on 4K Dolby Vision profile 7 (Streamer, 2026-12-20 and 12-23; reproduced): its core never returns from
+  `MediaCodec.dequeueOutputBuffer`, why is unknown. It no longer freezes the app (`MpvCore`): after about 16 s the other
+  engine takes over or an error offers Retry, which starts a new player. The hung core can't be freed, so its memory
+  and decoder stay taken until the app closes; ExoPlayer still played the same film afterwards.
 - `MpvStream` reads a private field of libmpv-android 1.1.0: re-check it on every update of that library.
 - With 24p on, a file without a catalog frame rate is probed first, which delays its start.
 

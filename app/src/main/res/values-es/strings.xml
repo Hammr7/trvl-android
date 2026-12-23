@@ -71,6 +71,7 @@
     <string name="next_in">%1$s · en %2$d s</string>
     <string name="play_now">Reproducir ya</string>
     <string name="cancel">Cancelar</string>
+    <string name="mpv_stuck">MPV ha dejado de responder. Reinténtalo o elige otro archivo.</string>
     <string name="playback_failed">No se pudo empezar la reproducción</string>
     <string name="save">Guardar</string>
     <string name="remove">Quitar</string>
