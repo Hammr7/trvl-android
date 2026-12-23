@@ -114,6 +114,10 @@ object Tokens {
     val fileQualityWidth = 56.dp
     val fileSizeWidth = 76.dp
     val fileStatusSize = 18.dp
+    /** A file's row on a phone: its two lines and the 48 dp button, no more; the same once read, when the button goes. */
+    val fileRowHeightPhone = 56.dp
+    /** And its fill: the rail's, which lets a little of the artwork through. */
+    val fileRowBackgroundPhone get() = railPillBackground
     val titleActionsWidthTv = 460.dp
     /** Tablet title page: widest the text column grows (a readable measure), poster at its right. */
     val titleColumnMaxWide = 640.dp
@@ -165,8 +169,10 @@ object Tokens {
     const val LOGO_SHADOW_COPIES = 3
     /** The title page's poster: its elevation over the backdrop. */
     val posterElevation = 16.dp
-    /** Phone's title overview: capped and scrolled in place, so a long one never pushes Play and the episode list down. */
-    val titleDescriptionMaxHeightPhone = 120.dp
+    /** Phone's title page: the text covers the whole backdrop, not its dark side as on wide screens, so all of it is dimmed. */
+    const val TITLE_BACKDROP_DIM_PHONE = 0.5f
+    /** Phone's title overview: this many lines until "More" opens the rest, so Play and the files stay near the top. */
+    const val TITLE_OVERVIEW_LINES_PHONE = 3
     /** Player on a phone: the bottom controls (time, seek bar, buttons) an overlay such as the info panel keeps clear of. */
     val playerControlsClearPhone = 144.dp
 

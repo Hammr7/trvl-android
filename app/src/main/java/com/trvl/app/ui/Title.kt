@@ -7,6 +7,24 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.focus.onFocusChanged
 import com.trvl.app.data.LinkPrefetch
 import com.trvl.app.data.Playback
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.background
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -63,6 +81,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -170,15 +189,16 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
     val listFirst = remember { FocusRequester() }
     var filters by remember { mutableStateOf(emptySet<SourceFilter>()) }
     val caps = remember { Playback.deviceCaps() }
-    val best = if (card.type == MediaType.MOVIE) movieFiles.firstOrNull()
-        else episodes.firstOrNull { it.season == continueAt?.season && it.episode == continueAt.episode }?.let { SourcePicker.best(it.sources, prefs, Playback.deviceCaps()) }
-            ?: episodes.firstNotNullOfOrNull { SourcePicker.best(it.sources, prefs, Playback.deviceCaps()) }
+    // With what each file's header says, also when it was read just now: one that turns out not to play here is no longer
+    // the best. The list keeps its order until the page opens again, so nothing moves under the finger.
+    fun bestOf(sources: List<Source>) = SourcePicker.best(sources.map(FileFactsStore::apply), prefs, caps)
+    val best = if (card.type == MediaType.MOVIE) bestOf(movieFiles)
+        else episodes.firstOrNull { it.season == continueAt?.season && it.episode == continueAt.episode }?.let { bestOf(it.sources) }
+            ?: episodes.firstNotNullOfOrNull { bestOf(it.sources) }
     // The file Play will start with is resolved as the page opens; any file you land on in the list, after a pause.
     LaunchedEffect(best?.uri) { best?.let { LinkPrefetch.request(it.uri) } }
 
-    // Split so phone can fix the head and the actions in place and let only the description scroll in its
-    // own bounded box (a long overview must not push the Play button and the episode list off screen).
-    val phone = !isTv() && LocalConfiguration.current.screenWidthDp < 600
+    val phone = isPhone()
     var logoFailed by remember(logo) { mutableStateOf(false) }
     val heroHead: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier, verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
@@ -192,16 +212,25 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
             } else {
                 Text(card.title, style = MaterialTheme.typography.displaySmall.overArt(), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+            val tags: @Composable () -> Unit = {
+                if (card.best != Quality.UNKNOWN) Tag(qualityLabel(card.best))
+                if (card.hasHdr) Tag("HDR")
+                if (movieFiles.any { it.atmos }) Tag("Atmos")
+            }
+            val info: @Composable (Modifier) -> Unit = { m ->
                 Text(
                     listOfNotNull(card.year?.toString(), d.durationSec?.let { "${it / 60} min" }, card.rating?.let { "★ %.1f".format(it) }, d.genres.take(3).joinToString(", ").ifEmpty { null })
                         .joinToString(" · "),
                     color = Tokens.textSecondary, style = MaterialTheme.typography.titleSmall.overArt(),
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = m,
                 )
-                if (card.best != Quality.UNKNOWN) Tag(qualityLabel(card.best))
-                if (card.hasHdr) Tag("HDR")
-                if (movieFiles.any { it.atmos }) Tag("Atmos")
+            }
+            // On a phone the tags go to a line of their own when they don't fit after the text, instead of squeezing it.
+            if (phone) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s1), verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2), itemVerticalAlignment = Alignment.CenterVertically) {
+                info(Modifier)
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) { tags() }
+            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+                info(Modifier.weight(1f, fill = false)); tags()
             }
             if (d.originalTitle.isNotBlank() && d.originalTitle != card.title) Text(d.originalTitle, style = LocalTextStyle.current.overArt(), color = Tokens.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -213,17 +242,20 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
             overflow = TextOverflow.Ellipsis, modifier = modifier,
         )
     }
+    val playButton: @Composable () -> Unit = {
+        if (best != null) TvButton({ pick(best) }, Modifier.fillMaxWidth().focusRequester(playFocus)) {
+            Icon(Icons.Rounded.PlayArrow, null, Modifier.padding(end = Tokens.s1))
+            Text(
+                if (best.season != null && best.episode != null) stringResource(R.string.play_episode, best.season, best.episode)
+                else if (best.quality == Quality.UNKNOWN) stringResource(R.string.play)
+                else stringResource(R.string.play_quality, qualityLabel(best.quality)),
+            )
+            Spacer(Modifier.weight(1f))
+        }
+    }
     val heroActions: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier.widthIn(max = Tokens.titleActionsWidthTv).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
-            if (best != null) TvButton({ pick(best) }, Modifier.fillMaxWidth().focusRequester(playFocus)) {
-                Icon(Icons.Rounded.PlayArrow, null, Modifier.padding(end = Tokens.s1))
-                Text(
-                    if (best.season != null && best.episode != null) stringResource(R.string.play_episode, best.season, best.episode)
-                    else if (best.quality == Quality.UNKNOWN) stringResource(R.string.play)
-                    else stringResource(R.string.play_quality, qualityLabel(best.quality)),
-                )
-                Spacer(Modifier.weight(1f))
-            }
+            playButton()
             @Suppress("UNUSED_VARIABLE") val rev = library.revision.intValue
             val listed = library.inMyList(card.type, card.tmdbId)
             TvTextButton({ library.setInMyList(card, !listed) }, Modifier.fillMaxWidth(), overArt = true) {
@@ -237,7 +269,15 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
                 Text(stringResource(if (w.watched == true) R.string.watched else R.string.mark_watched))
                 Spacer(Modifier.weight(1f))
             }
-            if (card.type == MediaType.SERIES) RandomEpisodeButton(repo, card, prefs, nav, scope)
+            if (card.type == MediaType.SERIES) {
+                val random = rememberRandomEpisode(repo, card, prefs, nav, scope)
+                TvTextButton(random.play, Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused && tv) random.draw() }, overArt = true) {
+                    Icon(Icons.Rounded.Casino, null, Modifier.padding(end = Tokens.s1))
+                    // The drawn episode stays a surprise: it is decided and prefetched, never shown.
+                    Text(stringResource(R.string.random_episode_here))
+                    Spacer(Modifier.weight(1f))
+                }
+            }
             if (tv) TvTextButton({ showList = true }, Modifier.fillMaxWidth().focusRequester(listAction), overArt = true) {
                 Icon(Icons.Rounded.VideoLibrary, null, Modifier.padding(end = Tokens.s1))
                 Text(if (card.type == MediaType.MOVIE) stringResource(R.string.files_n, movieFiles.size) else stringResource(R.string.episodes))
@@ -245,7 +285,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
             }
         }
     }
-    // Tv and tablet: the three pieces stacked as one block (unchanged from before the split above).
+    // Tv and tablet: the three pieces stacked as one block.
     val hero: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier, verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
             heroHead(Modifier)
@@ -253,15 +293,34 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
             heroActions(Modifier.padding(top = Tokens.s2))
         }
     }
-    val list: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier) {
-            if (card.type == MediaType.SERIES && d.seasons.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s1), modifier = Modifier.padding(bottom = Tokens.s2)) {
-                    items(d.seasons, key = { it.number }) { s ->
-                        SelectChip(stringResource(R.string.season_n, s.number), s.number == season, { season = s.number }, overArt = !tv)
-                    }
+    // The chosen season is always in sight: a long series can open on its 19th.
+    val seasonsAt = rememberLazyListState()
+    val seasons: @Composable (PaddingValues) -> Unit = { edges ->
+        if (card.type == MediaType.SERIES && d.seasons.isNotEmpty()) {
+            LazyRow(state = seasonsAt, contentPadding = edges, horizontalArrangement = Arrangement.spacedBy(Tokens.s1), modifier = Modifier.padding(bottom = if (phone) 0.dp else Tokens.s2)) {
+                items(d.seasons, key = { it.number }) { s ->
+                    SelectChip(stringResource(R.string.season_n, s.number), s.number == season, { season = s.number }, overArt = !tv)
                 }
             }
+            val config = LocalConfiguration.current
+            LaunchedEffect(season, config.orientation) {
+                val at = d.seasons.indexOfFirst { it.number == season }
+                if (at < 0) return@LaunchedEffect
+                withFrameNanos { }
+                val view = seasonsAt.layoutInfo
+                val chip = view.visibleItemsInfo.firstOrNull { it.index == at }
+                if (chip == null || chip.offset < 0 || chip.offset + chip.size > view.viewportEndOffset - view.afterContentPadding) seasonsAt.scrollToItem(at)
+            }
+        }
+    }
+    val phoneRows: @Composable () -> (LazyListScope.() -> Unit) = {
+        val packs = if (card.type == MediaType.SERIES) repo.packs(card.titleId, season ?: -1) else emptyList()
+        val rows: LazyListScope.() -> Unit = { fileRows(card.type, movieFiles, packs, episodes, names, season, emptySet(), best, prefs, caps, null, pick) }
+        rows
+    }
+    val list: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier) {
+            seasons(PaddingValues())
             val packs = if (card.type == MediaType.SERIES) repo.packs(card.titleId, season ?: -1) else emptyList()
             val all = if (card.type == MediaType.MOVIE) movieFiles else packs + episodes.flatMap { it.sources }
             val listed = all.map(FileFactsStore::apply) // Read again here: one may have been read since the page opened.
@@ -279,34 +338,8 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
             val position = rememberLazyListState()
             // Rows have keys, so without this the list would stay at the row it had on top.
             LaunchedEffect(chosen) { position.scrollToItem(0) }
-            LazyColumn(Modifier.weight(1f, fill = !tv), position, verticalArrangement = Arrangement.spacedBy(if (tv) 0.dp else Tokens.s1)) {
-                if (card.type == MediaType.MOVIE) {
-                    val shown = listed.filteredBy(chosen)
-                    items(shown.size, key = { shown[it].linkId }) { i ->
-                        SourceRow(shown[i], best = shown[i].uri == movieFiles.first().uri, focus = if (i == 0) listFirst else null, onFocused = { LinkPrefetch.request(shown[i].uri, Tokens.PREFETCH_FOCUS_MS) }) { pick(shown[i]) }
-                    }
-                } else {
-                    val shownPacks = packs.map(FileFactsStore::apply).filteredBy(chosen)
-                    val shownEpisodes = episodes.map { it to it.sources.map(FileFactsStore::apply).filteredBy(chosen) }.filter { it.second.isNotEmpty() }
-                    items(shownPacks.size) { i ->
-                        SourceRow(shownPacks[i], false, label = stringResource(R.string.season_n, season ?: 0),
-                            focus = if (i == 0) listFirst else null) { pick(shownPacks[i]) }
-                    }
-                    shownEpisodes.forEachIndexed { index, (episode, sources) ->
-                        val ranked = SourcePicker.rank(sources, prefs, caps)
-                        item {
-                            Text(
-                                "E%02d  %s".format(episode.episode, names[episode.episode].orEmpty()), Modifier.padding(top = Tokens.s2, bottom = Tokens.s1),
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                        items(ranked.size) { i ->
-                            val source = ranked[i]
-                            SourceRow(source, best = i == 0, focus = if (shownPacks.isEmpty() && index == 0 && i == 0) listFirst else null,
-                                onFocused = { LinkPrefetch.request(source.uri, Tokens.PREFETCH_FOCUS_MS) }) { pick(source) }
-                        }
-                    }
-                }
+            LazyColumn(Modifier.weight(1f, fill = !tv).fillMaxWidth(), position, verticalArrangement = Arrangement.spacedBy(if (tv) 0.dp else Tokens.s1)) {
+                fileRows(card.type, movieFiles, packs, episodes, names, season, chosen, best, prefs, caps, listFirst, pick)
             }
         }
     }
@@ -324,7 +357,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
             }
         }
     }
-    val tablet = !tv && LocalConfiguration.current.screenWidthDp >= 600
+    val tablet = !tv && !phone
     if (tablet) {
         // Tablet: a text column with a readable measure (details, then the files below), the poster at the right as on TV.
         BoxWithConstraints(Modifier.fillMaxSize()) { val heroMax = maxHeight * Tokens.TITLE_HERO_MAX_SHARE; Row(Modifier.fillMaxSize().padding(horizontal = Tokens.s2), horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) {
@@ -345,14 +378,15 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
             }
         }
     } else {
-        // Phone: head and actions fixed in place; only the (possibly long) description scrolls, in its own
-        // capped box, so it can never push the Play button or the episode list off screen.
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Tokens.s2)) {
-            heroHead(Modifier.fillMaxWidth())
-            heroDescription(Modifier.fillMaxWidth().heightIn(max = Tokens.titleDescriptionMaxHeightPhone).verticalScroll(rememberScrollState()))
-            heroActions(Modifier)
-            list(Modifier.weight(1f))
-        }
+        PhoneTitle(
+            overview = d.overview,
+            head = { heroHead(Modifier.fillMaxWidth()) },
+            actions = {
+                playButton()
+                PhoneActions(repo, card, prefs, nav, scope)
+            },
+            seasons = seasons, rows = phoneRows(),
+        )
     }
     FocusOnce(playFocus, best != null)
     if (tv && showList) FilesDialog(
@@ -361,6 +395,147 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
     ) {
         list(Modifier)
         FocusOnce(listFirst, movieFiles.isNotEmpty() || episodes.isNotEmpty() || (season != null && repo.packs(card.titleId, season ?: -1).isNotEmpty()))
+    }
+}
+
+/** The files of a film, or a season's packs and episodes with theirs: only those that pass [chosen]. */
+private fun LazyListScope.fileRows(
+    type: MediaType, movieFiles: List<Source>, packs: List<Source>, episodes: List<Episode>, names: Map<Int, String>, season: Int?,
+    chosen: Set<SourceFilter>, best: Source?, prefs: PlaybackPrefs, caps: com.trvl.app.catalog.DeviceCaps, first: FocusRequester?, pick: (Source) -> Unit,
+) {
+    if (type == MediaType.MOVIE) {
+        val shown = movieFiles.map(FileFactsStore::apply).filteredBy(chosen)
+        items(shown.size, key = { shown[it].linkId }) { i ->
+            SourceRow(shown[i], best = shown[i].uri == best?.uri, focus = if (i == 0) first else null, onFocused = { LinkPrefetch.request(shown[i].uri, Tokens.PREFETCH_FOCUS_MS) }) { pick(shown[i]) }
+        }
+        return
+    }
+    val shownPacks = packs.map(FileFactsStore::apply).filteredBy(chosen)
+    val shownEpisodes = episodes.map { it to it.sources.map(FileFactsStore::apply).filteredBy(chosen) }.filter { it.second.isNotEmpty() }
+    items(shownPacks.size) { i ->
+        SourceRow(shownPacks[i], false, label = stringResource(R.string.season_n, season ?: 0), focus = if (i == 0) first else null) { pick(shownPacks[i]) }
+    }
+    shownEpisodes.forEachIndexed { index, (episode, sources) ->
+        val ranked = SourcePicker.rank(sources, prefs, caps)
+        item {
+            Text(
+                "E%02d  %s".format(episode.episode, names[episode.episode].orEmpty()), Modifier.padding(top = if (isPhone()) Tokens.s1 else Tokens.s2, bottom = if (isPhone()) Tokens.s1 / 2 else Tokens.s1),
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        items(ranked.size) { i ->
+            val source = ranked[i]
+            SourceRow(source, best = i == 0, focus = if (shownPacks.isEmpty() && index == 0 && i == 0) first else null,
+                onFocused = { LinkPrefetch.request(source.uri, Tokens.PREFETCH_FOCUS_MS) }) { pick(source) }
+        }
+    }
+}
+
+/** What stands above the files in a phone held upright: head, actions, overview and seasons, one item each. */
+private const val PHONE_ITEMS_ABOVE = 4
+
+/**
+ * A phone's title page: upright, one list from the title to the last file, so nothing is squeezed by what stands above it.
+ * On its side, two of them: the title and its actions at the left, the files at the right. Turning it keeps the place.
+ */
+@Composable
+private fun PhoneTitle(overview: String, head: @Composable () -> Unit, actions: @Composable () -> Unit, seasons: @Composable (PaddingValues) -> Unit, rows: LazyListScope.() -> Unit) {
+    val config = LocalConfiguration.current
+    val sideways = config.screenWidthDp >= 600 && config.screenWidthDp > config.screenHeightDp
+    val safe = WindowInsets.safeDrawing.asPaddingValues()
+    val dir = LocalLayoutDirection.current
+    val left = safe.calculateLeftPadding(dir) + Tokens.s2
+    val right = safe.calculateRightPadding(dir) + Tokens.s2
+    val top = safe.calculateTopPadding() + Tokens.s1
+    val bottom = safe.calculateBottomPadding() + Tokens.s2
+    val page = rememberLazyListState()
+    val files = rememberLazyListState()
+    val details = rememberScrollState()
+    var open by remember { mutableStateOf(false) }
+    var was by remember { mutableStateOf(sideways) }
+    if (was != sideways) SideEffect {
+        was = sideways
+        // The seasons are the first item at the side and the last one above the files upright.
+        if (sideways) files.requestScrollToItem((page.firstVisibleItemIndex - PHONE_ITEMS_ABOVE + 1).coerceAtLeast(0))
+        else if (files.canScrollBackward) page.requestScrollToItem(files.firstVisibleItemIndex + PHONE_ITEMS_ABOVE - 1)
+    }
+    val more: @Composable () -> Unit = { Overview(overview, open) { open = !open } }
+    if (sideways) Row(Modifier.fillMaxSize().padding(start = left, end = right), horizontalArrangement = Arrangement.spacedBy(Tokens.s3)) {
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(details).padding(top = top, bottom = bottom), verticalArrangement = Arrangement.spacedBy(Tokens.s2)) {
+            head(); actions(); more()
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxHeight(), files, PaddingValues(top = top + Tokens.s1, bottom = bottom), verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2)) {
+            item { Box(Modifier.pastMargins(0.dp, right)) { seasons(PaddingValues(end = right)) } }
+            rows()
+        }
+    } else LazyColumn(Modifier.fillMaxSize(), page, PaddingValues(start = left, end = right, top = top, bottom = bottom), verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2)) {
+        item { head() }
+        item { Column(Modifier.padding(top = Tokens.s1), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) { more() } }
+        item { Column(Modifier.padding(vertical = Tokens.s1), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) { actions() } }
+        item { Box(Modifier.pastMargins(left, right)) { seasons(PaddingValues(start = left, end = right)) } }
+        rows()
+    }
+    // Scrolled under the clock, not mixed up with it.
+    if ((if (sideways) files else page).canScrollBackward || sideways && details.canScrollBackward) {
+        Box(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().height(safe.calculateTopPadding()).background(Tokens.background.copy(alpha = Tokens.FADE_BAR_ALPHA)))
+            Box(Modifier.padding(top = safe.calculateTopPadding()).fillMaxWidth().height(Tokens.s2).fadeBar())
+        }
+    }
+}
+
+/** A row that scrolls sideways runs to the edges of the screen, past the page's own margins. */
+private fun Modifier.pastMargins(left: Dp, right: Dp) = layout { m, c ->
+    val width = c.maxWidth + (left + right).roundToPx()
+    val p = m.measure(c.copy(minWidth = width, maxWidth = width))
+    layout(c.maxWidth, p.height) { p.place(-left.roundToPx(), 0) }
+}
+
+/** A few lines of the overview and, if there are more, a button that opens the rest. */
+@Composable
+private fun Overview(text: String, open: Boolean, onToggle: () -> Unit) {
+    if (text.isBlank()) return
+    var longer by remember(text) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().then(if (longer) Modifier.clickable(interactionSource = null, indication = null, onClick = onToggle) else Modifier)) {
+        Text(
+            text, color = Tokens.textPrimary, style = MaterialTheme.typography.bodyLarge.overArt(),
+            maxLines = if (open) Int.MAX_VALUE else Tokens.TITLE_OVERVIEW_LINES_PHONE, overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!open) longer = it.hasVisualOverflow },
+        )
+        if (longer) Text(
+            stringResource(if (open) R.string.overview_less else R.string.overview_more), Modifier.padding(vertical = Tokens.s1),
+            color = Tokens.accent2, style = MaterialTheme.typography.labelLarge.overArt(),
+        )
+    }
+}
+
+/** The secondary actions in one row on a phone: an icon over a short name each; the whole name is for screen readers. */
+@Composable
+private fun PhoneActions(repo: CatalogRepository, card: TitleCard, prefs: PlaybackPrefs, nav: Navigator, scope: kotlinx.coroutines.CoroutineScope) {
+    val library = LocalLibrary.current
+    @Suppress("UNUSED_VARIABLE") val rev = library.revision.intValue
+    val listed = library.inMyList(card.type, card.tmdbId)
+    val w = rememberWatchedToggle(repo, card)
+    Row(Modifier.fillMaxWidth()) {
+        PhoneAction(if (listed) Icons.Rounded.Check else Icons.Rounded.Add, R.string.nav_my_list, if (listed) R.string.in_my_list else R.string.add_to_my_list, listed) { library.setInMyList(card, !listed) }
+        PhoneAction(if (w.watched == true) Icons.Rounded.Check else Icons.Rounded.Visibility, R.string.watched, if (w.watched == true) R.string.watched else R.string.mark_watched, w.watched == true, w.toggle)
+        if (card.type == MediaType.SERIES) {
+            PhoneAction(Icons.Rounded.Casino, R.string.nav_random, R.string.random_episode_here, false, rememberRandomEpisode(repo, card, prefs, nav, scope).play)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.PhoneAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, spoken: Int, on: Boolean, onClick: () -> Unit) {
+    val name = stringResource(spoken)
+    val color = if (on) Tokens.accent2 else Tokens.textPrimary
+    Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(Tokens.radius)).clickable(onClickLabel = name, role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = name; role = Role.Button; onClick(name) { onClick(); true } }.padding(vertical = Tokens.s1),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2),
+    ) {
+        Icon(icon, null, Modifier.size(Tokens.pillIconTouch), color)
+        Text(stringResource(label), color = color, style = MaterialTheme.typography.labelMedium.overArt(), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -413,7 +588,9 @@ private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: Fo
         }
     }
     if (!isTv()) {
-        Row(Modifier.fillMaxWidth().focusRow(onClick, focus), verticalAlignment = Alignment.CenterVertically) {
+        val row = if (isPhone()) Modifier.focusCard(onClick, focus, zoom = false).background(Tokens.fileRowBackgroundPhone).heightIn(min = Tokens.fileRowHeightPhone)
+            .padding(start = Tokens.s2, end = if (done) Tokens.s2 else Tokens.s1 / 2, top = Tokens.s1 / 2, bottom = Tokens.s1 / 2) else Modifier.focusRow(onClick, focus)
+        Row(Modifier.fillMaxWidth().then(row), verticalAlignment = Alignment.CenterVertically) {
             SourceLine(s, best, label, scrolling = true, Modifier.weight(1f))
             if (!done) IconButton({ scope.launch { read() } }, enabled = !reading) {
                 when {
@@ -470,7 +647,7 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
         label?.let { Text(it, fontWeight = FontWeight.Bold) }
         // The quality in a column of its own, so every line starts alike; empty when unknown, never a bare "?".
         Text(
-            if (s.quality == Quality.UNKNOWN) "" else qualityLabel(s.quality), Modifier.width(Tokens.fileQualityWidth),
+            if (s.quality == Quality.UNKNOWN) "" else qualityLabel(s.quality), Modifier.widthIn(min = Tokens.fileQualityWidth),
             if (best) Tokens.accent2 else Tokens.textPrimary, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
         )
         if (!s.playable) Tag(stringResource(R.string.file_unplayable), textColor = Tokens.danger)
@@ -507,8 +684,8 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
             Tokens.textPrimary, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
         )
     }
-    if (!isTv() && LocalConfiguration.current.screenWidthDp < 600) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2)) {
+    if (isPhone()) {
+        Column(modifier) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) { picture() }
                 size()
@@ -563,6 +740,7 @@ fun TitleBackdrop(card: TitleCard) {
         AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(backdropSideBrush()))
         Box(Modifier.fillMaxSize().background(backdropBottomBrush()))
+        if (isPhone()) Box(Modifier.fillMaxSize().background(Tokens.background.copy(alpha = Tokens.TITLE_BACKDROP_DIM_PHONE)))
     }
 }
 
@@ -578,12 +756,15 @@ fun nextEpisode(repo: CatalogRepository, req: PlayRequest, prefs: PlaybackPrefs)
 }
 
 
+/** [draw] decides an episode and resolves its link ahead; [play] starts it, drawing first if needed. */
+private class RandomEpisode(val draw: () -> Unit, val play: () -> Unit)
+
 /**
  * "Random episode" of this series. The episode is decided, and its link resolved, as soon as the button gets focus
  * (on touch screens, as the page opens), so pressing it starts playback at once; each time it regains focus it draws again.
  */
 @Composable
-private fun RandomEpisodeButton(repo: CatalogRepository, card: TitleCard, prefs: PlaybackPrefs, nav: Navigator, pick: kotlinx.coroutines.CoroutineScope) {
+private fun rememberRandomEpisode(repo: CatalogRepository, card: TitleCard, prefs: PlaybackPrefs, nav: Navigator, scope: kotlinx.coroutines.CoroutineScope): RandomEpisode {
     val library = LocalLibrary.current
     var drawn by remember(card.titleId) { mutableStateOf<PlayRequest?>(null) }
     suspend fun drawNow(): PlayRequest? {
@@ -592,23 +773,15 @@ private fun RandomEpisodeButton(repo: CatalogRepository, card: TitleCard, prefs:
         req?.let { LinkPrefetch.now(it.uri) }
         return req
     }
-    val tv = isTv()
-    if (!tv) LaunchedEffect(card.titleId) { drawNow() }
-    TvTextButton(
-        {
-            // Plays the drawn episode; if the draw is still running (or found nothing yet), draws first. Always starts playback.
-            pick.launch {
+    if (!isTv()) LaunchedEffect(card.titleId) { drawNow() }
+    return RandomEpisode(
+        draw = { scope.launch { drawNow() } },
+        play = {
+            scope.launch {
                 val req = drawn ?: drawNow() ?: return@launch
                 val next = withContext(Dispatchers.IO) { nextEpisode(repo, req, prefs) }
                 nav.open(Route.Play(req, next = next))
             }
         },
-        Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused && tv) pick.launch { drawNow() } },
-        overArt = true,
-    ) {
-        Icon(Icons.Rounded.Casino, null, Modifier.padding(end = Tokens.s1))
-        // The drawn episode stays a surprise: it is decided and prefetched, never shown.
-        Text(stringResource(R.string.random_episode_here))
-        Spacer(Modifier.weight(1f))
-    }
+    )
 }

@@ -243,6 +243,8 @@
     <string name="random_any">Random</string>
     <string name="random_movie">Random movie</string>
     <string name="random_episode">Random episode of any series</string>
+    <string name="overview_more">More</string>
+    <string name="overview_less">Less</string>
     <string name="random_episode_here">Random episode</string>
     <string name="random_none">Nothing playable turned up; try again.</string>
     <string name="provider_none">No providers yet. Add one below.</string>

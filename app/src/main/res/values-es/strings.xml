@@ -241,6 +241,8 @@
     <string name="random_any">Aleatorio</string>
     <string name="random_movie">Película aleatoria</string>
     <string name="random_episode">Capítulo aleatorio de cualquier serie</string>
+    <string name="overview_more">Ver más</string>
+    <string name="overview_less">Ver menos</string>
     <string name="random_episode_here">Capítulo aleatorio</string>
     <string name="random_none">No ha salido nada reproducible; prueba otra vez.</string>
     <string name="provider_none">Todavía no hay ningún proveedor. Añade uno abajo.</string>

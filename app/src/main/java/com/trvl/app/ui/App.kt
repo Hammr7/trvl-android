@@ -170,18 +170,25 @@ fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogSt
             // The tabs stay composed under pushed screens, hidden and unfocusable, so coming back keeps every
             // scroll position (Replayer measured this as the cheapest way back on the Streamer).
             val onHome = route == Route.Home
+            // Search stays composed under what it opens, and so would its keyboard, over the new screen.
+            val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+            LaunchedEffect(onHome) { if (!onHome) keyboard?.hide() }
             Box(if (onHome) Modifier else Modifier.hidden()) { Tabs(nav, catalog, shown = onHome) }
             when (route) {
                 Route.Home -> Unit
                 is Route.Title -> Box(Modifier.fillMaxSize()) {
+                    // Another title asked for from the TV's home screen starts afresh, not on this one's season.
+                    androidx.compose.runtime.key(route.card.type, route.card.tmdbId) {
                     TitleBackdrop(route.card)
                     // Tablet has no overscan to push it down like TV does, so give it a similar top margin here.
-                    val tablet = !isTv() && LocalConfiguration.current.screenWidthDp >= 600
-                    Box(Modifier.safeDrawingPadding().tvOverscan().padding(top = if (tablet) Tokens.overscanV else 0.dp).padding(horizontal = if (isTv()) 0.dp else Tokens.s2)) { when (val c = catalog.state.value) {
+                    val tablet = !isTv() && !isPhone()
+                    // A phone's page scrolls under the system bars and keeps clear of them itself.
+                    Box(if (isPhone()) Modifier else Modifier.safeDrawingPadding().tvOverscan().padding(top = if (tablet) Tokens.overscanV else 0.dp).padding(horizontal = if (isTv()) 0.dp else Tokens.s2)) { when (val c = catalog.state.value) {
                         is CatalogState.Ready -> TitleScreen(c.repo, route.card, nav, route.files)
                         is CatalogState.Failed -> c.repo?.let { TitleScreen(it, route.card, nav, route.files) } ?: Pending(route.card.title)
                         else -> Pending(route.card.title)
                     } }
+                    }
                 }
                 is Route.Collection -> Box(Modifier.safeDrawingPadding().tvOverscan().padding(horizontal = if (isTv()) 0.dp else Tokens.s2)) { catalog.repo()?.let { CollectionScreen(it, route.name, nav) } ?: NoCatalogYet() }
                 is Route.Play -> {

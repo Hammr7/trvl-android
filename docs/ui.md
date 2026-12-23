@@ -329,15 +329,23 @@ margin. The list fills the screen and takes the bars' heights as content padding
 first: refused, it stays in the field and is not saved; no clear answer, it is saved and the line says so. Nebula has
 no button: Update already asks it.
 
-## Title page on wide screens
+## Title page
 
-Phones: full width, no poster, the whole synopsis (no truncation). Tablets (>= 600 dp, not TV): a text column capped at
+**Phones** (`isPhone()`: shorter side under 600 dp, so also on their side; `PhoneTitle`). Upright, one list from the title to the last
+file: nothing has a scroll of its own, so nothing is squeezed by what stands above it. On its side, two columns that
+scroll apart: title and actions at the left, seasons and files at the right; no poster. Turning it keeps the place, and
+the chosen season is always in sight. The overview shows `TITLE_OVERVIEW_LINES_PHONE` lines and "More"; the secondary actions are one row
+of icons with short names (`PhoneAction`). A file is two lines in `fileRowHeightPhone` (56 dp), filled with `fileRowBackgroundPhone` (the
+rail's 88 %). The text covers the whole backdrop, so all of it is dimmed (`TITLE_BACKDROP_DIM_PHONE`). It runs under the
+system bars, with a dark strip behind the clock once scrolled.
+
+**Wide screens.** Tablets (shorter side >= 600 dp, not TV): a text column capped at
 `Tokens.titleColumnMaxWide` (640 dp, a readable measure) with title, meta, synopsis and buttons, then the files or
 season chips and episodes below it, and the poster at the right as on TV. TV keeps its own two-column design, opens the files
 or episodes in a centred dialog (`FilesDialog`: focus starts on the first file; one line per file, only the audio and subtitles may be cut
 short, and they scroll on the focused file (always on touch screens); once the file is read, each language's flag stands before its own formats; on top, optional filters (`SourceFilter`), only those that would leave some files out. Resting on a file (`PREFETCH_FOCUS_MS`) reads its
 header, once ever, with a band of the accent crossing the line meanwhile (`readingSweep`); after a failure, resting on it again retries; phones and tablets have a button for it instead: `FileFactsStore` keeps the result on the device and it replaces what the catalog says), and the
-4-line synopsis (D-pad, 10-foot). On phones and tablets the details block scrolls once it passes
+4-line synopsis (D-pad, 10-foot). On tablets the details block scrolls once it passes
 `Tokens.TITLE_HERO_MAX_SHARE` (60 %) of the height, so the file list always keeps the rest and Play stays reachable.
 
 **Shadows over the backdrop** (every device; tokens in `Theme.kt`), so the page reads on bright artwork:

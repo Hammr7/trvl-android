@@ -347,7 +347,7 @@ fun Tag(text: String, color: androidx.compose.ui.graphics.Color = Tokens.surface
     Text(
         text,
         color = textColor,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
         modifier = Modifier.background(color, RoundedCornerShape(6.dp)).padding(horizontal = Tokens.s1, vertical = 2.dp),
     )
 }
