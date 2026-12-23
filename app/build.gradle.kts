@@ -103,7 +103,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
-    testOptions.unitTests.isReturnDefaultValues = true
+    testOptions.unitTests {
+        isReturnDefaultValues = true
+        isIncludeAndroidResources = true // ScreensTest draws the real screens
+    }
 
     buildFeatures {
         compose = true
@@ -200,6 +203,11 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    // The empty activity ScreensTest draws in; debug builds only, never in a release.
+    debugImplementation(libs.compose.ui.test.manifest)
     // org.json is part of Android; plain JVM unit tests need it from Maven.
     testImplementation(libs.org.json)
     // Host build of the bundled SQLite (ships macOS/Linux/Windows natives), so the sync is tested on real SQLite.

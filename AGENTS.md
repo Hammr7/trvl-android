@@ -42,7 +42,7 @@ is rewritten, never copied.
   build used only by the generator, and writes `app/src/release/generated/baselineProfiles/` (committed). The nav
   bar is icon-only, so the generator taps tabs by screen fraction: re-check them if the layout changes. Packages
   `androidx.profileinstaller`, so release builds compile the profile on install. Never install those builds on the TV.
-- Tests are JVM unit tests, offline. The catalog tests run on real SQLite (`sqlite-bundled-jvm` ships host natives).
+- Tests are JVM unit tests, offline (Robolectric fetches its Android image from Maven once). `ScreensTest` draws the real screens: `docs/ui.md` (Design system). The catalog tests run on real SQLite (`sqlite-bundled-jvm` ships host natives).
 
 ## Layout (`app/src/main/java/com/trvl/app/`)
 - `net/Http.kt`: **the only HTTP code path** (`httpRequest`/`httpGet`): https only, size caps, timeouts, cancellation by

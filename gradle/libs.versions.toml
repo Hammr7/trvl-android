@@ -15,6 +15,8 @@ nanohttpd = "2.3.1"
 # ZXing core: QR generation for "configure from phone" (docs/remote-config.md), same as Replayer.
 zxing = "3.5.3"
 junit = "4.13.2"
+# Tests only: Android on the Mac, for ScreensTest. 4.18.1 is 2026-11-18, the latest stable (Maven Central, 2026-12-23).
+robolectric = "4.18.1"
 orgJson = "20260814"
 # 3.7.0 (2026-12-08) is too new; 3.6.3 is 2026-09-18.
 coil = "3.6.3"
@@ -83,6 +85,10 @@ bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = 
 nanohttpd = { module = "org.nanohttpd:nanohttpd", version.ref = "nanohttpd" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 junit = { module = "junit:junit", version.ref = "junit" }
+# Tests only; versions from the Compose BOM.
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 org-json = { module = "org.json:json", version.ref = "orgJson" }
 
 [plugins]
