@@ -89,7 +89,7 @@ class Secrets(private val prefs: SharedPreferences) {
     fun tmdbKey(): String? = prefs.getString(TMDB_PREF, null)?.let { runCatching { decrypt(it) }.getOrNull() }
 
     fun setTmdbKey(key: String?) {
-        val k = key?.trim().orEmpty()
+        val k = cleanKey(key)
         prefs.edit { if (k.isEmpty()) remove(TMDB_PREF) else putString(TMDB_PREF, encrypt(k)) }
         tmdbConfigured.value = k.isNotEmpty()
     }
@@ -103,7 +103,7 @@ class Secrets(private val prefs: SharedPreferences) {
 
     /** Saves [key]; null or blank removes it. */
     fun setKey(d: Debrid, key: String?) {
-        val k = key?.trim().orEmpty()
+        val k = cleanKey(key)
         prefs.edit { if (k.isEmpty()) remove(d.pref) else putString(d.pref, encrypt(k)) }
         configured.getValue(d).value = k.isNotEmpty()
     }
@@ -139,3 +139,10 @@ class Secrets(private val prefs: SharedPreferences) {
         const val TMDB_PREF = "tmdb_api_key"
     }
 }
+
+/**
+ * A pasted API key without spaces, line breaks or invisible characters, wherever they are: no service has them in its
+ * keys, and a line break inside can't go in a header, so every request failed before leaving the device.
+ */
+internal fun cleanKey(key: String?): String =
+    key.orEmpty().filterNot { it.isWhitespace() || it.isISOControl() || it.category == CharCategory.FORMAT }
