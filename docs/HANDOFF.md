@@ -12,7 +12,15 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-23)
 
-Last release: 0.6.4 (`v0.6.4`, versionCode 18, 2026-12-23), published and marked Latest, without Trakt. What it added since 0.6.3:
+Last release: 0.6.5 (`v0.6.5`, versionCode 19, 2026-12-23), published and marked Latest, without Trakt. What it added since 0.6.4:
+- keys and logins checked with their services (`data/ServiceCheck.kt`), and pasted keys cleaned; a friend of the user's had
+  one with a line break inside, **not yet confirmed that this fixes it there**
+- phones: new title page (`PhoneTitle`), a layout of their own on their side, player controls in two rows upright. Checked on
+  emulators of 360x640, 360x800, 411x923 and 448x997 dp, **not on a real phone**
+- title logos in the user's order (`LogoKind`), a random episode from a series' card, a question before marking a whole series
+- the device's screen saver starts over a paused film
+
+What 0.6.4 added since 0.6.3:
 - Dolby Vision profile 7 (`docs/dolby-vision.md`): files with extra data per frame no longer crash the converter; the
   HDR10 base plays where Dolby Vision can't, **not yet confirmed on a real screen without it**; the info panel tells
   FEL from MEL and what was changed

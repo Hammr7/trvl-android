@@ -19,8 +19,8 @@ android {
         // Android 7.0: old TV boxes. MPV needs Android 8, so below it ExoPlayer is the only engine (mpvAvailable).
         minSdk = 24
         targetSdk = 37
-        versionCode = 18
-        versionName = "0.6.4"
+        versionCode = 19
+        versionName = "0.6.5"
         // libmpv ships four ABIs (~25 MB each). Release: ARM only (every TV and phone); debug adds x86_64 below.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
