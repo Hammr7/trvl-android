@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Visibility
@@ -19,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -37,6 +39,7 @@ import com.trvl.app.catalog.MediaType
 import com.trvl.app.catalog.TitleCard
 import com.trvl.app.data.movieKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The title card whose long-press menu is open; [App] draws the menu once, over every screen. */
@@ -71,9 +74,9 @@ fun rememberWatchedToggle(repo: CatalogRepository, card: TitleCard): WatchedTogg
     }
 }
 
-/** Long press (touch) or long OK (remote) on a title card: mark watched or not, add to or remove from My List, out of Continue watching. */
+/** Long press (touch) or long OK (remote) on a title card: mark watched or not, add to or remove from My List, play a random episode (series), out of Continue watching. */
 @Composable
-fun CardMenuDialog(repo: CatalogRepository) {
+fun CardMenuDialog(repo: CatalogRepository, nav: Navigator) {
     val card = CardMenu.value ?: return
     val library = LocalLibrary.current
     @Suppress("UNUSED_VARIABLE") val rev = library.revision.intValue
@@ -83,6 +86,11 @@ fun CardMenuDialog(repo: CatalogRepository) {
     val first = remember { FocusRequester() }
     LaunchedEffect(card, w.watched != null) { withFrameNanos { }; runCatching { first.requestFocus() } }
     val close = { CardMenu.value = null }
+    val prefs = LocalPrefs.current.playback()
+    // Closing the menu cancels a draw still running.
+    val scope = rememberCoroutineScope()
+    var drawing by remember(card) { mutableStateOf(false) }
+    var nothing by remember(card) { mutableStateOf(false) }
     // The long OK that opened the menu is still held: its repeats and its release would press the first button.
     // OK is ignored until that key comes up.
     var armed by remember(card) { mutableStateOf(false) }
@@ -109,11 +117,26 @@ fun CardMenuDialog(repo: CatalogRepository) {
                     Text(stringResource(if (listed) R.string.remove_from_my_list else R.string.add_to_my_list))
                     Spacer(Modifier.weight(1f))
                 }
+                if (card.type == MediaType.SERIES) TvTextButton({
+                    if (!drawing) {
+                        drawing = true; nothing = false
+                        scope.launch {
+                            val play = withContext(Dispatchers.IO) { randomPlayOf(repo, library, prefs, card) }
+                            drawing = false
+                            if (play != null) { close(); nav.open(play) } else nothing = true
+                        }
+                    }
+                }, Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Casino, null, Modifier.padding(end = Tokens.s1))
+                    Text(stringResource(R.string.random_episode_here))
+                    Spacer(Modifier.weight(1f))
+                }
                 if (watching) TvTextButton({ library.removeFromWatching(card); close() }, Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.Close, null, Modifier.padding(end = Tokens.s1))
                     Text(stringResource(R.string.remove_from_watching))
                     Spacer(Modifier.weight(1f))
                 }
+                if (nothing) Text(stringResource(R.string.random_none))
             }
         },
         confirmButton = { TvTextButton(close) { Text(stringResource(R.string.cancel)) } },

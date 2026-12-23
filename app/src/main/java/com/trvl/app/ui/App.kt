@@ -206,7 +206,7 @@ fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogSt
                     }
                 }
             }
-            catalog.repo()?.let { CardMenuDialog(it) }
+            catalog.repo()?.let { CardMenuDialog(it, nav) }
             // Never over a video: it waits for the player to close.
             val context = androidx.compose.ui.platform.LocalContext.current
             var closing by remember { mutableStateOf<com.trvl.app.data.Closing?>(null) }

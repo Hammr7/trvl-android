@@ -71,7 +71,8 @@ background. `danger` only for errors and risky settings. Text: `textPrimary`, `t
   when `keyInput()` turns true: `FocusOnce` does, and so does the tabs' safety net, which parks focus on the rail.
 - Title cards have one secondary action set, opened by long press (touch) or long OK (remote): `PosterCard(onLongClick)`
   → `CardMenu`, drawn once by `App` (`ui/CardActions.kt`): mark watched / not watched (a series: every episode with
-  files), add to / remove from My List and, while the title is in Continue watching, remove it from there. The title page has the first two as buttons.
+  files), add to / remove from My List, for a series a random episode, and, while the title is in Continue watching,
+  remove it from there. The title page has all but the last as buttons.
 
 ## Watched and Continue watching
 - Watched = past 90 % of the runtime, or marked by hand. Marking takes the title (a series: all its resume points)
@@ -342,8 +343,10 @@ header, once ever, with a band of the accent crossing the line meanwhile (`readi
   The edge is stepped, not blurred (blur needs API 31), and a black logo gains little from it.
 - The poster is raised by `Tokens.posterElevation`, with its rounded shape.
 
-## Random episode (series page)
+## Random episode (series page and card menu)
 
 A "Random episode" button sits under Add to My List on a series page. The episode is drawn (unwatched first, specials
 left out; never shown, it stays a surprise) and its link resolved the moment the button gets focus, or as the page opens on touch screens, so pressing it
 starts playback at once with next-episode autoplay. Each time the button regains focus it draws again.
+
+A series card's long-press menu has it too (`randomPlayOf`), without opening the page; there it is drawn on the press.

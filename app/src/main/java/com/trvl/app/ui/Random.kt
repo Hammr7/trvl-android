@@ -78,6 +78,16 @@ fun randomEpisodeOf(repo: CatalogRepository, library: Library, prefs: PlaybackPr
     return null
 }
 
+/**
+ * [randomEpisodeOf] ready to play, with the episode that follows it. [card] may come from the library, which keeps no
+ * catalog row id (0): it is looked up again.
+ */
+fun randomPlayOf(repo: CatalogRepository, library: Library, prefs: PlaybackPrefs, card: TitleCard): Route.Play? {
+    val listed = (if (card.titleId != 0L) card else repo.card(card.type, card.tmdbId)) ?: return null
+    val req = randomEpisodeOf(repo, library, prefs, listed) ?: return null
+    return Route.Play(req, next = nextEpisode(repo, req, prefs.copy(original = repo.originalLanguage(listed))))
+}
+
 /** Random: the first button opens a random title of either kind; below, a random film, or an episode that plays at once. */
 @Composable
 fun RandomScreen(repo: CatalogRepository, nav: Navigator) {
