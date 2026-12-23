@@ -54,7 +54,7 @@ internal fun TrackCombos(combos: List<TrackCombo>, onChange: (List<TrackCombo>) 
     Column(verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
         // On the right, like every other control: a remote's Down goes straight past a button on the left.
         SettingRow(stringResource(R.string.combos), stringResource(R.string.combos_help)) {
-            SelectChip(stringResource(if (adding) R.string.cancel else R.string.combo_new), false, { adding = !adding; if (adding) focus = "first" }, target("add"))
+            ActionChip(stringResource(if (adding) R.string.cancel else R.string.combo_new), { adding = !adding; if (adding) focus = "first" }, target("add"))
         }
         if (adding) ComboForm(target("first")) { adding = false; focus = "add"; if (it !in combos) onChange(combos + it) }
         OrderRows(combos, { comboName(it) }, onChange, onRemove = { focus = "add"; onChange(combos - it) })
@@ -87,9 +87,9 @@ internal fun <T : Any> OrderRows(items: List<T>, name: @Composable (T) -> String
                 val label = "${i + 1}. ${name(item)}"
                 val buttons = @Composable {
                     Chips {
-                        if (i > 0) SelectChip("↑", false, { move(i, i - 1) }, target(item to true).semantics { contentDescription = up })
-                        if (i < items.lastIndex) SelectChip("↓", false, { move(i, i + 1) }, target(item to false).semantics { contentDescription = down })
-                        if (onRemove != null) SelectChip(stringResource(R.string.remove), false, { onRemove(item) })
+                        if (i > 0) ActionChip("↑", { move(i, i - 1) }, target(item to true).semantics { contentDescription = up })
+                        if (i < items.lastIndex) ActionChip("↓", { move(i, i + 1) }, target(item to false).semantics { contentDescription = down })
+                        if (onRemove != null) ActionChip(stringResource(R.string.remove), { onRemove(item) })
                     }
                 }
                 // Two arrows fit beside a short name on any phone; with a third button the row decides by its width.

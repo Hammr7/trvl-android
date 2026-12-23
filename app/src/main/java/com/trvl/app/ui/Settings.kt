@@ -359,8 +359,8 @@ private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore, addCatalog: 
                     secrets.setCatalogs(rebornUrl, "", secrets.rebornEnabled, !secrets.nebulaEnabled)
                     catalog.reload()
                 })
-                SelectChip(stringResource(if (busy) R.string.catalog_updating else R.string.catalog_update), false, { if (!busy) catalog.refresh(boot) })
-                SelectChip(stringResource(R.string.remove), false, {
+                ActionChip(stringResource(if (busy) R.string.catalog_updating else R.string.catalog_update), { if (!busy) catalog.refresh(boot) })
+                ActionChip(stringResource(R.string.remove), {
                     if (!busy) {
                         ConfigImporter.remove(prefs)
                         catalog.reload()
@@ -377,10 +377,10 @@ private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore, addCatalog: 
                         catalog.reload()
                     }
                 })
-                SelectChip(stringResource(R.string.service_check), false, {
+                ActionChip(stringResource(R.string.service_check), {
                     rebornCheck.run({ secrets.savedReborn()?.let(ServiceChecks::reborn) ?: ServiceCheck.REFUSED })
                 })
-                SelectChip(stringResource(R.string.remove), false, {
+                ActionChip(stringResource(R.string.remove), {
                     secrets.setCatalogs("", "", false, secrets.nebulaEnabled)
                     catalog.reload()
                     rebornCheck.clear()
@@ -699,7 +699,7 @@ private fun UpdateSection() {
         SettingRow(stringResource(R.string.update_check), message ?: stringResource(R.string.update_check_help)) {
             Chips {
                 SelectChip(stringResource(R.string.update_check_on), prefs.updateCheck, { prefs.updateCheck = !prefs.updateCheck })
-                SelectChip(stringResource(if (checking) R.string.update_checking else R.string.update_check_now), false, {
+                ActionChip(stringResource(if (checking) R.string.update_checking else R.string.update_check_now), {
                     if (!checking) scope.launch {
                         checking = true
                         message = try {

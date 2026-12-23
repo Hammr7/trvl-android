@@ -250,6 +250,10 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
     val heroActions: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier.widthIn(max = Specs.Button.columnWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
             playButton()
+            if (!tv) {
+                TouchActions(repo, card, prefs, nav, scope)
+                return@Column
+            }
             @Suppress("UNUSED_VARIABLE") val rev = library.revision.intValue
             val listed = library.inMyList(card.type, card.tmdbId)
             TvTextButton({ library.setInMyList(card, !listed) }, Modifier.fillMaxWidth(), overArt = true) {
@@ -265,14 +269,14 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
             }
             if (card.type == MediaType.SERIES) {
                 val random = rememberRandomEpisode(repo, card, prefs, nav, scope)
-                TvTextButton(random.play, Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused && tv) random.draw() }, overArt = true) {
+                TvTextButton(random.play, Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) random.draw() }, overArt = true) {
                     Icon(Icons.Rounded.Casino, null, Modifier.padding(end = Tokens.s1))
                     // The drawn episode stays a surprise: it is decided and prefetched, never shown.
                     Text(stringResource(R.string.random_episode_here))
                     Spacer(Modifier.weight(1f))
                 }
             }
-            if (tv) TvTextButton({ showList = true }, Modifier.fillMaxWidth().focusRequester(listAction), overArt = true) {
+            TvTextButton({ showList = true }, Modifier.fillMaxWidth().focusRequester(listAction), overArt = true) {
                 Icon(Icons.Rounded.VideoLibrary, null, Modifier.padding(end = Tokens.s1))
                 Text(if (card.type == MediaType.MOVIE) stringResource(R.string.files_n, movieFiles.size) else stringResource(R.string.episodes))
                 Spacer(Modifier.weight(1f))
@@ -377,7 +381,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
             head = { heroHead(Modifier.fillMaxWidth()) },
             actions = {
                 playButton()
-                PhoneActions(repo, card, prefs, nav, scope)
+                TouchActions(repo, card, prefs, nav, scope)
             },
             seasons = seasons, rows = phoneRows(),
         )
@@ -505,24 +509,24 @@ private fun Overview(text: String, open: Boolean, onToggle: () -> Unit) {
     }
 }
 
-/** The secondary actions in one row on a phone: an icon over a short name each; the whole name is for screen readers. */
+/** The secondary actions in one row on touch screens: an icon over a short name each; the whole name is for screen readers. */
 @Composable
-private fun PhoneActions(repo: CatalogRepository, card: TitleCard, prefs: PlaybackPrefs, nav: Navigator, scope: kotlinx.coroutines.CoroutineScope) {
+private fun TouchActions(repo: CatalogRepository, card: TitleCard, prefs: PlaybackPrefs, nav: Navigator, scope: kotlinx.coroutines.CoroutineScope) {
     val library = LocalLibrary.current
     @Suppress("UNUSED_VARIABLE") val rev = library.revision.intValue
     val listed = library.inMyList(card.type, card.tmdbId)
     val w = rememberWatchedToggle(repo, card)
     Row(Modifier.fillMaxWidth()) {
-        PhoneAction(if (listed) Icons.Rounded.Check else Icons.Rounded.Add, R.string.nav_my_list, if (listed) R.string.in_my_list else R.string.add_to_my_list, listed) { library.setInMyList(card, !listed) }
-        PhoneAction(if (w.watched == true) Icons.Rounded.Check else Icons.Rounded.Visibility, R.string.watched, if (w.watched == true) R.string.watched else R.string.mark_watched, w.watched == true) { w.toggle() }
+        TouchAction(if (listed) Icons.Rounded.Check else Icons.Rounded.Add, R.string.nav_my_list, if (listed) R.string.in_my_list else R.string.add_to_my_list, listed) { library.setInMyList(card, !listed) }
+        TouchAction(if (w.watched == true) Icons.Rounded.Check else Icons.Rounded.Visibility, R.string.watched, if (w.watched == true) R.string.watched else R.string.mark_watched, w.watched == true) { w.toggle() }
         if (card.type == MediaType.SERIES) {
-            PhoneAction(Icons.Rounded.Casino, R.string.nav_random, R.string.random_episode_here, false, rememberRandomEpisode(repo, card, prefs, nav, scope).play)
+            TouchAction(Icons.Rounded.Casino, R.string.nav_random, R.string.random_episode_here, false, rememberRandomEpisode(repo, card, prefs, nav, scope).play)
         }
     }
 }
 
 @Composable
-private fun RowScope.PhoneAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, spoken: Int, on: Boolean, onClick: () -> Unit) {
+private fun RowScope.TouchAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, spoken: Int, on: Boolean, onClick: () -> Unit) {
     val name = stringResource(spoken)
     val color = if (on) Tokens.accent2 else Tokens.textPrimary
     Column(

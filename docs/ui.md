@@ -18,6 +18,8 @@ Three levels, each made only of the one above. **A colour, size, corner or durat
 - Graphite: one solid violet `accent` `#6D5DF6` (white on it 4.62:1) and its light tint `accent2` `#B8B0FA` for text on the
   background (9.9:1). The wordmark is the plain word "trvl" in `accent2`, no gradient. Every theme must reach 4.5:1 in both.
 - Corners: `shapeLabel` 4, `shapeTag` 6, `shapeChip` 8, `shapePanel` 12 (cards, rows, fields), `shapeDialog` 16, `shapePill`.
+- **A pill does something, a square stays chosen:** buttons and `ActionChip` (small, beside other controls) are `shapePill`; `SelectChip` is
+  `shapeChip`. A theme may change both shapes, never make them the same.
 - Windows: a question is an `AskDialog`; a window with its own layout is a `WindowDialog`. No other dialog is built by hand, save
   the phone set-up one (QR).
 

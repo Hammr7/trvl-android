@@ -270,10 +270,19 @@ fun Modifier.focusRing(shape: androidx.compose.ui.graphics.Shape = Tokens.shapeP
 fun SelectChip(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null, overArt: Boolean = false,
+) = SmallControl(label, selected, onClick, modifier, icon, overArt, Tokens.shapeChip)
+
+/** A small button beside other controls (settings rows): it does something, where a [SelectChip] is a choice that stays on. */
+@Composable
+fun ActionChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) = SmallControl(label, false, onClick, modifier, null, false, Tokens.shapePill)
+
+@Composable
+private fun SmallControl(
+    label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector?, overArt: Boolean, shape: androidx.compose.ui.graphics.Shape,
 ) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val shape = Tokens.shapeChip
     val fg = when {
         focused -> Tokens.onFocus
         selected -> Tokens.onAccent
@@ -583,7 +592,7 @@ fun AskDialog(
 ) = androidx.compose.material3.AlertDialog(
     onDismissRequest = onDismiss, confirmButton = confirm, dismissButton = dismiss,
     title = { Text(title, maxLines = titleLines, overflow = TextOverflow.Ellipsis) }, text = text,
-    shape = MaterialTheme.shapes.extraLarge, containerColor = Tokens.surface,
+    shape = Tokens.shapeDialog, containerColor = Tokens.surface,
 )
 
 /** A window over the dimmed page, as big as what it holds up to [size]. Back closes it; a tap outside only with [closesOutside]. */
@@ -599,7 +608,7 @@ fun WindowDialog(
         // A dialog is a window of its own and starts from the system's density, without the TV scale.
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides density) {
             Box(Modifier.fillMaxSize().safeDrawingPadding().tvOverscan().padding(margin), contentAlignment = Alignment.Center) {
-                androidx.compose.material3.Surface(size, Tokens.shapePanel, Tokens.surface, Tokens.textPrimary) {
+                androidx.compose.material3.Surface(size, Tokens.shapeDialog, Tokens.surface, Tokens.textPrimary) {
                     Column(Modifier.padding(Tokens.s3), verticalArrangement = Arrangement.spacedBy(Tokens.s2), content = content)
                 }
             }

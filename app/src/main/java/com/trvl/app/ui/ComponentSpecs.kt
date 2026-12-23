@@ -229,8 +229,8 @@ object Specs {
         /** Two columns from this screen width. */
         const val TWO_COLUMNS_FROM = 600
         val rowGap = 2.dp
-        /** Room above, so the film's title stays readable (two lines of it on a phone held upright). */
-        val clearTop = PerDevice(tv = 24.dp, tablet = 0.dp, phone = 48.dp, sideways = 0.dp)
+        /** Room above, so the film's title stays readable (two lines of it on a phone held upright; on its side the controls need that room). */
+        val clearTop = PerDevice(tv = 24.dp, tablet = 48.dp, phone = 48.dp, sideways = 0.dp)
         /** And below, on a phone: the time, the seek bar and the buttons. */
         val clearBottom = PerDevice(tv = 0.dp, tablet = 0.dp, phone = 176.dp, sideways = 128.dp)
     }
