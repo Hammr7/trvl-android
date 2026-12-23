@@ -10,7 +10,7 @@ This temporary checklist covers the work since 0.1.7.
 - Use the phone and TV emulators for debug and performance builds. Only install production-signed releases on the
   physical Streamer with the user's approval. Never uninstall to resolve a signing mismatch.
 
-## Repository snapshot (2026-12-22)
+## Repository snapshot (2026-12-23)
 
 Last release: 0.6.4 (`v0.6.4`, versionCode 18, 2026-12-23), published and marked Latest, without Trakt. What it added since 0.6.3:
 - Dolby Vision profile 7 (`docs/dolby-vision.md`): files with extra data per frame no longer crash the converter; the
@@ -71,6 +71,7 @@ A production build of it is on the user's TV.
 | Branch | Worktree | State |
 |---|---|---|
 | `main` | `trvl-android` | All finished work, including the player features below |
+| `feat/play-on-tv` | none | Playing on the TV from a phone, paused: only the connection between them, not used by the app yet |
 | `feat/trakt-sync` | `../trvl-android-trakt` | Trakt, paused: committed, tested only against a fake Trakt server (`docs/trakt.md` there) |
 
 The player feature branches and their worktrees were merged and removed.
@@ -158,12 +159,33 @@ press only leaves that mode.
    - 24p without judder, length of the black screen, passthrough audio after the switch
    - the TV's own Dolby Vision badge, HDR10 and HLG; what a receiver reports for Dolby and DTS
    - boost by ear; MPV has no limiter, so 150 % may clip
-6. Playing on the TV from the phone, requested by the user. Researched 2026-12-21, nothing built. Proposal: trvl on the
-   phone tells trvl on the TV what to play (title and `nebula://` id, never a link), over TLS with a pinned certificate
-   and pairing by QR. Every format the TV plays keeps working; trvl must be open on the TV. Not Google Cast: its web
-   player doesn't list MKV, DTS, TrueHD or Dolby Vision profile 7, Cast Connect only works for apps from the Play Store
-   (or registered test devices), and its closed libraries are doubtful in a GPL app.
+6. What comes next is listed in the [README](../README.md#whats-next); what was already found out is under Future work.
 7. Bump, build, tag and push **only when the user asks**.
+
+## Future work: what is already known
+
+The list itself is in the README. Show the user the design and wait for a yes before coding any of it.
+
+- **Audio delay:** agreed as useful for all; not designed yet. Also needed to use another file's audio.
+- **Dolby Digital 5.1 conversion:** optical and many ARC links carry only stereo PCM, so decoded DTS and TrueHD lose
+  their surround there. Still to find out: what can encode AC-3 (the bundled FFmpeg is a decoder build).
+- **Untouched TrueHD / DTS-HD:** needs an IEC 61937 packer (AGENTS.md, Audio route).
+- **Atmos positions:** Omniphony's `liborender` (GPL-3.0) with the harletty decoder bridges takes the compressed track and
+  returns PCM. It compiles for Android arm64 since 2026-12-18 (16 MB); its CPU use on a device is unknown. HDMI carries 8 PCM
+  channels, so the gain is for headphones. Measure it on a phone first.
+- **Network tab:** SMB with `smbj` (Android's own crypto and 4 parallel 1 MB reads: 93-96 Mbps on the Streamer, all its
+  Wi-Fi gave; the library's defaults, 52) and NFS with `libnfs` (97-100 Mbps). Above 100 Mbps not measured: it needs a wired
+  server. Apps can't use ports below 1024, so many NFS servers need `insecure` / "non-privileged ports". One interface
+  (list, read) for every protocol. Order: SMB, TMDB, NFS, external subtitles. Favourites show only in that tab (user's
+  decision). Proposed, not answered: TMDB only on request, and these videos out of Home's Continue watching.
+- **Play on the TV:** branch `feat/play-on-tv`; decisions and what is left in its `docs/play-on-tv.md`.
+- **Google Cast:** its player doesn't list MKV (about 96 % of the catalog's films), DTS or TrueHD; Cast Connect only works for apps from
+  the Play Store or registered test devices, and Google's libraries are closed (doubtful in a GPL app).
+- **More sources:** no service may hold the user's debrid or Usenet credentials (user's decision). TMDB titles only if
+  they can be played (user's decision).
+- **Another file's audio:** Media3 can merge two sources. Same cut: a fixed delay; 25 against 24 fps: resampling; different
+  cuts: no. Both files are downloaded almost whole. Try one film on the Streamer before building anything.
+- **Launch test with a full library** on an emulator, offered after the My List closings: not answered.
 
 ## Known issues
 - MPV can hang on 4K Dolby Vision profile 7 (Streamer, 2026-12-20 and 12-23; reproduced): its core never returns from

@@ -51,8 +51,8 @@ Settings → About turns that off. Versions before 0.4.0 can't do this: install 
 - Films, Series, My List, Search and Random, with filters and sagas.
 - Title pages with artwork, logos, seasons and episodes.
 - Every file of a title with its quality, HDR, size and languages, with filters. Files your device can't play are marked.
-- Long press a card (long OK on a remote) to mark it as watched, add it to My List or take it out of Continue
-  watching.
+- Long press a card (long OK on a remote) to mark it as watched, add it to My List, play a random episode of a series
+  or take it out of Continue watching.
 
 ### Watch
 - From a debrid service, or straight from your own Usenet servers over TLS, with backup servers.
@@ -62,10 +62,12 @@ Settings → About turns that off. Versions before 0.4.0 can't do this: install 
 - Speed 0.25–4×, subtitle delay and style editor, volume boost up to 150 %, and Fit / Zoom / Cinema / Stretch.
 - Styled ASS/SSA subtitles with the file's own fonts, positions and effects, or in your own style.
 - Remote, touch, headset buttons and Google TV's now-playing card all control the player.
-- An info panel with the real stream details: codecs, audio route, decoder, buffer.
+- An info panel with the real stream details: codecs, what was converted and why, audio route, decoder, the speed the
+  file needs and the one you get.
 
 ### Picture and sound
-- HDR and Dolby Vision. Profile 7 files are converted to 8.1 on devices that only decode 8.1.
+- HDR and Dolby Vision. Profile 7 files are converted to 8.1 on devices that only decode 8.1, and play in HDR10 where
+  there is no Dolby Vision.
 - On ExoPlayer, Dolby, Atmos and DTS go untouched to a TV or receiver that supports them, and are decoded otherwise.
 - If a device's own audio decoder gives no sound, trvl switches to its own (FFmpeg). You can also force it, for everything or for one title.
 - On TVs, the screen can match the video. Both options are off by default, and the screen goes black for 1–2 s at each
@@ -148,11 +150,37 @@ Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout,
 [docs/usenet.md](docs/usenet.md), [docs/remote-config.md](docs/remote-config.md),
 [docs/dolby-vision.md](docs/dolby-vision.md) and [docs/title-logos.md](docs/title-logos.md).
 
-## Not there yet
+## What's next
 
-- An audio output setting (automatic, passthrough, PCM or stereo). Today it is always automatic.
-- HDR and Dolby Vision output, and untouched Dolby and DTS, on MPV.
-- Background audio and lock-screen controls on phones: nothing plays in the background today.
+Ideas and plans, roughly in order. None of this is in the app yet, and any of it may change.
+
+**Sound**
+- Audio delay, like the one for subtitles, for soundbars and Bluetooth headphones that lag.
+- Converting to Dolby Digital 5.1, for optical and ARC connections that otherwise only get stereo.
+- Night mode and clearer dialogue when surround is mixed down to stereo.
+- Choosing the audio output (automatic, untouched, PCM or stereo) and your speaker layout by hand. Today it is always
+  automatic.
+- TrueHD and DTS-HD untouched on boxes that need them packed in a special way.
+- An experiment: Atmos in 3D on headphones, with [Omniphony](https://github.com/mgth/Omniphony).
+
+**Your own files**
+- A Network tab for SMB and NFS servers, with favourite folders and TMDB lookup on request.
+- Subtitles in separate files next to the video.
+- Later: FTP, FTPS and SFTP.
+
+**From phone to TV**
+- Play on a TV that runs trvl, even from standby (started, on hold).
+- Google Cast, first for files a Chromecast can play as they are, then with the phone converting the rest.
+
+**Catalog and files**
+- Titles from TMDB that aren't in your catalogs, shown only when there is a file to play.
+- More places to find files, always with your accounts used from your own device and never handed to a third party.
+- Watching one file's video with another file's audio.
+
+**Everything else**
+- Background audio and lock-screen controls on phones.
+- Trakt sync (built, on hold until it can be tested with a real account).
+- On MPV: smooth 4K at 60 fps, HDR output, and Dolby and DTS untouched.
 
 ## License
 
