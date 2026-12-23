@@ -1,5 +1,7 @@
 package com.trvl.app.player
 
+import com.trvl.app.ui.Label
+import com.trvl.app.ui.rememberControl
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.widthIn
@@ -439,7 +441,7 @@ fun PlayerControls(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             formatPosition(shown), style = MaterialTheme.typography.titleLarge,
-                            color = if (scrubTo != null) Tokens.accent2 else Tokens.onVideo,
+                            color = if (scrubTo != null) Tokens.accentText else Tokens.onVideo,
                         )
                         SeekBar(
                             progress = if (duration > 0) shown.toFloat() / duration else 0f,
@@ -551,12 +553,12 @@ private fun SeekBar(
         val track = Modifier.height(Specs.Player.seekTrack).clip(Tokens.shapePill)
         Box(track.fillMaxWidth().background(Tokens.trackOnVideo))
         Box(track.width(maxWidth * buffered.coerceIn(0f, 1f)).background(Tokens.trackLoaded))
-        Box(track.width(maxWidth * p).background(Tokens.accent))
+        Box(track.width(maxWidth * p).background(Tokens.accentFill))
         Box(
             Modifier
                 .offset(x = (maxWidth * p - knob / 2).coerceIn(0.dp, maxWidth - knob))
                 .size(knob)
-                .background(if (focused) Tokens.accent2 else Tokens.onVideo, CircleShape)
+                .background(if (focused) Tokens.accentText else Tokens.onVideo, CircleShape)
                 .then(if (focused) Modifier.border(Specs.Player.knobRing, Tokens.focus, CircleShape) else Modifier),
         )
     }
@@ -591,30 +593,23 @@ private fun ControlButton(
     LaunchedEffect(taps) {
         if (taps > 0) { delay(LABEL_AFTER_TAP_MS); taps = 0 }
     }
-    val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
-    val fg = when {
-        focused -> if (enabled) Tokens.onFocus else Tokens.onFocus.copy(alpha = Tokens.DISABLED)
-        !enabled -> Tokens.onVideo.copy(alpha = Tokens.DISABLED)
-        active -> Tokens.accent2
-        else -> Tokens.onVideo
-    }
+    val control = rememberControl(if (active && enabled) Tokens.accentText else Tokens.onVideo)
+    val focused = control.focused
+    val fg = control.content().let { if (enabled) it else it.copy(alpha = Tokens.DISABLED) }
     Box {
         Box(
             modifier
                 .then(if (text == null) Modifier.size(if (large) Specs.Player.bigButton else Specs.Player.button) else Modifier.height(Specs.Player.button))
-                .clip(Tokens.shapePill)
-                .background(if (focused) Tokens.focus else Color.Transparent)
-                .clickable(interactionSource = source, indication = null, enabled = enabled || showLabel) {
+                .then(control.pressable(Tokens.shapePill, enabled || showLabel) {
                     if (showLabel) taps++
                     if (enabled) onClick()
-                }
+                })
                 .then(if (enabled) Modifier else Modifier.semantics { disabled() })
                 .then(if (text != null) Modifier.padding(horizontal = Tokens.s2) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             if (icon != null) Icon(icon, description, tint = fg, modifier = Modifier.size(if (large) Specs.Player.bigIcon else Specs.Player.icon))
-            if (text != null) Text(text, color = fg, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            if (text != null) Label(text, fg, MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
         }
         if (showLabel && description != null && (focused || taps > 0)) Text(
             description, color = Tokens.onVideo, style = MaterialTheme.typography.labelLarge, maxLines = 1,
@@ -712,21 +707,17 @@ private fun TrackMenu(
             ) { onSoftware(!software) }
             if (delay != null) DelayRow(delay, onDelay)
             if (extra != null) {
-                val source = remember { MutableInteractionSource() }
-                val focused by source.collectIsFocusedAsState()
+                val control = rememberControl(line = Tokens.outline)
                 Row(
                     Modifier
                         .padding(top = Tokens.s1)
                         .fillMaxWidth()
-                        .clip(Tokens.shapePanel)
-                        .background(if (focused) Tokens.focus else Color.Transparent)
-                        .border(Tokens.hairline, if (focused) Color.Transparent else Tokens.outline, Tokens.shapePanel)
-                        .clickable(interactionSource = source, indication = null, onClick = extra.second)
+                        .then(control.pressable(Tokens.shapePanel, onClick = extra.second))
                         .padding(horizontal = Tokens.s2, vertical = Tokens.sMid),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(extra.first, color = if (focused) Tokens.onFocus else Tokens.textPrimary, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = if (focused) Tokens.onFocus else Tokens.textSecondary, modifier = Modifier.size(Specs.Player.sheetIcon))
+                    Text(extra.first, color = control.content(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = control.content(Tokens.textSecondary), modifier = Modifier.size(Specs.Player.sheetIcon))
                 }
             }
         }
@@ -736,22 +727,19 @@ private fun TrackMenu(
 /** One row of a side sheet: on or off, with a line under its name. */
 @Composable
 private fun CheckRow(label: String, note: String?, checked: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
+    val control = rememberControl(if (enabled) Tokens.textPrimary else Tokens.textSecondary, Tokens.surfaceHigh)
     Row(
         modifier
             .fillMaxWidth()
-            .clip(Tokens.shapePanel)
-            .background(if (focused) Tokens.focus else Tokens.surfaceHigh)
-            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
+            .then(control.pressable(Tokens.shapePanel, enabled, onClick))
             .padding(horizontal = Tokens.s2, vertical = Tokens.sMid),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, color = if (focused) Tokens.onFocus else if (enabled) Tokens.textPrimary else Tokens.textSecondary, style = MaterialTheme.typography.titleSmall)
-            note?.let { Text(it, color = if (focused) Tokens.onFocus else Tokens.textSecondary, style = MaterialTheme.typography.bodySmall) }
+            Text(label, color = control.content(), style = MaterialTheme.typography.titleSmall)
+            note?.let { Text(it, color = control.content(Tokens.textSecondary), style = MaterialTheme.typography.bodySmall) }
         }
-        if (checked) Icon(Icons.Rounded.Check, null, tint = if (focused) Tokens.onFocus else Tokens.accent2, modifier = Modifier.size(Specs.Player.sheetIcon))
+        if (checked) Icon(Icons.Rounded.Check, null, tint = control.content(Tokens.accentText), modifier = Modifier.size(Specs.Player.sheetIcon))
     }
 }
 
@@ -761,7 +749,7 @@ private fun DelayRow(delayMs: Int, onChange: (Int) -> Unit) {
     Column(Modifier.padding(top = Tokens.s1).fillMaxWidth().clip(Tokens.shapePanel).background(Tokens.surfaceHigh).padding(Tokens.s2)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.subtitle_delay), color = Tokens.textPrimary, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Text(formatSubtitleDelay(delayMs), color = if (delayMs == 0) Tokens.textSecondary else Tokens.accent2, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(formatSubtitleDelay(delayMs), color = if (delayMs == 0) Tokens.textSecondary else Tokens.accentText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
         // Reset goes under them where a theme leaves no room for it, instead of breaking its word.
         androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = Tokens.s1), horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {

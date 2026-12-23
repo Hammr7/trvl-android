@@ -14,9 +14,9 @@ object RemotePage {
         <title>trvl</title>
         <style>
           /* The app's theme: the values come with the settings (PageTheme.kt); these are the default one's. */
-          :root { --bg: #0b0c0e; --surface: #17191c; --field: #22252a; --line: #30343a; --text: #ffffff; --accent: #6d5df6; --on-accent: #ffffff;
-                  --accent2: #b8b0fa; --error: #ff5c5c; --ok: #7ee787; --scheme: dark; --r-card: 12px; --r-field: 8px; --r-button: 999px; --font: system-ui, sans-serif;
-                  --soft: color-mix(in srgb, var(--text) 70%, transparent); color-scheme: var(--scheme); accent-color: var(--accent); }
+          :root { --bg: #0b0c0e; --surface: #17191c; --field: #22252a; --line: #30343a; --text: #ffffff; --accent-fill: #6d5df6; --on-accent: #ffffff;
+                  --accent-text: #b8b0fa; --error: #ff5c5c; --ok: #7ee787; --scheme: dark; --r-card: 12px; --r-field: 8px; --r-button: 999px; --font: system-ui, sans-serif;
+                  --soft: color-mix(in srgb, var(--text) 70%, transparent); color-scheme: var(--scheme); accent-color: var(--accent-fill); }
           body { font-family: var(--font); background: var(--bg); color: var(--text); margin: 0; padding: 24px 16px 64px; }
           h1 { font-size: 20px; margin: 0 0 4px; }
           h2 { font-size: 15px; margin: 24px 0 8px; color: var(--soft); text-transform: uppercase; letter-spacing: .04em; }
@@ -24,13 +24,13 @@ object RemotePage {
           label { display: block; font-size: 13px; margin: 10px 0 4px; }
           input { font-family: inherit; width: 100%; box-sizing: border-box; background: var(--field); border: 1px solid var(--line); color: var(--text);
                   border-radius: var(--r-field); padding: 10px 12px; font-size: 15px; }
-          button { background: var(--accent); color: var(--on-accent); font-family: inherit; border: none; border-radius: var(--r-button); padding: 10px 16px;
+          button { background: var(--accent-fill); color: var(--on-accent); font-family: inherit; border: none; border-radius: var(--r-button); padding: 10px 16px;
                    font-size: 15px; margin-top: 12px; }
           button.secondary { background: transparent; border: 1px solid var(--line); color: var(--text); margin-left: 8px; }
           .order { display: flex; align-items: center; margin-bottom: 8px; font-size: 15px; }
           .order span { flex: 1; }
           .order button { margin-top: 0; }
-          button.back { background: transparent; color: var(--accent2); padding: 8px 0; margin: 8px 0; }
+          button.back { background: transparent; color: var(--accent-text); padding: 8px 0; margin: 8px 0; }
           .list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; margin-top: 16px; }
           button.row { display: flex; justify-content: space-between; width: 100%; background: transparent; color: var(--text);
                        border-radius: 0; padding: 16px; margin: 0; font-size: 16px; text-align: left; }

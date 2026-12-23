@@ -114,7 +114,7 @@ fun RandomScreen(repo: CatalogRepository, nav: Navigator) {
             }
             TvOutlinedButton({ run { pick(repo, library, MediaType.MOVIE)?.let { Route.Title(it) } } }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.random_movie)) }
             TvOutlinedButton({ run { pickEpisode(repo, library, prefs)?.let { Route.Play(it, next = nextEpisode(repo, it, prefs.copy(original = repo.originalLanguage(it.card)))) } } }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.random_episode)) }
-            if (busy) CircularProgressIndicator(color = Tokens.accent)
+            if (busy) CircularProgressIndicator(color = Tokens.accentFill)
             if (failed) Text(stringResource(R.string.random_none), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         }
     }

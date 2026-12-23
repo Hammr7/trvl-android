@@ -70,7 +70,7 @@ fun UpdateDialog(updates: AppUpdates, release: AppRelease) {
             error?.let { Text(stringResource(R.string.update_failed, it), color = Tokens.danger) }
             if (job != null) {
                 Text(stringResource(if (progress < 1f) R.string.update_downloading else R.string.update_installing))
-                LinearProgressIndicator({ progress }, Modifier.fillMaxWidth(), color = Tokens.accent, trackColor = Tokens.surfaceHigh)
+                LinearProgressIndicator({ progress }, Modifier.fillMaxWidth(), color = Tokens.accentFill, trackColor = Tokens.surfaceHigh)
             }
             val first = remember(job != null) { FocusRequester() }
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {

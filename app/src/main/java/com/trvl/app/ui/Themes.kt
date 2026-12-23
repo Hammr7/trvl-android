@@ -29,17 +29,18 @@ class Palette(
     /** Floating bars and panels: used translucent, over artwork. */
     val panel: Color,
     val outline: Color,
-    /** Selection and primary actions, and what is written on it. */
-    val accent: Color,
+    /** Behind what is chosen and the main action, never text; and what is written on it. */
+    val accentFill: Color,
     val onAccent: Color,
-    /** The accent as text on the background. */
-    val accent2: Color,
+    /** The accent as text, or an icon, on any background of the theme. */
+    val accentText: Color,
     /** Text; secondary and muted text are the same colour, fainter. */
     val text: Color,
     val danger: Color,
-    /** The remote's focus: a ring around cards, the fill of buttons and chips; and what is written on that fill. Never mistaken for [accent]. */
+    /** The remote's focus: a ring around cards, the fill of buttons and chips; and what is written on that fill. Never mistaken for [accentFill]. */
     val focus: Color,
     val onFocus: Color,
+    val success: Color = Color(0xFF7EE787),
 )
 
 /** A theme's corners, smallest first. [pill] is the shape of what does something, [s] of what is chosen: never the same. */
@@ -89,7 +90,7 @@ class AppTheme(
     val zoom: Boolean = true,
     val layout: Arrangements = Arrangements(),
 ) {
-    val screenGlow = Brush.radialGradient(listOf(palette.accent.copy(alpha = glow), Color.Transparent), center = Offset(0f, 0f), radius = 1600f)
+    val screenGlow = Brush.radialGradient(listOf(palette.accentFill.copy(alpha = glow), Color.Transparent), center = Offset(0f, 0f), radius = 1600f)
 
     /** The same theme for the player. */
     val overFilm: AppTheme by lazy { if (film == null) this else AppTheme(id, label, film, corners, font, false, null, glow, density, outlined, zoom, layout) }
@@ -99,7 +100,7 @@ private val SoftCorners = Corners(xs = 4.dp, tag = 6.dp, s = 8.dp, m = 12.dp, l 
 
 private val GraphitePalette = Palette(
     background = Color(0xFF0B0C0E), surface = Color(0xFF17191C), surfaceHigh = Color(0xFF22252A), panel = Color(0xFF1A1C20), outline = Color(0xFF30343A),
-    accent = Color(0xFF6D5DF6), onAccent = Color.White, accent2 = Color(0xFFB8B0FA), text = Color.White, danger = Color(0xFFFF5C5C),
+    accentFill = Color(0xFF6D5DF6), onAccent = Color.White, accentText = Color(0xFFB8B0FA), text = Color.White, danger = Color(0xFFFF5C5C),
     focus = Color.White, onFocus = Color.Black,
 )
 
@@ -114,7 +115,7 @@ val Themes = listOf(
         "oled", R.string.theme_oled, glow = 0f,
         palette = Palette(
             background = Color.Black, surface = Color(0xFF0E0E11), surfaceHigh = Color(0xFF1B1C21), panel = Color(0xFF111215), outline = Color(0xFF2C2E34),
-            accent = Color(0xFF6D5DF6), onAccent = Color.White, accent2 = Color(0xFFB8B0FA), text = Color.White, danger = Color(0xFFFF5C5C),
+            accentFill = Color(0xFF6D5DF6), onAccent = Color.White, accentText = Color(0xFFB8B0FA), text = Color.White, danger = Color(0xFFFF5C5C),
             focus = Color.White, onFocus = Color.Black,
         ),
     ),
@@ -122,7 +123,7 @@ val Themes = listOf(
         "midnight", R.string.theme_midnight, glow = 0.16f,
         palette = Palette(
             background = Color(0xFF0A1020), surface = Color(0xFF131B30), surfaceHigh = Color(0xFF1D2843), panel = Color(0xFF162038), outline = Color(0xFF2E3B5B),
-            accent = Color(0xFF2F6BEB), onAccent = Color.White, accent2 = Color(0xFFA9C4FF), text = Color.White, danger = Color(0xFFFF6B6B),
+            accentFill = Color(0xFF2F6BEB), onAccent = Color.White, accentText = Color(0xFFA9C4FF), text = Color.White, danger = Color(0xFFFF6B6B),
             focus = Color.White, onFocus = Color(0xFF0A1020),
         ),
     ),
@@ -130,7 +131,7 @@ val Themes = listOf(
         "forest", R.string.theme_forest, glow = 0.16f,
         palette = Palette(
             background = Color(0xFF0A120E), surface = Color(0xFF13201A), surfaceHigh = Color(0xFF1D2F26), panel = Color(0xFF162519), outline = Color(0xFF2F473A),
-            accent = Color(0xFF1B7F4B), onAccent = Color.White, accent2 = Color(0xFF8FE0B4), text = Color.White, danger = Color(0xFFFF6B6B),
+            accentFill = Color(0xFF1B7F4B), onAccent = Color.White, accentText = Color(0xFF8FE0B4), text = Color.White, danger = Color(0xFFFF6B6B),
             focus = Color.White, onFocus = Color(0xFF0A120E),
         ),
     ),
@@ -138,7 +139,7 @@ val Themes = listOf(
         "amber", R.string.theme_amber, glow = 0.14f,
         palette = Palette(
             background = Color(0xFF120E08), surface = Color(0xFF1F1910), surfaceHigh = Color(0xFF2E2618), panel = Color(0xFF241D12), outline = Color(0xFF4A3D27),
-            accent = Color(0xFFC97F12), onAccent = Color.Black, accent2 = Color(0xFFFFD08A), text = Color(0xFFFFF8EC), danger = Color(0xFFFF6B6B),
+            accentFill = Color(0xFFC97F12), onAccent = Color.Black, accentText = Color(0xFFFFD08A), text = Color(0xFFFFF8EC), danger = Color(0xFFFF6B6B),
             focus = Color(0xFFFFF8EC), onFocus = Color.Black,
         ),
     ),
@@ -149,7 +150,7 @@ val Themes = listOf(
         layout = Arrangements(menu = MenuPlace.TOP, featured = false),
         palette = Palette(
             background = Color.Black, surface = Color(0xFF060D08), surfaceHigh = Color(0xFF0D1C12), panel = Color(0xFF050A06), outline = Color(0xFF1F7A3D),
-            accent = Color(0xFF14602F), onAccent = Color(0xFFE8FFE9), accent2 = Color(0xFF4ADE80), text = Color(0xFFC8FACC), danger = Color(0xFFFF6B6B),
+            accentFill = Color(0xFF14602F), onAccent = Color(0xFFE8FFE9), accentText = Color(0xFF4ADE80), text = Color(0xFFC8FACC), danger = Color(0xFFFF6B6B),
             focus = Color(0xFF4ADE80), onFocus = Color.Black,
         ),
     ),
@@ -157,8 +158,8 @@ val Themes = listOf(
         "light", R.string.theme_light, light = true, film = GraphitePalette, glow = 0.08f,
         palette = Palette(
             background = Color(0xFFF5F5F7), surface = Color.White, surfaceHigh = Color(0xFFE7E8EC), panel = Color.White, outline = Color(0xFFC3C6CE),
-            accent = Color(0xFF6D5DF6), onAccent = Color.White, accent2 = Color(0xFF4A38CC), text = Color(0xFF15171B), danger = Color(0xFFC4262E),
-            focus = Color(0xFF15171B), onFocus = Color.White,
+            accentFill = Color(0xFF6D5DF6), onAccent = Color.White, accentText = Color(0xFF4A38CC), text = Color(0xFF15171B), danger = Color(0xFFC4262E),
+            focus = Color(0xFF15171B), onFocus = Color.White, success = Color(0xFF116329),
         ),
     ),
     // Round, roomy and without lines; posters speak for themselves.
@@ -168,7 +169,7 @@ val Themes = listOf(
         layout = Arrangements(captions = false, posterScale = 1.15f),
         palette = Palette(
             background = Color(0xFF1B0F1E), surface = Color(0xFF2B1A30), surfaceHigh = Color(0xFF3D2644), panel = Color(0xFF33203A), outline = Color(0xFF4A2F52),
-            accent = Color(0xFFC72C74), onAccent = Color.White, accent2 = Color(0xFFFFA9D0), text = Color.White, danger = Color(0xFFFF7B7B),
+            accentFill = Color(0xFFC72C74), onAccent = Color.White, accentText = Color(0xFFFFA9D0), text = Color.White, danger = Color(0xFFFF7B7B),
             focus = Color.White, onFocus = Color(0xFF1B0F1E),
         ),
     ),
@@ -179,7 +180,7 @@ val Themes = listOf(
         layout = Arrangements(menu = MenuPlace.TOP, captions = false, posterScale = 1.25f),
         palette = Palette(
             background = Color(0xFF050403), surface = Color(0xFF14110C), surfaceHigh = Color(0xFF241E15), panel = Color(0xFF17130D), outline = Color(0xFF4A3D27),
-            accent = Color(0xFFA67C1A), onAccent = Color.Black, accent2 = Color(0xFFF0D78A), text = Color(0xFFFFF9EA), danger = Color(0xFFFF6B6B),
+            accentFill = Color(0xFFA67C1A), onAccent = Color.Black, accentText = Color(0xFFF0D78A), text = Color(0xFFFFF9EA), danger = Color(0xFFFF6B6B),
             focus = Color(0xFFFFF9EA), onFocus = Color.Black,
         ),
     ),

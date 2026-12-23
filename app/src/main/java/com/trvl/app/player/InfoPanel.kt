@@ -1,5 +1,8 @@
 package com.trvl.app.player
 
+import com.trvl.app.ui.Label
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import android.content.Context
 import androidx.annotation.OptIn
 import android.hardware.display.DisplayManager
@@ -117,7 +120,7 @@ internal fun InfoFrame(sections: List<InfoSection>, modifier: Modifier) {
         .padding(Tokens.s3)
     // A phone held upright has no room for two columns: one column.
     if (config.screenWidthDp < Specs.InfoPanel.TWO_COLUMNS_FROM) {
-        Column(panel, verticalArrangement = Arrangement.spacedBy(Tokens.s2)) { sections.forEach { Section(it, labelWidth = Specs.InfoPanel.labelsNarrow) } }
+        Column(panel, verticalArrangement = Arrangement.spacedBy(Tokens.s2)) { sections.forEach { Section(it) } }
         return
     }
     Row(panel, horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) {
@@ -128,16 +131,18 @@ internal fun InfoFrame(sections: List<InfoSection>, modifier: Modifier) {
 }
 
 @Composable
-private fun Section(s: InfoSection, labelWidth: androidx.compose.ui.unit.Dp = Specs.InfoPanel.labels) {
-    // Wider with a bigger system font, or the longest labels break.
-    val labels = labelWidth * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+private fun Section(s: InfoSection) {
+    val style = MaterialTheme.typography.bodySmall
+    val measurer = rememberTextMeasurer()
+    // As wide as the longest one, whatever the typeface and the system's font size.
+    val labels = with(LocalDensity.current) { (s.rows.maxOfOrNull { measurer.measure(it.first, style).size.width } ?: 0).toDp() } + Specs.InfoPanel.labelGap
     Column(verticalArrangement = Arrangement.spacedBy(Specs.InfoPanel.rowGap)) {
-        Text(s.title.uppercase(), color = Tokens.accent2, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(s.title.uppercase(), color = Tokens.accentText, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         s.rows.forEach { (label, value) ->
             // The label column is fixed, so a long value wraps inside its own column, never under the label.
             Row {
-                Text(label, color = Tokens.onVideoSoft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(labels))
-                Text(value, color = Tokens.onVideo, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Label(label, Tokens.onVideoSoft, style, Modifier.width(labels))
+                Text(value, color = Tokens.onVideo, style = style, modifier = Modifier.weight(1f))
             }
         }
     }

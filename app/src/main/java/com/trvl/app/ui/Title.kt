@@ -3,7 +3,6 @@ package com.trvl.app.ui
 import com.trvl.app.catalog.byLanguage
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.focus.onFocusChanged
 import com.trvl.app.data.LinkPrefetch
 import com.trvl.app.data.Playback
@@ -506,7 +505,7 @@ private fun Overview(text: String, open: Boolean, onToggle: () -> Unit) {
         )
         if (longer) Text(
             stringResource(if (open) R.string.overview_less else R.string.overview_more), Modifier.padding(vertical = Tokens.s1),
-            color = Tokens.accent2, style = MaterialTheme.typography.labelLarge.overArt(),
+            color = Tokens.accentText, style = MaterialTheme.typography.labelLarge.overArt(),
         )
     }
 }
@@ -530,7 +529,7 @@ private fun TouchActions(repo: CatalogRepository, card: TitleCard, prefs: Playba
 @Composable
 private fun RowScope.TouchAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, spoken: Int, on: Boolean, onClick: () -> Unit) {
     val name = stringResource(spoken)
-    val color = if (on) Tokens.accent2 else Tokens.textPrimary
+    val color = if (on) Tokens.accentText else Tokens.textPrimary
     Column(
         Modifier.weight(1f).clip(Tokens.shapePanel).clickable(onClickLabel = name, role = Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = name; role = Role.Button; onClick(name) { onClick(); true } }.padding(vertical = Tokens.s1),
@@ -623,7 +622,7 @@ private fun Modifier.readingSweep(): Modifier {
     return drawBehind {
         val band = size.width * Specs.FileRow.READING_BAND
         val x = at.value * (size.width + band) - band
-        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Tokens.accent.copy(alpha = Specs.FileRow.READING_ALPHA), Color.Transparent), startX = x, endX = x + band))
+        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Tokens.accentFill.copy(alpha = Specs.FileRow.READING_ALPHA), Color.Transparent), startX = x, endX = x + band))
     }
 }
 
@@ -633,7 +632,7 @@ private fun Modifier.readingSweep(): Modifier {
  */
 @Composable
 private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Boolean, modifier: Modifier) {
-    val gap = Arrangement.spacedBy(minOf(Tokens.s1, Specs.Tag.gap))
+    val gap = Arrangement.spacedBy(Specs.Tag.gap)
     val picture: @Composable () -> Unit = {
         label?.let { Text(it, fontWeight = FontWeight.Bold) }
         // On wide screens the quality has a column of its own, so every line starts alike; empty when unknown, never a bare
@@ -641,7 +640,7 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
         val phone = isPhone()
         if (!phone || s.quality != Quality.UNKNOWN) Text(
             if (s.quality == Quality.UNKNOWN) "" else qualityLabel(s.quality), if (phone) Modifier else Modifier.widthIn(min = Specs.FileRow.qualityWidth),
-            if (best) Tokens.accent2 else Tokens.textPrimary, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+            if (best) Tokens.accentText else Tokens.textPrimary, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
         )
         if (!s.playable) Tag(stringResource(R.string.file_unplayable), textColor = Tokens.danger)
         if (s.hdr) Tag(s.hdrFormat ?: "HDR", textColor = Tokens.textPrimary)
@@ -650,7 +649,7 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
     }
     // The one part that may be cut short: the size always stays whole.
     val audio: @Composable (Modifier) -> Unit = { m ->
-        val cut = if (scrolling) Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+        val cut = if (scrolling) Modifier.scrollIfCut()
             else Modifier.clipToBounds().wrapContentWidth(Alignment.Start, unbounded = true)
         val text: @Composable (String) -> Unit = {
             Text(it, color = Tokens.textSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false)
@@ -681,7 +680,7 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
         Column(modifier) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
                 // Scrolls only when it doesn't fit, like the audio under it.
-                Row(Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) { picture() }
+                Row(Modifier.weight(1f).scrollIfCut(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) { picture() }
                 size()
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
@@ -721,21 +720,6 @@ private fun qualityLabel(q: Quality) = when (q) {
     Quality.HD -> "720p"
     Quality.SD -> "SD"
     Quality.UNKNOWN -> "?"
-}
-
-/**
- * The title's backdrop, full screen and in colour, fading into the page on the left (under the text) and
- * at the bottom (under the files). Drawn outside the overscan padding so it reaches the edges.
- */
-@Composable
-fun TitleBackdrop(card: TitleCard) {
-    val url = TmdbImages.backdrop(card.backdropPath) ?: return
-    Box(Modifier.fillMaxSize()) {
-        AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(backdropSideBrush()))
-        Box(Modifier.fillMaxSize().background(backdropBottomBrush()))
-        if (isPhone()) Box(Modifier.fillMaxSize().background(Tokens.background.copy(alpha = Specs.TitlePage.BACKDROP_DIM_PHONE)))
-    }
 }
 
 /** The episode after [req] that has files (this season, then the next), with its best file; null after the last. */

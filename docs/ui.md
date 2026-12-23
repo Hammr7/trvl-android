@@ -20,15 +20,25 @@ Three levels, each made only of the one above. **A colour, size, corner or durat
   posters, poster size. They are for wide screens, except names and poster size: a phone always has its tabs at the bottom, where
   the thumb reaches.
 - A `light` theme: films stay dark (`AppTheme.overFilm`, while the player is on screen); titles are written instead of using their
-  logos, which are mostly white; artwork gets a much stronger wash behind the text; the phone's system bars get dark icons.
+  logos, which are mostly white; the phone's system bars get dark icons.
 - Settings → Interface shows every theme as a sample of itself; it changes at once, with the focus where it was. The phone page
   takes the same colours, corners and typeface (`remote/PageTheme.kt`).
 - Material's own components take the theme through `TrvlTheme` (colour scheme and shapes).
-- Graphite: one solid violet `accent` `#6D5DF6` (white on it 4.62:1) and its light tint `accent2` `#B8B0FA` for text on the
-  background (9.9:1). The wordmark is the plain word "trvl" in `accent2`, no gradient. Every theme must reach 4.5:1 in both.
+- Graphite: one solid violet `accentFill` `#6D5DF6` (white on it 4.62:1) and its light tint `accentText` `#B8B0FA` for text on the
+  background (9.9:1). The wordmark is the plain word "trvl" in `accentText`, no gradient. Every theme must reach 4.5:1 in both.
 - Corners: `shapeLabel` 4, `shapeTag` 6, `shapeChip` 8, `shapePanel` 12 (cards, rows, fields), `shapeDialog` 16, `shapePill`.
 - **A pill does something, a square stays chosen:** buttons and `ActionChip` (small, beside other controls) are `shapePill`; `SelectChip` is
   `shapeChip`. A theme may change both shapes, never make them the same.
+- **Each thing is drawn in one place**, and `ThemesTest` refuses a second one:
+  - `Control` (`ui/Control.kt`): everything pressed that isn't a card, at rest, chosen and focused (buttons, chips, menu, player).
+  - `Backdrop` (`ui/Backdrop.kt`): artwork behind text. It measures the picture and adds only the wash that secondary text needs
+    to reach 4.5:1 on nineteen in twenty of its pixels; a picture that is dark enough (light, under a light theme) is left alone.
+  - `Label` (and `Tag`): a word or two, one line, never split. A row that may not fit gets `Modifier.scrollIfCut()`.
+- **`ScreensTest` walks the real app** in every theme, as TV, tablet, phone and phone on its side, on the Mac: it fails on cut, split
+  or half hidden text, and on the remote's focus lost, out of sight or not where it should be. It does not cover the player,
+  dialogs other than the files, or how things look. A new screen is added to its walk.
+- **What a screen shows is set from the main thread**, after reading off it (`x = withContext(Dispatchers.IO) { … }`, never the
+  assignment inside): a list that changes while it is being measured closes the app.
 - Windows: a question is an `AskDialog`; a window with its own layout is a `WindowDialog`. No other dialog is built by hand, save
   the phone set-up one (QR).
 
@@ -86,8 +96,8 @@ unwatched episodes preferred. Code: `ui/Random.kt`.
 - The resolving screen, the resume dialog, the playback errors and the player before its first frame show the title's backdrop, never black. An error over it sits in a `surface` box (`ErrorView(boxed = true)`), never straight on the art.
 
 ## Colour
-`background` < `surface` < `surfaceHigh`. `accent`: selection and primary actions. `accent2`: text on the dark
-background. `danger` only for errors and risky settings. Text: `textPrimary`, `textSecondary` (70 %), `textMuted` (50 %).
+`background` < `surface` < `surfaceHigh`. `accentFill`: behind what is selected and primary actions, never text.
+`accentText`: the accent as text or an icon. `success`: something worked. `danger` only for errors and risky settings. Text: `textPrimary`, `textSecondary` (70 %), `textMuted` (50 %).
 
 ## Focus (D-pad)
 - Everything is reachable with the arrow keys. Cards and rows use `Modifier.focusCard` / `focusRow` (white ring, slight

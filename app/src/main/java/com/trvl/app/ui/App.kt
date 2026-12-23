@@ -11,18 +11,11 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Casino
@@ -63,12 +55,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -77,17 +67,13 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.trvl.app.R
 import com.trvl.app.catalog.CatalogRepository
-import com.trvl.app.catalog.CollectionInfo
 import com.trvl.app.catalog.MediaType
 import com.trvl.app.catalog.TitleCard
 import com.trvl.app.data.CatalogState
@@ -477,24 +463,18 @@ private fun NavRail(
 
 @Composable
 private fun RailItem(label: String, icon: ImageVector, selected: Boolean, modifier: Modifier, onRest: () -> Unit, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
+    val control = rememberControl(if (selected) Tokens.textPrimary else Tokens.textSecondary, if (selected) Tokens.surfaceHigh else Color.Transparent)
+    val focused = control.focused
     // Opens when focus rests on it, not as it passes by.
     LaunchedEffect(focused) {
         if (focused && !selected) { kotlinx.coroutines.delay(Tokens.TAB_OPEN_DELAY_MS); onRest() }
     }
-    val tint = when {
-        focused -> Tokens.onFocus
-        selected -> Tokens.textPrimary
-        else -> Tokens.textSecondary
-    }
     Box(
         modifier
             .size(Specs.NavBar.item())
-            .background(when { focused -> Tokens.focus; selected -> Tokens.surfaceHigh; else -> Color.Transparent }, Tokens.shapePill)
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
+            .then(control.pressable(Tokens.shapePill, onClick = onClick)),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = tint, modifier = Modifier.size(Specs.NavBar.icon())) }
+    ) { Icon(icon, label, tint = control.content(), modifier = Modifier.size(Specs.NavBar.icon())) }
 }
 
 /** Phones, Home only: wordmark on the left, search on the right. */
@@ -560,7 +540,7 @@ private fun SyncBadge(p: SyncProgress) {
             .padding(horizontal = Tokens.s2, vertical = Tokens.s1),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.CircularProgressIndicator(Modifier.size(Tokens.s2), color = Tokens.accent2, strokeWidth = Specs.Progress.stroke)
+        androidx.compose.material3.CircularProgressIndicator(Modifier.size(Tokens.s2), color = Tokens.accentText, strokeWidth = Specs.Progress.stroke)
         Spacer(Modifier.width(Tokens.s1))
         Text(syncBadgeText(p), style = MaterialTheme.typography.labelLarge, color = Tokens.textSecondary, maxLines = 1)
     }

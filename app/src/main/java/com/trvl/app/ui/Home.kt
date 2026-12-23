@@ -3,7 +3,6 @@ package com.trvl.app.ui
 import com.trvl.app.data.LinkPrefetch
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -26,8 +25,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,11 +42,9 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -350,35 +345,6 @@ private fun HomeHero(top: Dp, repo: CatalogRepository) {
                 )
             }
         }
-    }
-}
-
-/**
- * TV Home's background: the focused title's backdrop over the top of the screen, fading into the background
- * on the left (the hero's text) and at the bottom (the rows). Crossfades by paint alpha (cheap on the Streamer).
- */
-@Composable
-fun HomeBackdrop(dim: Float = 0f) {
-    val target = HomeFocus.value?.let { TmdbImages.backdrop(it.backdropPath) ?: TmdbImages.posterLarge(it.posterPath) }
-    var shown by remember { mutableStateOf(target) }
-    var leaving by remember { mutableStateOf<String?>(null) }
-    val fade = remember { Animatable(1f) }
-    LaunchedEffect(target) {
-        if (target == shown) return@LaunchedEffect
-        leaving = shown
-        shown = target
-        fade.snapTo(0f)
-        fade.animateTo(1f, tween(Tokens.BACKDROP_FADE_MS))
-        leaving = null
-    }
-    val p = fade.value
-    Box(Modifier.fillMaxSize().background(Tokens.background))
-    Box(Modifier.fillMaxSize()) {
-        leaving?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Specs.Hero.posterCrop, alpha = 1 - p) }
-        shown?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Specs.Hero.posterCrop, alpha = p) }
-        Box(Modifier.fillMaxSize().background(backdropSideBrush()))
-        if (dim > 0f) Box(Modifier.fillMaxSize().background(Tokens.background.copy(alpha = dim)))
-        Box(Modifier.fillMaxSize().background(backdropBottomBrush()))
     }
 }
 

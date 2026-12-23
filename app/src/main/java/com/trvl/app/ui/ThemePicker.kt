@@ -47,7 +47,7 @@ private fun ThemeSample(t: AppTheme, chosen: Boolean, onClick: () -> Unit) {
     // The ring has its own room, so nothing moves with focus and it shows on a sample of any colour.
     Box(
         Modifier
-            .then(if (focused) Modifier.border(Tokens.focusRingWidth, Tokens.focus, shape) else if (chosen) Modifier.border(Tokens.focusRingWidth, Tokens.accent, shape) else Modifier)
+            .then(if (focused) Modifier.border(Tokens.focusRingWidth, Tokens.focus, shape) else if (chosen) Modifier.border(Tokens.focusRingWidth, Tokens.accentFill, shape) else Modifier)
             .padding(Specs.ThemeSample.ring)
             .background(t.palette.background, shape)
             .border(Tokens.hairline, t.palette.outline, shape)
@@ -57,12 +57,12 @@ private fun ThemeSample(t: AppTheme, chosen: Boolean, onClick: () -> Unit) {
     ) {
         Column(Modifier.widthIn(min = Specs.ThemeSample.width), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.sHalf)) {
-                if (chosen) Icon(Icons.Rounded.Check, null, Modifier.size(Specs.Chip.icon), t.palette.accent2)
+                if (chosen) Icon(Icons.Rounded.Check, null, Modifier.size(Specs.Chip.icon), t.palette.accentText)
                 Text(stringResource(t.label), color = t.palette.text, style = MaterialTheme.typography.labelLarge.copy(fontFamily = t.font), fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.sHalf)) {
-                Box(Modifier.size(Specs.ThemeSample.bar, Specs.ThemeSample.dot).background(t.palette.accent, t.corners.pill))
-                listOf(t.palette.surfaceHigh, t.palette.accent2, t.palette.focus).forEach { Box(Modifier.size(Specs.ThemeSample.dot).background(it, CircleShape)) }
+                Box(Modifier.size(Specs.ThemeSample.bar, Specs.ThemeSample.dot).background(t.palette.accentFill, t.corners.pill))
+                listOf(t.palette.surfaceHigh, t.palette.accentText, t.palette.focus).forEach { Box(Modifier.size(Specs.ThemeSample.dot).background(it, CircleShape)) }
             }
         }
     }

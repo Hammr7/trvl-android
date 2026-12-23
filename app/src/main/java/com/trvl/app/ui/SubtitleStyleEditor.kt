@@ -4,8 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -110,16 +108,13 @@ private fun SubtitlePreview(style: SubtitleStyle) {
 /** Always focusable: disabling it on press would throw the remote's focus to the top of the screen. */
 @Composable
 private fun ResetRow(enabled: Boolean, onReset: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
+    val control = rememberControl(if (enabled) Tokens.textPrimary else Tokens.textMuted, line = Tokens.outline)
     Text(
         stringResource(R.string.subtitle_reset),
-        color = if (focused) Tokens.onFocus else if (enabled) Tokens.textPrimary else Tokens.textMuted,
+        color = control.content(),
         style = MaterialTheme.typography.titleSmall,
         modifier = Modifier.fillMaxWidth()
-            .background(if (focused) Tokens.focus else Color.Transparent, Tokens.shapePanel)
-            .border(Tokens.hairline, if (focused) Color.Transparent else Tokens.outline, Tokens.shapePanel)
-            .clickable(interactionSource = source, indication = null, onClick = onReset)
+            .then(control.pressable(Tokens.shapePanel, onClick = onReset))
             .padding(horizontal = Tokens.s2, vertical = Tokens.sMid),
     )
 }
@@ -129,11 +124,11 @@ private fun <T> StepRow(
     label: String, value: String, options: List<T>, current: T, onPick: (T) -> Unit, compact: Boolean, grid: Boolean,
     modifier: Modifier, swatch: String? = null, focusRequester: FocusRequester? = null,
 ) {
-    val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
+    val control = rememberControl(fill = Tokens.surfaceHigh)
+    val focused = control.focused
     val i = options.indexOf(current).coerceAtLeast(0)
     fun step(by: Int) = onPick(options[(i + by).mod(options.size)])
-    val fg = if (focused) Tokens.onFocus else Tokens.textPrimary
+    val fg = control.content()
     // On a TV's grid Left/Right move between the columns until OK opens the cell; the arrows show when they step.
     val opens = grid && isTv()
     var editing by remember { mutableStateOf(false) }
@@ -146,7 +141,7 @@ private fun <T> StepRow(
             if (swatch != null) Box(
                 Modifier.padding(end = Tokens.sHalf).size(Specs.SubtitleEditor.swatch)
                     .background(Color(0xFF000000.toInt() or (SubtitleStyle.COLOURS[swatch] ?: 0)), CircleShape)
-                    .border(Tokens.hairline, if (focused) Tokens.onFocus else Tokens.outline, CircleShape),
+                    .border(Tokens.hairline, control.content(Tokens.outline), CircleShape),
             )
             Text(value, color = fg, style = MaterialTheme.typography.titleSmall)
             if (arrows) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = fg, modifier = Modifier.size(Specs.SubtitleEditor.arrow).clickable { step(1) })
@@ -158,8 +153,7 @@ private fun <T> StepRow(
             val by = when (e.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
             if (by == 0 || (opens && !editing)) false else { if (e.type == KeyEventType.KeyDown) step(by); true }
         }
-        .background(if (focused) Tokens.focus else Tokens.surfaceHigh, Tokens.shapePanel)
-        .clickable(interactionSource = source, indication = null) { if (opens) editing = !editing else step(1) }
+        .then(control.pressable(Tokens.shapePanel) { if (opens) editing = !editing else step(1) })
     // Compact (the player's narrow sheet): label above the selector.
     if (compact) Column(box.padding(horizontal = Tokens.s2, vertical = Tokens.s1)) {
         Text(label, color = fg, style = MaterialTheme.typography.titleSmall)

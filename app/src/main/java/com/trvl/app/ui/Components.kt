@@ -1,5 +1,9 @@
 package com.trvl.app.ui
 
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.size
@@ -163,7 +167,7 @@ fun PosterCard(title: String, subtitle: String?, poster: String?, onClick: () ->
                 // Inset from the poster's rounded corners, light track on a dark shadow so it reads on any artwork.
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Tokens.scrim))).padding(start = Specs.Poster.barSide, end = Specs.Poster.barSide, bottom = Specs.Poster.barBottom, top = Specs.Poster.barTop)) {
                     Box(Modifier.fillMaxWidth().height(Specs.Poster.barHeight).clip(Tokens.shapePill).background(Tokens.trackOnArt)) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0.04f, 1f)).background(Tokens.accent))
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0.04f, 1f)).background(Tokens.accentFill))
                     }
                 }
             }
@@ -187,7 +191,7 @@ fun PosterCard(title: String, subtitle: String?, poster: String?, onClick: () ->
 @Composable
 fun LoadingView(message: String? = null) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        CircularProgressIndicator(color = Tokens.accent)
+        CircularProgressIndicator(color = Tokens.accentFill)
         if (message != null) {
             Spacer(Modifier.height(Tokens.s2))
             Text(message, color = Tokens.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = Tokens.s4))
@@ -281,28 +285,23 @@ private fun SmallControl(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier,
     icon: androidx.compose.ui.graphics.vector.ImageVector?, overArt: Boolean, shape: androidx.compose.ui.graphics.Shape,
 ) {
-    val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
-    val fg = when {
-        focused -> Tokens.onFocus
-        selected -> Tokens.onAccent
-        else -> Tokens.textSecondary
-    }
+    val control = rememberControl(
+        if (selected) Tokens.onAccent else Tokens.textSecondary,
+        if (selected) Tokens.accentFill else Color.Transparent, if (selected) Color.Transparent else Tokens.outline,
+    )
     Row(
         modifier
             // Never narrower than tall: a lone arrow would be a sliver in a theme with tight spacing.
             .height(Specs.Chip.height).widthIn(min = Specs.Chip.height)
-            .background(if (focused) Tokens.focus else if (selected) Tokens.accent else Color.Transparent, shape)
-            .then(if (!focused && !selected) Modifier.border(Tokens.hairline, Tokens.outline, shape) else Modifier)
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .then(control.pressable(shape, onClick = onClick))
             .padding(horizontal = Tokens.sMid),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tokens.sHalf, Alignment.CenterHorizontally),
     ) {
         // Focus paints every chip the same: the tick is what still says it is on.
-        if (selected) androidx.compose.material3.Icon(Icons.Rounded.Check, null, tint = fg, modifier = Modifier.size(Specs.Chip.icon))
-        if (icon != null) androidx.compose.material3.Icon(icon, null, tint = fg, modifier = Modifier.size(Specs.Chip.icon))
-        Text(label, color = fg, style = MaterialTheme.typography.labelLarge.copy(shadow = Tokens.textShadow.takeIf { overArt && !focused && !selected }))
+        if (selected) androidx.compose.material3.Icon(Icons.Rounded.Check, null, tint = control.content(), modifier = Modifier.size(Specs.Chip.icon))
+        if (icon != null) androidx.compose.material3.Icon(icon, null, tint = control.content(), modifier = Modifier.size(Specs.Chip.icon))
+        Label(label, control.content(), MaterialTheme.typography.labelLarge.copy(shadow = Tokens.textShadow.takeIf { overArt && !control.focused && !selected }))
     }
 }
 
@@ -332,7 +331,7 @@ fun Modifier.focusRow(onClick: () -> Unit, focusRequester: FocusRequester? = nul
 @Composable
 fun LanguageTag(badges: List<LanguageBadge>) {
     Row(
-        Modifier.background(Tokens.surfaceHigh, Tokens.shapeTag).padding(horizontal = minOf(Tokens.s1, Specs.Tag.padH), vertical = Specs.Tag.padV),
+        Modifier.background(Tokens.surfaceHigh, Tokens.shapeTag).padding(horizontal = Specs.Tag.padH, vertical = Specs.Tag.padV),
         horizontalArrangement = Arrangement.spacedBy(Tokens.sHalf),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -355,15 +354,21 @@ fun LanguageTag(badges: List<LanguageBadge>) {
     }
 }
 
+/**
+ * A word or two on a control or a tag: one line that never breaks. Where a label may not fit, its row scrolls
+ * ([scrollIfCut]) or wraps whole items; no screen shortens one by hand.
+ */
+@Composable
+fun Label(text: String, color: Color, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) =
+    Text(text, modifier, color, style = style, maxLines = 1, softWrap = false)
+
+/** For a row that may be wider than its place: still when it fits, scrolling when it doesn't. */
+fun Modifier.scrollIfCut(): Modifier = basicMarquee(iterations = Int.MAX_VALUE)
+
 /** Small rounded label: year, counts, latest episode. */
 @Composable
 fun Tag(text: String, color: androidx.compose.ui.graphics.Color = Tokens.surfaceHigh, textColor: androidx.compose.ui.graphics.Color = Tokens.textSecondary) {
-    Text(
-        text,
-        color = textColor,
-        style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
-        modifier = Modifier.background(color, Tokens.shapeTag).padding(horizontal = minOf(Tokens.s1, Specs.Tag.padH), vertical = Specs.Tag.padV),
-    )
+    Label(text, textColor, MaterialTheme.typography.labelMedium, Modifier.background(color, Tokens.shapeTag).padding(horizontal = Specs.Tag.padH, vertical = Specs.Tag.padV))
 }
 
 /**
@@ -416,7 +421,7 @@ fun TextInput(
                 focusedContainerColor = Tokens.surfaceHigh, unfocusedContainerColor = Tokens.surface,
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                 focusedLabelColor = Tokens.textSecondary, unfocusedLabelColor = Tokens.textSecondary,
-                cursorColor = Tokens.accent2,
+                cursorColor = Tokens.accentText,
             ),
             keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, visualTransformation = visualTransformation,
             modifier = Modifier
@@ -504,29 +509,12 @@ fun Modifier.fadeBarBottom(): Modifier = background(
 )
 
 @Composable
-fun TvButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
-    androidx.compose.material3.Button(
-        onClick, modifier.heightIn(min = Specs.Button.height), enabled, Tokens.shapePill, contentPadding = Specs.Button.padding,
-        colors = if (focused) androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Tokens.focus, contentColor = Tokens.onFocus)
-            else androidx.compose.material3.ButtonDefaults.buttonColors(),
-        interactionSource = source, content = content,
-    )
-}
+fun TvButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) =
+    PillButton(onClick, modifier, enabled, rememberControl(Tokens.onAccent, Tokens.accentFill), content = content)
 
 @Composable
-fun TvOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
-    androidx.compose.material3.OutlinedButton(
-        onClick, modifier.heightIn(min = Specs.Button.height), enabled, Tokens.shapePill, contentPadding = Specs.Button.padding,
-        colors = if (focused) androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = Tokens.focus, contentColor = Tokens.onFocus)
-            else androidx.compose.material3.ButtonDefaults.outlinedButtonColors(),
-        border = if (focused) null else androidx.compose.material3.ButtonDefaults.outlinedButtonBorder(enabled),
-        interactionSource = source, content = content,
-    )
-}
+fun TvOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) =
+    PillButton(onClick, modifier, enabled, rememberControl(Tokens.textPrimary, line = Tokens.outline), content = content)
 
 /**
  * The tertiary one: bare text and icon until focused, then the same filled pill as the others.
@@ -534,15 +522,25 @@ fun TvOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled
  */
 @Composable
 fun TvTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, overArt: Boolean = false, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
-    androidx.compose.material3.TextButton(
-        onClick, modifier.heightIn(min = Specs.Button.height), enabled, Tokens.shapePill, contentPadding = Specs.Button.textPadding,
-        colors = if (focused) androidx.compose.material3.ButtonDefaults.textButtonColors(containerColor = Tokens.focus, contentColor = Tokens.onFocus)
-            else androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Tokens.textPrimary),
-        interactionSource = source,
+    val control = rememberControl()
+    PillButton(onClick, modifier, enabled, control, Specs.Button.textPadding, Tokens.textShadow.takeIf { overArt && !control.focused }, content)
+}
+
+/** What the three buttons share; only what they look like at rest differs. */
+@Composable
+private fun PillButton(
+    onClick: () -> Unit, modifier: Modifier, enabled: Boolean, control: Control, padding: androidx.compose.foundation.layout.PaddingValues = Specs.Button.padding,
+    shadow: androidx.compose.ui.graphics.Shadow? = null, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    val color = control.content()
+    Row(
+        modifier.heightIn(min = Specs.Button.height).then(if (enabled) Modifier else Modifier.alpha(Tokens.DISABLED))
+            .then(control.pressable(Tokens.shapePill, enabled, onClick)).semantics { role = androidx.compose.ui.semantics.Role.Button }.padding(padding),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(shadow = Tokens.textShadow.takeIf { overArt && !focused })) { content() }
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides color) {
+            androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.labelLarge.copy(shadow = shadow)) { content() }
+        }
     }
 }
 

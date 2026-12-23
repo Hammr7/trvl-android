@@ -62,7 +62,7 @@ object Specs {
     }
 
     object Tag {
-        /** At most: a roomy theme must not push the last tag of a file off a phone. */
+        // Not from the spacing scale: a roomy theme would push the last tag of a file off a phone.
         val padH = 8.dp
         val gap = 8.dp
         val padV = 2.dp
@@ -201,6 +201,17 @@ object Specs {
         val dot = 12.dp
     }
 
+    /** Artwork behind a page (Backdrop.kt). */
+    object Backdrop {
+        /** The part of the width that text may cover. */
+        const val TEXT_TO = 0.7f
+        /** The wash every picture gets where text ends, and where the rows begin. */
+        const val SIDE_FAR = 0.3f
+        const val BOTTOM_NEAR = 0.25f
+        /** Pixels across, to measure a picture. */
+        const val SAMPLE = 32
+    }
+
     object Dialog {
         val maxWidth get() = TitlePage.columnMax
         val phonePageWidth = 480.dp
@@ -240,8 +251,8 @@ object Specs {
 
     object InfoPanel {
         val maxWidth = 1100.dp
-        val labels get() = if (Tokens.wideLetters) 150.dp else 130.dp
-        val labelsNarrow get() = if (Tokens.wideLetters) 116.dp else 100.dp
+        /** Between the labels, as wide as the longest, and the values. */
+        val labelGap = 12.dp
         /** Two columns from this screen width. */
         const val TWO_COLUMNS_FROM = 600
         val rowGap = 2.dp

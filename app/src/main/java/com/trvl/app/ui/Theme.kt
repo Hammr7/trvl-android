@@ -35,15 +35,12 @@ object Tokens {
     val panel get() = palette.panel.copy(alpha = 0.88f)
     /** A small floating badge, lighter than [panel]. */
     val panelLight get() = palette.panel.copy(alpha = 0.55f)
-    val accent get() = palette.accent
+    val accentFill get() = palette.accentFill
     val onAccent get() = palette.onAccent
-    val accent2 get() = palette.accent2
+    val accentText get() = palette.accentText
     /** The wordmark: a simple solid mark in the accent's light tint (no gradient). */
-    val logo get() = accent2
+    val logo get() = accentText
     val textPrimary get() = palette.text
-    val lightTheme get() = theme.light
-    /** A typewriter face: the same words take a fifth more room. */
-    val wideLetters get() = theme.font == androidx.compose.ui.text.font.FontFamily.Monospace
     val textSecondary get() = palette.text.copy(alpha = 0.7f)
     val textMuted get() = palette.text.copy(alpha = if (theme.light) 0.62f else 0.5f)
     /** Errors and risky settings only. */
@@ -134,7 +131,7 @@ object Tokens {
     /** Opacity at the edge of a bar that content scrolls under; it fades to nothing towards the content (`fadeBar`). */
     const val FADE_BAR_ALPHA = 0.85f
     /** The part of a `fadeBar` where it fades. */
-    val fadeBarFade get() = s4 + s1
+    val fadeBarFade get() = s4
 
     /** TV interface scale: every dp and sp on TV is drawn this much smaller. */
     const val TV_SCALE = 0.9f
@@ -146,23 +143,6 @@ object Tokens {
     const val PREFETCH_HOME_CARDS = 12
 }
 
-/**
- * The one treatment of artwork behind a page: a wash behind the text at the left, a ramp into the background at the bottom.
- * Dark text needs far more of it than white, which has a shadow and mostly dark artwork to stand on.
- */
-fun backdropSideBrush() = Brush.horizontalGradient(
-    0f to Tokens.background.copy(alpha = if (Tokens.lightTheme) 0.94f else 0.6f),
-    (if (Tokens.lightTheme) 0.6f else 0.45f) to Tokens.background.copy(alpha = if (Tokens.lightTheme) 0.85f else 0.3f),
-    (if (Tokens.lightTheme) 0.9f else 0.7f) to Color.Transparent,
-)
-
-fun backdropBottomBrush() = Brush.verticalGradient(
-    0.47f to Color.Transparent,
-    0.65f to Tokens.background.copy(alpha = if (Tokens.lightTheme) 0.6f else 0.25f),
-    0.83f to Tokens.background.copy(alpha = if (Tokens.lightTheme) 0.85f else 0.65f),
-    1f to Tokens.background.copy(alpha = if (Tokens.lightTheme) 0.95f else 0.88f),
-)
-
 @Composable
 fun TrvlTheme(content: @Composable () -> Unit) {
     val theme = appTheme.value
@@ -171,10 +151,10 @@ fun TrvlTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         // Material's own components (text fields, dialogs, menus) take the theme from here.
         colorScheme = (if (theme.light) lightColorScheme() else darkColorScheme()).copy(
-            primary = Tokens.accent,
+            primary = Tokens.accentFill,
             onPrimary = Tokens.onAccent,
-            secondary = Tokens.accent2,
-            secondaryContainer = Tokens.accent,
+            secondary = Tokens.accentText,
+            secondaryContainer = Tokens.accentFill,
             onSecondaryContainer = Tokens.onAccent,
             background = Tokens.background,
             surface = Tokens.surface,
