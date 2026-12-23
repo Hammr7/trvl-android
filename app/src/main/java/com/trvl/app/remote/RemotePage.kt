@@ -276,6 +276,16 @@ object RemotePage {
             select([['AUTO', 'Automática'], ['TV', 'TV (mando)'], ['TOUCH', 'Móvil o tablet']], doc.interface.mode, v => save({interface: {mode: v}})),
           ));
 
+          const LOGOS = {SPAIN: 'Español (España)', ORIGINAL: 'Idioma original', LATIN_AMERICA: 'Español (Latinoamérica)', ENGLISH: 'Inglés', TEXT: 'Título en texto'};
+          const logos = doc.tmdb.logos;
+          const logoUp = i => { const l = logos.slice(); [l[i - 1], l[i]] = [l[i], l[i - 1]]; save({tmdb: {logos: l}}); };
+          const arrow = (text, label, onclick) => el('button', {className: 'secondary', ariaLabel: label, onclick}, text);
+          put('TMDB', card('Logos de los títulos', 'trvl usa el primero que tenga cada título. Lo que vaya después de «Título en texto» no se usa. Necesita tu clave de TMDB.',
+            ...logos.map((k, i) => el('div', {className: 'order'}, el('span', {}, (i + 1) + '. ' + LOGOS[k]),
+              i > 0 ? arrow('↑', 'Subir ' + LOGOS[k], () => logoUp(i)) : '',
+              i < logos.length - 1 ? arrow('↓', 'Bajar ' + LOGOS[k], () => logoUp(i + 1)) : '')),
+          ));
+
           const pb = doc.playback;
           put('Reproducción', card('Reproducción', 'Qué archivo elige el botón Reproducir y cómo se reproduce.',
             el('label', {}, 'Audio y subtítulos, por orden: se reproduce con la primera que tenga el archivo'),

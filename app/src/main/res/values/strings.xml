@@ -243,6 +243,15 @@
     <string name="random_any">Random</string>
     <string name="random_movie">Random movie</string>
     <string name="random_episode">Random episode of any series</string>
+    <string name="mark_series_title">Mark all %1$d episodes as watched?</string>
+    <string name="mark_series_yes">Mark</string>
+    <string name="logo_order">Title logos</string>
+    <string name="logo_order_help">trvl uses the first one a title has. What comes after “Title as text” is never used. Needs your TMDB key.</string>
+    <string name="logo_spain">Spanish (Spain)</string>
+    <string name="logo_original">Original language</string>
+    <string name="logo_latin">Spanish (Latin America)</string>
+    <string name="logo_english">English</string>
+    <string name="logo_text">Title as text</string>
     <string name="overview_more">More</string>
     <string name="overview_less">Less</string>
     <string name="random_episode_here">Random episode</string>

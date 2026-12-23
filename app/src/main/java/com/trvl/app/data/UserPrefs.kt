@@ -70,6 +70,11 @@ class UserPrefs(private val sp: SharedPreferences) {
         get() = com.trvl.app.ui.InterfaceMode.entries.firstOrNull { it.name == sp.getString("interface_mode", null) } ?: com.trvl.app.ui.InterfaceMode.AUTO
         set(v) = put { putString("interface_mode", v.name) }
 
+    /** Which logo a title shows, most wanted first. */
+    var logoOrder: List<LogoKind>
+        get() = sp.getString("logo_order", null)?.let { LogoKind.parse(it.split(',')) } ?: LogoKind.entries
+        set(v) = put { putString("logo_order", v.joinToString(",") { it.name }) }
+
     /** Which library plays video (ExoPlayer by default); unknown values read as the default. */
     var playerEngine: com.trvl.app.player.EngineKind
         get() = if (!com.trvl.app.player.mpvAvailable) com.trvl.app.player.EngineKind.EXO else sp.getString("player_engine", null)?.let { n -> com.trvl.app.player.EngineKind.entries.firstOrNull { it.name == n } }

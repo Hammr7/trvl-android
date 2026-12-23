@@ -1,5 +1,6 @@
 package com.trvl.app.remote
 
+import com.trvl.app.data.LogoKind
 import com.trvl.app.data.Playback
 import com.trvl.app.data.ServiceCheck
 import com.trvl.app.data.ServiceChecks
@@ -230,7 +231,7 @@ class RemoteConfigServer private constructor(
             )
             // The page is in Spanish whatever the app's language.
             .put("languageChoices", JSONArray(SourceInfo.CHOICES.map { JSONArray(listOf(it, languageChoiceName(it, Locale.forLanguageTag("es")))) }))
-            .put("tmdb", JSONObject().put("hasKey", secrets.hasTmdbKey()))
+            .put("tmdb", JSONObject().put("hasKey", secrets.hasTmdbKey()).put("logos", JSONArray(prefs.logoOrder.map { it.name })))
             .put(
                 "playback",
                 JSONObject().put("combos", JSONArray(prefs.trackCombos.map { it.toJson() })).put("forcedSubtitles", prefs.forcedSubtitles).put("maxQuality", prefs.maxQuality?.name ?: "")
@@ -312,6 +313,11 @@ class RemoteConfigServer private constructor(
             }
         }
         doc.optJSONObject("tmdb")?.let { t ->
+            if (t.has("logos")) {
+                val names = t.optJSONArray("logos")?.let { a -> List(a.length()) { a.optString(it) } }
+                val order = names?.let(LogoKind::parse) ?: throw SettingsRejected("tmdb.logos must be all of ${LogoKind.entries.map { it.name }}, in any order")
+                saves += { prefs.logoOrder = order }
+            }
             if (t.has("key")) {
                 val k = t.optString("key", "").takeIf { it.isNotBlank() }
                 if (k != null) asks += { Checked("TMDB", ServiceChecks.tmdb(k)) }

@@ -1,6 +1,10 @@
 # Title logos (clearlogo) on the hero: research (2026-12-16)
 
-**Outcome: not implemented.** Every source needs an API key or a service the app does not use today. The catalog carries
+**Now:** implemented with the user's own TMDB key (`data/TmdbLogos.kt`). One request per title brings every logo with its
+language and country; the best of each kind (`LogoKind`) is kept and the user orders the kinds in Settings → TMDB: by default
+Spain's, the original language's, Latin America's, English, then the title as text. Below is the research from before.
+
+**Outcome then: not implemented.** Every source needs an API key or a service the app does not use today. The catalog carries
 only `poster_path` and `backdrop_path` (`TitleCard`, `TmdbImages` in `catalog/Models.kt`), and the app never calls
 the TMDB API, only the keyless image CDN `image.tmdb.org`. A logo path (`file_path`) exists only in the API response.
 

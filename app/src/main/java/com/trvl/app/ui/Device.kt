@@ -68,3 +68,10 @@ fun Modifier.tvEndMargins(): Modifier = if (isTv()) padding(end = Tokens.railMar
  */
 @androidx.compose.runtime.Composable
 fun isPhone(): Boolean = !isTv() && androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600
+
+/** A phone on its side with room for two columns: a bar at the left instead of the bottom, and no header of its own on the title page. */
+@androidx.compose.runtime.Composable
+fun isPhoneSideways(): Boolean {
+    val c = androidx.compose.ui.platform.LocalConfiguration.current
+    return isPhone() && c.screenWidthDp >= 600 && c.screenWidthDp > c.screenHeightDp
+}

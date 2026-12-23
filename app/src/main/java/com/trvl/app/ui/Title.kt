@@ -151,9 +151,9 @@ fun TitleScreen(repo: CatalogRepository, saved: TitleCard, nav: Navigator, files
 private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, files: Boolean) {
     val card = d.card
     LaunchedEffect(card.tmdbId) { withContext(Dispatchers.IO) { com.trvl.app.data.TmdbLogos.ensure(card.type, card.tmdbId) } }
-    val logo = com.trvl.app.data.TmdbLogos.url(card.type, card.tmdbId)
     val prefsStore = LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val prefsRev = prefsStore.revision.intValue
+    val logo = com.trvl.app.data.TmdbLogos.url(card.type, card.tmdbId, prefsStore.logoOrder)
     val prefs = prefsStore.playback(d.originalLanguage)
     // The episode Continue watching shows for this series: Play starts it, and the page opens on its season.
     val library = LocalLibrary.current
@@ -264,7 +264,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
                 Spacer(Modifier.weight(1f))
             }
             val w = rememberWatchedToggle(repo, card)
-            TvTextButton(w.toggle, Modifier.fillMaxWidth(), enabled = w.watched != null, overArt = true) {
+            TvTextButton({ w.toggle() }, Modifier.fillMaxWidth(), enabled = w.watched != null, overArt = true) {
                 Icon(if (w.watched == true) Icons.Rounded.Check else Icons.Rounded.Visibility, null, Modifier.padding(end = Tokens.s1))
                 Text(stringResource(if (w.watched == true) R.string.watched else R.string.mark_watched))
                 Spacer(Modifier.weight(1f))
@@ -440,8 +440,7 @@ private const val PHONE_ITEMS_ABOVE = 4
  */
 @Composable
 private fun PhoneTitle(overview: String, head: @Composable () -> Unit, actions: @Composable () -> Unit, seasons: @Composable (PaddingValues) -> Unit, rows: LazyListScope.() -> Unit) {
-    val config = LocalConfiguration.current
-    val sideways = config.screenWidthDp >= 600 && config.screenWidthDp > config.screenHeightDp
+    val sideways = isPhoneSideways()
     val safe = WindowInsets.safeDrawing.asPaddingValues()
     val dir = LocalLayoutDirection.current
     val left = safe.calculateLeftPadding(dir) + Tokens.s2
@@ -518,7 +517,7 @@ private fun PhoneActions(repo: CatalogRepository, card: TitleCard, prefs: Playba
     val w = rememberWatchedToggle(repo, card)
     Row(Modifier.fillMaxWidth()) {
         PhoneAction(if (listed) Icons.Rounded.Check else Icons.Rounded.Add, R.string.nav_my_list, if (listed) R.string.in_my_list else R.string.add_to_my_list, listed) { library.setInMyList(card, !listed) }
-        PhoneAction(if (w.watched == true) Icons.Rounded.Check else Icons.Rounded.Visibility, R.string.watched, if (w.watched == true) R.string.watched else R.string.mark_watched, w.watched == true, w.toggle)
+        PhoneAction(if (w.watched == true) Icons.Rounded.Check else Icons.Rounded.Visibility, R.string.watched, if (w.watched == true) R.string.watched else R.string.mark_watched, w.watched == true) { w.toggle() }
         if (card.type == MediaType.SERIES) {
             PhoneAction(Icons.Rounded.Casino, R.string.nav_random, R.string.random_episode_here, false, rememberRandomEpisode(repo, card, prefs, nav, scope).play)
         }
@@ -666,6 +665,8 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
         }
         Box(m) {
             Row(cut, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
+                // Where they stay once the file is read, when each language gets its own audio beside it.
+                if (s.audioTracks.isEmpty() && s.languages.isNotEmpty()) LanguageTag(languageBadges(s.languages))
                 if (s.audioTracks.isEmpty()) text(s.audioCodecs.map { it.removeSuffix("Atmos").trim() }.filter { it.isNotEmpty() }.distinct().joinToString(" · "))
                 s.audioTracks.byLanguage().forEach { (language, names) ->
                     if (language != null) LanguageTag(languageBadges(listOf(language)))
@@ -676,8 +677,6 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
         }
     }
     val origin: @Composable () -> Unit = {
-        // Once the file is read, each language stands beside its own audio.
-        if (s.audioTracks.isEmpty() && s.languages.isNotEmpty()) LanguageTag(languageBadges(s.languages))
         Text(if (s.uri.startsWith("reborn:")) "Reborn" else "Nebula", color = Tokens.textMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false)
     }
     val size: @Composable () -> Unit = {

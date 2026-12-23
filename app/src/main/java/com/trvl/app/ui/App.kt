@@ -299,11 +299,12 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
     // at the top) has nothing in the directional beam.
     val tabEntry = remember { FocusRequester() }
     var barFocused by remember { mutableStateOf(false) }
-    val wide = tv || LocalConfiguration.current.screenWidthDp >= 600
-    // The rail (floating pill) is the navigation wherever the screen is wide, not only on TV.
-    val rail = wide
     // Phones draw under the system bars (the bars fade over the content); wide screens keep the safe area.
-    val phone = !wide
+    val phone = isPhone()
+    val wide = !phone
+    // The rail (floating pill) is the navigation wherever the screen is wide, also on a phone on its side.
+    val sideways = isPhoneSideways()
+    val rail = wide || sideways
     val density = androidx.compose.ui.platform.LocalDensity.current
     val statusTop = if (phone) with(density) { WindowInsets.statusBars.getTop(density).toDp() } else 0.dp
     val navBottom = if (phone) with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } else 0.dp
@@ -319,7 +320,7 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
         val bleed = rail && t in gridTabs
         Box(
             if (t == Tab.HOME || bleed) Modifier
-            else Modifier.padding(start = if (rail) Tokens.contentStartTv else 0.dp, top = if (rail) (if (t in gridTabs) 0.dp else top) else top + (if (t in selfInset) 0.dp else LocalStatusInset.current), bottom = if (phone && (t in gridTabs || t == Tab.SETTINGS)) 0.dp else bottom).tvEndMargins(),
+            else Modifier.padding(start = if (rail) Tokens.contentStartTv else 0.dp, top = if (wide) (if (t in gridTabs) 0.dp else top) else top + (if (t in selfInset) 0.dp else LocalStatusInset.current), bottom = if (phone && (t in gridTabs || t == Tab.SETTINGS)) 0.dp else bottom).tvEndMargins(),
         ) {
           CompositionLocalProvider(
             LocalContentStart provides (if (bleed) Tokens.contentStartTv else 0.dp),
@@ -380,7 +381,7 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
             else Modifier.safeDrawingPadding(),
         ),
     ) {
-        if (rail) {
+        if (wide) {
             // Two columns: the rail column, a hairline, then the content (docs/ui.md). The content runs on under the
             // rail column, whose translucent tint lets scrolled-away posters show through; behind everything, Home's
             // backdrop or a faint glow, so no screen is flat black.
@@ -402,10 +403,15 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
             // Content fills the screen; the header, the status bar and the pill fade over it. The same faint
             // glow as tablet/TV behind it, so the phone isn't flat black either.
             Box(Modifier.fillMaxSize().background(Tokens.screenGlow))
-            Box(Modifier.fillMaxSize()) { screen(if (tab == Tab.HOME) statusTop + Tokens.toolbarHeight else 0.dp, Tokens.bottomBarHeight + Tokens.s1 + navBottom) }
-            if (tab == Tab.HOME) PhoneHeader(catalog.syncing.value, statusTop, onRandom = { tab = Tab.RANDOM }) { tab = Tab.SEARCH }
+            Box(Modifier.fillMaxSize()) { screen(if (tab == Tab.HOME) statusTop + Tokens.toolbarHeight else 0.dp, (if (sideways) 0.dp else Tokens.bottomBarHeight + Tokens.s1) + navBottom) }
+            if (tab == Tab.HOME) PhoneHeader(catalog.syncing.value, statusTop, if (sideways) Tokens.contentStartTv else 0.dp, onRandom = { tab = Tab.RANDOM }) { tab = Tab.SEARCH }
             else Box(Modifier.fillMaxWidth().height(statusTop + Tokens.s2).fadeBar())
-            BottomBar(tab, navBottom, Modifier.align(Alignment.BottomCenter)) { tab = it }
+            // The same five tabs either way: all seven don't fit in a phone's height.
+            if (sideways) NavRail(
+                tab, onSelect = { tab = it }, right = tabEntry, current = currentTab, onFocused = { barFocused = it }, tabs = Tab.entries.filter { !it.iconOnly },
+                modifier = Modifier.padding(start = Tokens.railMarginTv, top = statusTop, bottom = navBottom).width(Tokens.railColumnTv - Tokens.railMarginTv),
+            )
+            else BottomBar(tab, navBottom, Modifier.align(Alignment.BottomCenter)) { tab = it }
         }
     }
     }
@@ -418,9 +424,9 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
 @Composable
 private fun NavRail(
     selected: Tab, onSelect: (Tab) -> Unit,
-    right: FocusRequester?, current: FocusRequester, onFocused: (Boolean) -> Unit, modifier: Modifier = Modifier,
+    right: FocusRequester?, current: FocusRequester, onFocused: (Boolean) -> Unit, modifier: Modifier = Modifier, tabs: List<Tab> = Tab.entries,
 ) {
-    Box(modifier.fillMaxHeight().padding(vertical = Tokens.overscanV), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxHeight().padding(vertical = if (isPhone()) 0.dp else Tokens.overscanV), contentAlignment = Alignment.Center) {
         Column(
             Modifier
                 .onFocusChanged { onFocused(it.hasFocus) }
@@ -435,7 +441,7 @@ private fun NavRail(
                 .padding(Tokens.s1 / 2),
             verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2),
         ) {
-            Tab.entries.forEach { t ->
+            tabs.forEach { t ->
                 // Tabs open as focus rests on them (no OK), search included.
                 RailItem(
                     stringResource(t.label), t.icon, t == selected,
@@ -471,9 +477,9 @@ private fun RailItem(label: String, icon: ImageVector, selected: Boolean, modifi
 
 /** Phones, Home only: wordmark on the left, search on the right. */
 @Composable
-private fun PhoneHeader(syncing: SyncProgress?, statusTop: Dp, onRandom: () -> Unit, onSearch: () -> Unit) {
+private fun PhoneHeader(syncing: SyncProgress?, statusTop: Dp, start: Dp, onRandom: () -> Unit, onSearch: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().fadeBar().padding(top = statusTop).height(Tokens.toolbarHeight + Tokens.s2).padding(start = Tokens.s2, end = Tokens.s1),
+        Modifier.fillMaxWidth().fadeBar().padding(top = statusTop).height(Tokens.toolbarHeight + Tokens.s2).padding(start = start + Tokens.s2, end = Tokens.s1),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Wordmark(style = MaterialTheme.typography.titleLarge)

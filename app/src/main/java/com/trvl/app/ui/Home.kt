@@ -117,7 +117,7 @@ fun HomeScreen(repo: CatalogRepository, nav: Navigator, shown: Boolean, top: Dp,
         }
     }
     val tv = isTv()
-    val tabletHero = !tv && LocalConfiguration.current.screenWidthDp >= 600
+    val tabletHero = !tv && !isPhone()
     // Until a card has been focused the hero shows the first one (first Seguir viendo, else the first popular one):
     // on the tablet, which is touch and never focuses a card, and on TV while focus is still on the rail.
     LaunchedEffect(tv, tabletHero, watching, rows) {
@@ -229,7 +229,7 @@ fun HomeScreen(repo: CatalogRepository, nav: Navigator, shown: Boolean, top: Dp,
 private fun WatchingCard(w: Watching, nav: Navigator, requester: (String) -> FocusRequester?, focusMemory: Array<String?>) {
     val p = w.playing
     val tv = isTv()
-    val tabletHero = !tv && LocalConfiguration.current.screenWidthDp >= 600
+    val tabletHero = !tv && !isPhone()
     val k = "w:${w.key}"
     val episode = if (p.season != null && p.episode != null) "S%02dE%02d".format(p.season, p.episode) else null
     PosterCard(
@@ -299,7 +299,8 @@ private fun loadRows(repo: CatalogRepository, labels: RowLabels, onProgress: (Li
 private fun HomeHero(top: Dp, repo: CatalogRepository) {
     val card = HomeFocus.value
     LaunchedEffect(card?.tmdbId) { card?.let { withContext(Dispatchers.IO) { com.trvl.app.data.TmdbLogos.ensure(it.type, it.tmdbId) } } }
-    val url = card?.let { com.trvl.app.data.TmdbLogos.url(it.type, it.tmdbId) }
+    val order = LocalPrefs.current.let { p -> p.revision.intValue; p.logoOrder }
+    val url = card?.let { com.trvl.app.data.TmdbLogos.url(it.type, it.tmdbId, order) }
     var failed by remember(url) { mutableStateOf(false) }
     val logo = url.takeUnless { failed }
     var overview by remember { mutableStateOf<String?>(null) }

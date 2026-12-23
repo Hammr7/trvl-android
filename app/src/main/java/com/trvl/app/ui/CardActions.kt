@@ -53,9 +53,14 @@ fun seriesEpisodes(repo: CatalogRepository, card: TitleCard): List<Pair<Int, Int
 }
 
 /** Whether [watched] (a series: every episode) is known yet (null while a series' episodes load), and how to flip it. */
-class WatchedToggle(val watched: Boolean?, val toggle: () -> Unit)
+class WatchedToggle(val watched: Boolean?, val toggle: (done: () -> Unit) -> Unit) {
+    fun toggle() = toggle {}
+}
 
-/** Watched state of a film or a whole series. Marking it watched also takes it out of Continue watching. */
+/**
+ * Watched state of a film or a whole series. Marking it watched also takes it out of Continue watching. A whole series is
+ * asked about first: undoing it would not bring back which episodes were already watched.
+ */
 @Composable
 fun rememberWatchedToggle(repo: CatalogRepository, card: TitleCard): WatchedToggle {
     val library = LocalLibrary.current
@@ -65,11 +70,26 @@ fun rememberWatchedToggle(repo: CatalogRepository, card: TitleCard): WatchedTogg
     if (!movie) LaunchedEffect(card.type, card.tmdbId) { episodes = withContext(Dispatchers.IO) { seriesEpisodes(repo, card) } }
     val eps = episodes
     val watched = if (movie) library.isWatched(movieKey(card.tmdbId)) else eps?.let { library.isSeriesWatched(card.tmdbId, it) }
-    return WatchedToggle(watched) {
+    var asking by remember(card.type, card.tmdbId) { mutableStateOf<(() -> Unit)?>(null) }
+    asking?.let { done ->
+        val yes = remember { FocusRequester() }
+        LaunchedEffect(Unit) { withFrameNanos { }; runCatching { yes.requestFocus() } }
+        AlertDialog(
+            onDismissRequest = { asking = null },
+            title = { Text(stringResource(R.string.mark_series_title, eps?.size ?: 0)) },
+            text = { Text(card.title) },
+            confirmButton = { TvButton({ asking = null; eps?.let { library.setSeriesWatched(card.tmdbId, it, true) }; done() }, Modifier.focusRequester(yes)) { Text(stringResource(R.string.mark_series_yes)) } },
+            dismissButton = { TvOutlinedButton({ asking = null }) { Text(stringResource(R.string.cancel)) } },
+            containerColor = Tokens.surface,
+        )
+    }
+    return WatchedToggle(watched) { done ->
         when {
             watched == null -> Unit
-            movie -> library.setWatched(movieKey(card.tmdbId), !watched)
-            eps != null -> library.setSeriesWatched(card.tmdbId, eps, !watched)
+            movie -> { library.setWatched(movieKey(card.tmdbId), !watched); done() }
+            eps == null -> Unit
+            !watched && eps.size > 1 -> asking = done
+            else -> { library.setSeriesWatched(card.tmdbId, eps, !watched); done() }
         }
     }
 }
@@ -107,7 +127,7 @@ fun CardMenuDialog(repo: CatalogRepository, nav: Navigator) {
                 },
                 verticalArrangement = Arrangement.spacedBy(Tokens.s1),
             ) {
-                TvTextButton({ w.toggle(); close() }, Modifier.fillMaxWidth().focusRequester(first), enabled = w.watched != null) {
+                TvTextButton({ w.toggle(close) }, Modifier.fillMaxWidth().focusRequester(first), enabled = w.watched != null) {
                     Icon(if (w.watched == true) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, null, Modifier.padding(end = Tokens.s1))
                     Text(stringResource(if (w.watched == true) R.string.mark_unwatched else R.string.mark_watched))
                     Spacer(Modifier.weight(1f))

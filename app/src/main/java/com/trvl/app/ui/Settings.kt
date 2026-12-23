@@ -86,8 +86,8 @@ private class SettingsPage(val title: String, val content: @Composable () -> Uni
 @Composable
 fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore, addCatalog: MutableState<Boolean>) {
     val tv = isTv()
-    val phone = !tv && LocalConfiguration.current.screenWidthDp < 600
-    val bottom = if (phone) Tokens.bottomBarHeight + Tokens.s1 + LocalNavInset.current else Tokens.s1
+    val phone = isPhone()
+    val bottom = if (phone) (if (isPhoneSideways()) 0.dp else Tokens.bottomBarHeight) + Tokens.s1 + LocalNavInset.current else Tokens.s1
     val pages = buildList {
         // On TV, typing the other fields with a remote is painful: offer the phone shortcut before anything else.
         if (tv) add(SettingsPage(stringResource(R.string.remote_configure)) { RemoteConfigSection() })
@@ -477,7 +477,7 @@ private fun AddProviderForm(catalog: com.trvl.app.data.CatalogStore, onClose: (S
         }
     }
     TextInput(url, { url = it; error = null }, stringResource(R.string.provider_url), Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
     if (type == ProviderType.REBORN) TextInput(
         key, { key = it }, stringResource(R.string.provider_key), Modifier.fillMaxWidth(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(),
@@ -565,6 +565,11 @@ private fun TmdbSection() {
         stringResource(R.string.tmdb), stringResource(R.string.tmdb_help), stringResource(R.string.tmdb_key),
         saved = secrets.hasTmdbKey(), stored = secrets::tmdbKey, save = secrets::setTmdbKey, ask = ServiceChecks::tmdb,
     )
+    val prefs = LocalPrefs.current
+    @Suppress("UNUSED_VARIABLE") val rev = prefs.revision.intValue
+    SettingsSection(stringResource(R.string.logo_order), stringResource(R.string.logo_order_help)) {
+        OrderRows(prefs.logoOrder, { stringResource(it.label) }, { prefs.logoOrder = it })
+    }
 }
 
 /** One debrid account. */
@@ -762,7 +767,7 @@ private fun UsenetSection() {
             )
             val check = rememberServiceCheck(draft.name.ifEmpty { "Usenet" })
             TextInput(name, { name = it }, stringResource(R.string.usenet_name), Modifier.fillMaxWidth())
-            TextInput(host, { host = it }, stringResource(R.string.usenet_host), Modifier.fillMaxWidth())
+            TextInput(host, { host = it }, stringResource(R.string.usenet_host), Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
             val numeric = KeyboardOptions(keyboardType = KeyboardType.Number)
             TextInput(port, { port = it }, stringResource(R.string.usenet_port), Modifier.fillMaxWidth(), keyboardOptions = numeric)
             TextInput(user, { user = it }, stringResource(R.string.usenet_user), Modifier.fillMaxWidth())

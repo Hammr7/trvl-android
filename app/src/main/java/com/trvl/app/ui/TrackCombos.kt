@@ -2,6 +2,7 @@ package com.trvl.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,28 +51,52 @@ internal fun TrackCombos(combos: List<TrackCombo>, onChange: (List<TrackCombo>) 
         runCatching { requesters.getValue(id).requestFocus() }
         focus = null
     }
-    fun move(from: Int, to: Int) {
-        val next = combos.toMutableList().apply { add(to, removeAt(from)) }
-        val up = to < from
-        focus = combos[from] to (if (up) to > 0 else to == next.lastIndex)
-        onChange(next)
-    }
     Column(verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
         // On the right, like every other control: a remote's Down goes straight past a button on the left.
         SettingRow(stringResource(R.string.combos), stringResource(R.string.combos_help)) {
             SelectChip(stringResource(if (adding) R.string.cancel else R.string.combo_new), false, { adding = !adding; if (adding) focus = "first" }, target("add"))
         }
         if (adding) ComboForm(target("first")) { adding = false; focus = "add"; if (it !in combos) onChange(combos + it) }
-        val up = stringResource(R.string.combo_move_up)
-        val down = stringResource(R.string.combo_move_down)
-        combos.forEachIndexed { i, c ->
-            key(c) {
-                SettingRow("${i + 1}. ${comboName(c)}") {
+        OrderRows(combos, { comboName(it) }, onChange, onRemove = { focus = "add"; onChange(combos - it) })
+    }
+}
+
+/** An ordered list of different things, a row each with buttons to move it up, down and, with [onRemove], out. */
+@Composable
+internal fun <T : Any> OrderRows(items: List<T>, name: @Composable (T) -> String, onChange: (List<T>) -> Unit, onRemove: ((T) -> Unit)? = null) {
+    // The arrow pressed goes with its row, or is gone at an end: focus follows it, or takes the other arrow.
+    var focus by remember { mutableStateOf<Any?>(null) }
+    val requesters = remember { HashMap<Any, FocusRequester>() }
+    fun target(id: Any) = Modifier.focusRequester(requesters.getOrPut(id) { FocusRequester() })
+    LaunchedEffect(focus) {
+        val id = focus ?: return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { requesters.getValue(id).requestFocus() }
+        focus = null
+    }
+    fun move(from: Int, to: Int) {
+        val next = items.toMutableList().apply { add(to, removeAt(from)) }
+        focus = items[from] to (if (to < from) to > 0 else to == next.lastIndex)
+        onChange(next)
+    }
+    val up = stringResource(R.string.combo_move_up)
+    val down = stringResource(R.string.combo_move_down)
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+        items.forEachIndexed { i, item ->
+            key(item) {
+                val label = "${i + 1}. ${name(item)}"
+                val buttons = @Composable {
                     Chips {
-                        if (i > 0) SelectChip("↑", false, { move(i, i - 1) }, target(c to true).semantics { contentDescription = up })
-                        if (i < combos.lastIndex) SelectChip("↓", false, { move(i, i + 1) }, target(c to false).semantics { contentDescription = down })
-                        SelectChip(stringResource(R.string.remove), false, { focus = "add"; onChange(combos - c) })
+                        if (i > 0) SelectChip("↑", false, { move(i, i - 1) }, target(item to true).semantics { contentDescription = up })
+                        if (i < items.lastIndex) SelectChip("↓", false, { move(i, i + 1) }, target(item to false).semantics { contentDescription = down })
+                        if (onRemove != null) SelectChip(stringResource(R.string.remove), false, { onRemove(item) })
                     }
+                }
+                // Two arrows fit beside a short name on any phone; with a third button the row decides by its width.
+                if (onRemove != null) SettingRow(label, control = buttons)
+                else Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    buttons()
                 }
             }
         }

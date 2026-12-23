@@ -241,6 +241,15 @@
     <string name="random_any">Aleatorio</string>
     <string name="random_movie">Película aleatoria</string>
     <string name="random_episode">Capítulo aleatorio de cualquier serie</string>
+    <string name="mark_series_title">¿Marcar los %1$d capítulos como vistos?</string>
+    <string name="mark_series_yes">Marcar</string>
+    <string name="logo_order">Logos de los títulos</string>
+    <string name="logo_order_help">trvl usa el primero que tenga cada título. Lo que vaya después de «Título en texto» no se usa. Necesita tu clave de TMDB.</string>
+    <string name="logo_spain">Español (España)</string>
+    <string name="logo_original">Idioma original</string>
+    <string name="logo_latin">Español (Latinoamérica)</string>
+    <string name="logo_english">Inglés</string>
+    <string name="logo_text">Título en texto</string>
     <string name="overview_more">Ver más</string>
     <string name="overview_less">Ver menos</string>
     <string name="random_episode_here">Capítulo aleatorio</string>

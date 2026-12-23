@@ -9,9 +9,10 @@ in `accent2`, no gradient. The design system derives from Replayer's, rebranded.
 Home, Movies, Series, My List, Search, Random and Settings are **tabs** (`Tab` in `App.kt`); Search and Random are
 `iconOnly`. Routes (title page, collection, player) are pushed over the tabs and are for things opened *from* content.
 - The rail's floating pill (`railPillBackground`, hairline `outline`): focused item = white circle with black icon,
-  selected = raised `surfaceHigh`, otherwise grey. TV and tablets (>= 600 dp wide) put it vertically on the left with
+  selected = raised `surfaceHigh`, otherwise grey. TV and tablets (shorter side >= 600 dp) put it vertically on the left with
   the content beside it (`contentStartTv`). Phones lay the same pill flat at the bottom with five tabs; Search and
-  Random are icons in Home's header. There is no top bar and no Collections tab.
+  Random are icons in Home's header. On its side (`isPhoneSideways()`) a phone has those five at the left, as all seven don't fit
+  its height, and no hero on Home; it is one layout either way, so turning it loses nothing. There is no top bar and no Collections tab.
 - Sagas are a "Sagas" chip in Movies: a group of movies is a view of Movies, not a destination.
 - Back is the system Back: `BackHandler` pops the in-app stack.
 
@@ -75,6 +76,7 @@ background. `danger` only for errors and risky settings. Text: `textPrimary`, `t
   remove it from there. The title page has all but the last as buttons.
 
 ## Watched and Continue watching
+- Marking a whole series asks first (`rememberWatchedToggle`): undoing it doesn't bring back which episodes were watched.
 - Watched = past 90 % of the runtime, or marked by hand. Marking takes the title (a series: all its resume points)
   out of Continue watching. A finished episode leaves the next one there at its start (`Library.upNext`, position 0,
   no resume question), and the series page's Play starts the episode Continue watching shows.
