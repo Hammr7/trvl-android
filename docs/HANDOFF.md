@@ -12,7 +12,13 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-23)
 
-Last release: 0.6.6 (`v0.6.6`, versionCode 20, 2026-12-23), published and marked Latest, without Trakt. Only a fix on 0.6.5:
+Last release: 0.7.0 (`v0.7.0`, versionCode 21, 2026-12-23), published and marked Latest, without Trakt. What it added since 0.6.6:
+- nine themes (`ui/Themes.kt`), four of which rearrange the screens, and the design system under them (`docs/ui.md`)
+- artwork washed as much as the picture needs; pills for actions, squares for choices; a tablet's film page no longer cut
+- `ScreensTest`: the real screens in every theme and size, on the JVM. The player and most dialogs are not in it
+- Claro writes titles instead of logos **on purpose**: the user turned down showing the coloured ones (2026-12-23)
+
+What 0.6.6 added since 0.6.5, only a fix:
 lists on Home and the title page were set from the thread that read them, which closed the app now and then (reported on a phone).
 
 What 0.6.5 added since 0.6.4:
