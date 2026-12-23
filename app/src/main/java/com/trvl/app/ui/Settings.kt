@@ -267,7 +267,7 @@ private fun PlaybackSection() {
                 }
             }
         }
-        SettingRow(stringResource(R.string.dv_profile7)) {
+        SettingRow(stringResource(R.string.dv_profile7), stringResource(R.string.dv_profile7_help)) {
             Chips {
                 SelectChip(stringResource(R.string.dv_convert), prefs.dolbyVisionConvert, { prefs.dolbyVisionConvert = !prefs.dolbyVisionConvert })
             }

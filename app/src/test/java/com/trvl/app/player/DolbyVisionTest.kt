@@ -24,14 +24,28 @@ class DolbyVisionTest {
         assertNull(DvCodec.parse("dvhe.x.06"))
     }
 
-    @Test fun decision() {
-        assertEquals(DvDecision.NOT_NEEDED, dolbyVisionDecision("dvhe.08.06", p8Device, true))
-        assertEquals(DvDecision.NOT_NEEDED, dolbyVisionDecision("hvc1.2.4.L153.B0", p8Device, true))
-        assertEquals(DvDecision.NOT_NEEDED, dolbyVisionDecision("dvhe.07.06", p7Device, true))
-        assertEquals(DvDecision.CONVERT, dolbyVisionDecision("dvhe.07.06", p8Device, true))
-        assertEquals(DvDecision.UNAVAILABLE, dolbyVisionDecision("dvhe.07.06", p8Device, false))
-        assertEquals(DvDecision.UNSUPPORTED, dolbyVisionDecision("dvhe.07.06", p8Device.copy(profile8 = false), true))
-        assertEquals(DvDecision.UNSUPPORTED, dolbyVisionDecision("dvhe.07.06", p8Device.copy(display = false), true))
+    private fun decide(codecs: String, device: DolbyVisionDevice, convert: Boolean = true, available: Boolean = true) =
+        dolbyVisionDecision(codecs, device, convert, available)
+
+    @Test fun onlyProfile7IsEverChanged() {
+        for (codecs in listOf("dvhe.08.06", "dvhe.05.06", "dvhe.04.06", "dav1.10.09", "hvc1.2.4.L153.B0")) {
+            assertEquals(codecs, DvDecision.NOT_NEEDED, decide(codecs, DolbyVisionDevice(false, false, false), convert = false))
+        }
+    }
+
+    @Test fun layersStayWhereTheHardwareTakesThem() {
+        assertEquals(DvDecision.NOT_NEEDED, decide("dvhe.07.06", p7Device))
+        assertEquals(DvDecision.NOT_NEEDED, decide("dvhe.07.06", p7Device, convert = false))
+        assertEquals(DvDecision.CONVERT, decide("dvhe.07.06", p8Device))
+    }
+
+    /** Media3 has no way to play profile 7 without a decoder for it: these used to end in "format not supported". */
+    @Test fun otherwiseTheHdr10BasePlays() {
+        assertEquals(DvDecision.BASE_NO_DISPLAY, decide("dvhe.07.06", p8Device.copy(display = false)))
+        assertEquals(DvDecision.BASE_NO_DISPLAY, decide("dvhe.07.06", p7Device.copy(display = false)))
+        assertEquals(DvDecision.BASE_NO_DECODER, decide("dvhe.07.06", p8Device.copy(profile8 = false)))
+        assertEquals(DvDecision.BASE_SWITCHED_OFF, decide("dvhe.07.06", p8Device, convert = false))
+        assertEquals(DvDecision.BASE_NO_CONVERTER, decide("dvhe.07.06", p8Device, available = false))
     }
 
     private fun nal(type: Int, vararg body: Int) = byteArrayOf((type shl 1).toByte(), 1) + body.map { it.toByte() }
@@ -51,7 +65,7 @@ class DolbyVisionTest {
         val rpu = nal(62, 0x07)
         val el = nal(63, 0x33, 0x44)
         val sample = annexB(nal(35, 0x50), vcl, el, rpu)
-        val r = filterProfile7Sample(sample, sample.size) { nal(62, 0x08) }
+        val r = filterProfile7Sample(sample, sample.size, rpu(nal(62, 0x08)))
         assertArrayEquals(annexB(nal(35, 0x50), vcl, nal(62, 0x08)), r.data)
         assertEquals(1, r.droppedEl)
         assertEquals(1, r.convertedRpu)
@@ -60,7 +74,7 @@ class DolbyVisionTest {
 
     @Test fun refusedRpuIsDropped() {
         val sample = annexB(nal(1, 0x11), nal(62, 0x07))
-        val r = filterProfile7Sample(sample, sample.size) { null }
+        val r = filterProfile7Sample(sample, sample.size, rpu(null))
         assertArrayEquals(annexB(nal(1, 0x11)), r.data)
         assertEquals(1, r.failedRpu)
     }
@@ -69,8 +83,12 @@ class DolbyVisionTest {
     private class Sink : TrackOutput {
         var bytes = ByteArray(0)
         val samples = mutableListOf<ByteArray>()
-        override fun format(format: Format) {}
-        override fun sampleData(input: DataReader, length: Int, allowEndOfInput: Boolean, sampleDataPart: Int): Int = error("unused")
+        var format: Format? = null
+        override fun format(format: Format) { this.format = format }
+        override fun sampleData(input: DataReader, length: Int, allowEndOfInput: Boolean, sampleDataPart: Int): Int {
+            val b = ByteArray(length)
+            return input.read(b, 0, length).also { bytes += b.copyOf(it) }
+        }
         override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) {
             bytes += data.data.copyOfRange(data.position, data.position + length)
         }
@@ -80,8 +98,14 @@ class DolbyVisionTest {
     }
 
     private fun int(n: Int) = byteArrayOf((n shr 24).toByte(), (n shr 16).toByte(), (n shr 8).toByte(), n.toByte())
-    private fun converting(sink: Sink) = Profile7TrackOutput(sink, { nal(62, 0x08) }, { DvDecision.CONVERT }, {})
-        .apply { format(Format.Builder().setCodecs("dvhe.07.06").build()) }
+    private fun rpu(converted: ByteArray?) = object : RpuConverter {
+        override fun toProfile81(nal: ByteArray) = converted
+        override fun layer(nal: ByteArray) = DvLayer.FEL
+    }
+    private var track: DvTrack? = null
+    private fun converting(sink: Sink, decision: DvDecision = DvDecision.CONVERT, converted: ByteArray? = nal(62, 0x08)) =
+        Profile7TrackOutput(sink, rpu(converted), { decision }, { track = it }, {})
+            .apply { format(Format.Builder().setSampleMimeType("video/dolby-vision").setCodecs("dvhe.07.06").build()) }
     private fun TrackOutput.write(b: ByteArray, part: Int = TrackOutput.SAMPLE_DATA_PART_MAIN) {
         if (b.isNotEmpty()) sampleData({ buffer, offset, _ -> b.copyInto(buffer, offset); b.size }, b.size, false, part)
     }
@@ -117,5 +141,32 @@ class DolbyVisionTest {
         val out = converting(Sink())
         out.write(picture)
         assertThrows(ParserException::class.java) { out.sampleMetadata(0, 0, picture.size + 4, 0, null) }
+    }
+
+    private fun Profile7TrackOutput.sample() { write(picture); sampleMetadata(0, 0, picture.size, 0, null) }
+
+    @Test fun theBaseIsPlainHevc() {
+        val sink = Sink()
+        converting(sink, DvDecision.BASE_NO_DISPLAY).sample()
+        assertEquals("video/hevc", sink.format!!.sampleMimeType)
+        assertNull(sink.format!!.codecs)
+        assertArrayEquals(annexB(nal(1, 0x11, 0x22)), sink.samples.single())
+        assertEquals(DvTrack("dvhe.07.06", DvDecision.BASE_NO_DISPLAY, DvLayer.FEL), track)
+    }
+
+    @Test fun aTrackTheDevicePlaysIsUntouchedAndStillDescribed() {
+        val sink = Sink()
+        val out = converting(sink, DvDecision.NOT_NEEDED)
+        repeat(3) { out.sample() }
+        assertEquals("dvhe.07.06", sink.format!!.codecs)
+        assertEquals(3, sink.samples.size)
+        sink.samples.forEach { assertArrayEquals(picture, it) }
+        assertEquals("Dolby Vision 7.6 (FEL) · dvhe.07.06", dvFileLabel(track!!))
+    }
+
+    @Test fun framesThatCouldNotBeConvertedAreCounted() {
+        val out = converting(Sink(), converted = null)
+        repeat(2) { out.sample() }
+        assertEquals(2, track!!.failedFrames)
     }
 }

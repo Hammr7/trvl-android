@@ -90,22 +90,22 @@ internal class ExoEngine(
     // SSA/ASS keep the file's styling through libass unless the user asked for their own style (read once per player).
     private val styled = if (assFileStyle) StyledSubtitles.createOrNull() else null
     private val renderers = TrvlRenderersFactory(context, styled)
-    private val facts = PlaybackFacts().apply { dolbyVision = DolbyVisionDevice.query(context) }
+    private val facts = PlaybackFacts()
     override val traffic = Traffic()
     private val http = videoHttpFactory().setTransferListener(traffic)
 
     /**
-     * MKV/MP4 extraction: libass's MKV support when styled ASS is on, wrapped by the Dolby Vision profile 7 → 8.1
-     * conversion where the hardware needs it and the setting allows it (docs/dolby-vision.md). ExoPlayer only: MPV
+     * MKV/MP4 extraction: libass's MKV support when styled ASS is on, wrapped by what makes Dolby Vision profile 7
+     * playable where the hardware doesn't take it: 8.1 if the setting allows it, else its HDR10 base (docs/dolby-vision.md). ExoPlayer only: MPV
      * demuxes with FFmpeg and gets neither.
      */
     private val extractors: androidx.media3.extractor.ExtractorsFactory = run {
         val base = styled?.extractors() ?: androidx.media3.extractor.DefaultExtractorsFactory()
-        val converter = Dovi.converter.takeIf { dolbyVisionConvert }
-        val device = facts.dolbyVision
-        facts.convertDolbyVision = converter != null
-        if (converter == null || device == null) base
-        else DolbyVisionExtractorsFactory(base, converter) { codecs -> dolbyVisionDecision(codecs, device, true) }
+        val device = DolbyVisionDevice.query(context)
+        android.util.Log.i("trvl.dv", "$device")
+        DolbyVisionExtractorsFactory(base, Dovi.converter, onTrack = { facts.dolbyVision = it }) { codecs ->
+            dolbyVisionDecision(codecs, device, dolbyVisionConvert, Dovi.converter != null)
+        }
     }
 
     /** Lets the decoder be chosen again while playing. */

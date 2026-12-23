@@ -60,11 +60,9 @@ class PlaybackFacts : AnalyticsListener {
 
     private var logged: List<Pair<Format, Boolean>> = emptyList()
 
-    /** Asked of the hardware once per playback, before the first tracks arrive. */
-    @Volatile internal var dolbyVision: DolbyVisionDevice? = null
+    /** The file's Dolby Vision profile 7 track, if it has one; set from the loading thread. */
+    @Volatile internal var dolbyVision: DvTrack? = null
 
-    /** Whether profile 7 → 8.1 conversion is on for this playback (setting on and libdovi loaded). */
-    @Volatile var convertDolbyVision = false
     override fun onTracksChanged(e: AnalyticsListener.EventTime, tracks: androidx.media3.common.Tracks) {
         val formats = tracks.groups.flatMap { g -> (0 until g.length).map { g.getTrackFormat(it) to g.isTrackSelected(it) } }
         if (formats.isEmpty() || formats == logged) return
@@ -76,12 +74,6 @@ class PlaybackFacts : AnalyticsListener {
                     "${f.width}x${f.height} ${f.channelCount}ch ${f.sampleRate}Hz ${f.averageBitrate}bps lang=${f.language} " +
                     "label=${f.label} supported=${g.isTrackSupported(i)}")
             }
-        }
-        // Dolby Vision: the stream's profile against what this device's decoders and display say (docs/dolby-vision.md).
-        formats.map { it.first }.firstOrNull { DvCodec.parse(it.codecs) != null }?.let { f ->
-            val device = dolbyVision ?: return@let
-            Log.i("trvl.tracks", "dolby vision ${f.codecs}: device p7=${device.profile7} p8=${device.profile8} " +
-                "display=${device.display} decision=${dolbyVisionDecision(f.codecs, device, converterAvailable = convertDolbyVision)}")
         }
     }
 }
@@ -160,7 +152,10 @@ private fun videoSection(ctx: Context, player: ExoPlayer, decoders: PlaybackFact
     val f = player.videoFormat
     val rows = mutableListOf(ctx.getString(R.string.info_engine) to engineLabel(ctx, "ExoPlayer ${androidx.media3.common.MediaLibraryInfo.VERSION}", reason))
     if (f != null) {
-        rows += ctx.getString(R.string.info_codec) to listOfNotNull(videoCodec(f), f.codecs).joinToString(" · ")
+        // What the file is; what trvl made of it for this device goes in a row of its own.
+        val dv = decoders.dolbyVision
+        rows += ctx.getString(R.string.info_codec) to if (dv != null) dvFileLabel(dv) else listOfNotNull(videoCodec(f), f.codecs).joinToString(" · ")
+        dv?.let { dvChange(ctx, it) }?.let { rows += ctx.getString(R.string.info_dv_change) to it }
         rows += ctx.getString(R.string.info_resolution) to "${f.width} × ${f.height}"
         if (f.frameRate > 0) rows += ctx.getString(R.string.info_frame_rate) to "%.3f fps".format(f.frameRate).trimEnd('0').trimEnd('.', ',')
         rows += "HDR" to hdr(ctx, f)
@@ -288,6 +283,29 @@ internal fun deviceSection(ctx: Context): InfoSection {
     rows += ctx.getString(R.string.info_hdmi_audio) to
         (encodings.joinToString(" · ").ifEmpty { ctx.getString(R.string.info_none) } + (channels?.let { " · " + ctx.getString(R.string.info_channels_max, it) } ?: ""))
     return InfoSection(ctx.getString(R.string.info_device), rows)
+}
+
+/** "Dolby Vision 7.6 (FEL) · dvhe.07.06". */
+internal fun dvFileLabel(dv: DvTrack): String =
+    "Dolby Vision ${dolbyVisionProfile(dv.codecs)}" + dv.layer?.let { " ($it)" }.orEmpty() + " · ${dv.codecs}"
+
+/** What was changed in a profile 7 file and why; null when it plays as it is. */
+private fun dvChange(ctx: Context, dv: DvTrack): String? {
+    val why = ctx.getString(when (dv.decision) {
+        DvDecision.NOT_NEEDED -> return null
+        DvDecision.CONVERT -> R.string.info_dv_why_profile7
+        DvDecision.BASE_NO_DISPLAY -> R.string.info_dv_why_display
+        DvDecision.BASE_NO_DECODER -> R.string.info_dv_why_decoder
+        DvDecision.BASE_SWITCHED_OFF -> R.string.info_dv_why_off
+        DvDecision.BASE_NO_CONVERTER -> R.string.info_dv_why_library
+    })
+    val what = when {
+        dv.decision.base -> ctx.getString(R.string.info_dv_base)
+        dv.layer != null -> ctx.getString(R.string.info_dv_converted_layer, dv.layer.name)
+        else -> ctx.getString(R.string.info_dv_converted)
+    }
+    val failed = if (dv.failedFrames > 0) " · " + ctx.getString(R.string.info_dv_failed, dv.failedFrames) else ""
+    return ctx.getString(R.string.info_engine_why, what, why) + failed
 }
 
 /** "HEVC Main 10", "Dolby Vision 8.6" … from the mime and the RFC 6381 codecs string. */

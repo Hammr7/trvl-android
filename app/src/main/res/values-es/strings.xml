@@ -127,6 +127,16 @@
     <string name="info_frames">Fotogramas</string>
     <string name="info_frames_value">%1$d mostrados · %2$d perdidos</string>
     <string name="info_dv_with_base">Dolby Vision %1$s · capa base %2$s</string>
+    <string name="info_dv_change">Conversión</string>
+    <string name="info_dv_converted">A perfil 8.1</string>
+    <string name="info_dv_converted_layer">A perfil 8.1, sin la capa %1$s</string>
+    <string name="info_dv_base">Base HDR10, sin Dolby Vision</string>
+    <string name="info_dv_why_profile7">este dispositivo no admite el perfil 7</string>
+    <string name="info_dv_why_display">la pantalla no lo admite</string>
+    <string name="info_dv_why_decoder">este dispositivo no admite el perfil 7 ni el 8</string>
+    <string name="info_dv_why_off">la conversión está desactivada en Ajustes</string>
+    <string name="info_dv_why_library">la conversión no está disponible en este dispositivo</string>
+    <string name="info_dv_failed">fotogramas sin Dolby Vision: %1$d</string>
     <string name="info_track">Pista</string>
     <string name="info_n_of">%1$d de %2$d</string>
     <string name="info_format">Formato</string>
@@ -198,6 +208,7 @@
     <string name="quality_device">La que admita la TV</string>
     <string name="prefer">Preferir</string>
     <string name="dv_profile7">Dolby Vision perfil 7</string>
+    <string name="dv_profile7_help">Si lo desactivas, en los dispositivos sin perfil 7 esos archivos se ven en HDR10.</string>
     <string name="dv_convert">Convertir a 8.1 si hace falta</string>
     <string name="match_frame_rate">Frecuencia de la pantalla</string>
     <string name="match_frame_rate_help">Las películas a 24 fps se ven sin tirones. La TV se queda en negro 1–2 s en cada cambio, antes del vídeo y al cerrarlo.</string>

@@ -55,28 +55,45 @@ internal data class DolbyVisionDevice(val profile7: Boolean, val profile8: Boole
     }
 }
 
-internal enum class DvDecision {
-    /** Not Dolby Vision profile 7, or the device plays profile 7 itself: untouched. */
+/** What happens to a video track; the ones with [base] play the profile 7 file's HDR10 picture, without Dolby Vision. */
+internal enum class DvDecision(val base: Boolean = false) {
+    /** Not Dolby Vision profile 7, or the device plays profile 7 itself: untouched, every layer in place. */
     NOT_NEEDED,
-    /** Profile 7 that would play as 8.1, but the conversion is switched off or not available in this build. */
-    UNAVAILABLE,
-    /** Profile 7 and the device has no profile 8 decoder or no Dolby Vision display: converting would not help. */
-    UNSUPPORTED,
     /** Profile 7 → 8.1: drop the enhancement layer, rewrite the RPU and the codecs string. */
     CONVERT,
+    BASE_NO_DISPLAY(base = true),
+    BASE_NO_DECODER(base = true),
+    BASE_SWITCHED_OFF(base = true),
+    /** No libdovi for this device's ABI. */
+    BASE_NO_CONVERTER(base = true),
 }
 
-/** Whether to convert a track, from its codecs string, the device and whether a converter is present. */
-internal fun dolbyVisionDecision(codecs: String?, device: DolbyVisionDevice, converterAvailable: Boolean): DvDecision {
-    val dv = DvCodec.parse(codecs) ?: return DvDecision.NOT_NEEDED
-    if (dv.profile != 7 || device.profile7) return DvDecision.NOT_NEEDED
-    if (!device.profile8 || !device.display) return DvDecision.UNSUPPORTED
-    return if (converterAvailable) DvDecision.CONVERT else DvDecision.UNAVAILABLE
+/**
+ * What to do with a track, from its codecs string and the device. The layers stay only where both the decoder and the
+ * display say they take them: without a Dolby Vision display they can't be shown, and Media3 itself then plays the
+ * HDR10 base of profiles 4 and 8. It has no such way out for profile 7, which would not play at all.
+ */
+internal fun dolbyVisionDecision(codecs: String?, device: DolbyVisionDevice, convert: Boolean, converterAvailable: Boolean): DvDecision = when {
+    DvCodec.parse(codecs)?.profile != 7 -> DvDecision.NOT_NEEDED
+    !device.display -> DvDecision.BASE_NO_DISPLAY
+    device.profile7 -> DvDecision.NOT_NEEDED
+    !device.profile8 -> DvDecision.BASE_NO_DECODER
+    !convert -> DvDecision.BASE_SWITCHED_OFF
+    !converterAvailable -> DvDecision.BASE_NO_CONVERTER
+    else -> DvDecision.CONVERT
 }
+
+/** Profile 7's second layer: FEL adds picture detail, MEL is empty (only metadata). */
+internal enum class DvLayer { MEL, FEL }
+
+/** A profile 7 track as it is in the file and what was done with it, for the info panel. */
+internal data class DvTrack(val codecs: String, val decision: DvDecision, val layer: DvLayer? = null, val failedFrames: Int = 0)
 
 /** Rewrites one Dolby Vision profile 7 RPU (the payload of a NAL unit of type 62) as profile 8.1; null if it can't. */
-internal fun interface RpuConverter {
+internal interface RpuConverter {
     fun toProfile81(nal: ByteArray): ByteArray?
+    /** Which second layer the RPU describes; null if it has none or can't be read. */
+    fun layer(nal: ByteArray): DvLayer?
 }
 
 /** HEVC NAL unit types Dolby Vision uses in a single-track stream. */
@@ -95,9 +112,10 @@ internal data class FilteredSample(val data: ByteArray, val droppedEl: Int, val 
 /**
  * Takes one Annex-B access unit (4-byte start codes, as Media3's MKV and MP4 extractors hand HEVC to the decoder)
  * and returns it with every enhancement-layer NAL removed and every RPU passed through [converter]. An RPU the
- * converter refuses is dropped (the frame then plays as HDR10) rather than passed on as profile 7.
+ * converter refuses is dropped (the frame then plays as HDR10) rather than passed on as profile 7. Without a
+ * [converter] every RPU goes: what is left is plain HDR10.
  */
-internal fun filterProfile7Sample(sample: ByteArray, length: Int, converter: RpuConverter): FilteredSample {
+internal fun filterProfile7Sample(sample: ByteArray, length: Int, converter: RpuConverter?): FilteredSample {
     val out = ByteArrayOutputStream(length)
     var droppedEl = 0
     var converted = 0
@@ -106,7 +124,7 @@ internal fun filterProfile7Sample(sample: ByteArray, length: Int, converter: Rpu
         if (start >= end) return@forEachNal
         when (DvNal.type(sample, start)) {
             DvNal.EL -> droppedEl++
-            DvNal.RPU -> {
+            DvNal.RPU -> if (converter != null) {
                 val rewritten = converter.toProfile81(sample.copyOfRange(start, end))
                 if (rewritten == null) failed++ else { converted++; out.write(START_CODE); out.write(rewritten) }
             }
@@ -114,6 +132,12 @@ internal fun filterProfile7Sample(sample: ByteArray, length: Int, converter: Rpu
         }
     }
     return FilteredSample(out.toByteArray(), droppedEl, converted, failed)
+}
+
+/** The first RPU of an access unit, or null. */
+internal fun firstRpu(sample: ByteArray): ByteArray? {
+    forEachNal(sample, sample.size) { start, end -> if (start < end && DvNal.type(sample, start) == DvNal.RPU) return sample.copyOfRange(start, end) }
+    return null
 }
 
 private val START_CODE = byteArrayOf(0, 0, 0, 1)

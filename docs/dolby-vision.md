@@ -1,10 +1,9 @@
-# Dolby Vision profile 7 → 8.1
+# Dolby Vision profile 7
 
-Status: implemented; works on a Google TV Streamer (2026-12-21: a profile 7.6 film, 0 dropped frames). A profile 7 track is converted to 8.1 when the setting is on
-(default), libdovi loaded for the device's ABI, and the hardware has a profile 8 decoder and a Dolby Vision display
-but no profile 7 decoder. Everything else plays exactly as before. ExoPlayer only: the conversion is an extractor
-wrapper (`ExoEngine` in `player/Engine.kt`, layered over libass's MKV extractors), and the MPV engine demuxes with
-FFmpeg, so a profile 7 file on MPV plays as it always did there (base layer, tone-mapped by `vo=gpu`).
+Status: implemented; works on a Google TV Streamer (2026-12-23: a profile 7.6 FEL film, 0 dropped frames). A profile 7
+track keeps all its layers where the decoder and the display take them; otherwise it is converted to 8.1, or played as
+its HDR10 base (table below). Nothing else is touched. ExoPlayer only: this is an extractor wrapper (`ExoEngine` in
+`player/Engine.kt`, over libass's MKV extractors); MPV demuxes with FFmpeg and shows the base layer tone-mapped.
 
 ## What Media3 1.11.1 does with a profile 7 file on its own
 - MKV: `MatroskaExtractor` reads the `dvcC`/`dvvC` block-addition mapping, sets `sampleMimeType = video/dolby-vision`
@@ -14,10 +13,9 @@ FFmpeg, so a profile 7 file on MPV plays as it always did there (base layer, ton
   `MediaCodecUtil.getAlternativeCodecMimeType` first; otherwise it takes the `video/dolby-vision` decoders plus the
   alternatives. The alternative (HEVC base layer) exists only for profiles 4 (DvheDtr) and 8 (DvheSt), **not 7**
   (DvheDtb).
-- So on a device whose Dolby Vision decoder lacks DvheDtb, the decoder is found but its profile check fails
-  (format exceeds capabilities), and there is no HEVC fallback. trvl's track selector has
-  `setExceedRendererCapabilitiesIfNecessary(false)`, so the video track is expected to stay **off** (audio only).
-  This is reasoning from the source, not yet seen on a device: the `trvl.tracks` line `supported=` confirms it.
+- So without a DvheDtb decoder there is no HEVC fallback, and trvl's track selector
+  (`setExceedRendererCapabilitiesIfNecessary(false)`) leaves the video off: "format not supported". Checked in 1.11.1's
+  bytecode. That is why trvl offers the base layer itself.
 - Devices that do list DvheDtb (rare) play it as is.
 
 ## Capability query (asked of the hardware at playback, never per device)
@@ -26,20 +24,28 @@ FFmpeg, so a profile 7 file on MPV plays as it always did there (base layer, ton
   `DolbyVisionProfileDvheDtb` → profile 7, `DolbyVisionProfileDvheSt` → profile 8.
 - The default display's `HdrCapabilities` contains `HDR_TYPE_DOLBY_VISION` (the same test Media3 uses).
 
-`dolbyVisionDecision(codecs, device, converterAvailable)`:
+`dolbyVisionDecision` (`player/DolbyVision.kt`), first match wins:
 | stream | device | result |
 |---|---|---|
 | not DV, or DV not profile 7 | any | `NOT_NEEDED` |
-| profile 7 | has P7 decoder | `NOT_NEEDED` (plays natively) |
-| profile 7 | no P8 decoder or no DV display | `UNSUPPORTED` |
-| profile 7 | P8 + DV display, converter present | `CONVERT` |
-| profile 7 | P8 + DV display, setting off or no libdovi | `UNAVAILABLE` |
+| profile 7 | no DV display, whatever the decoder | `BASE_NO_DISPLAY` |
+| profile 7 | P7 decoder | `NOT_NEEDED` (plays as is, every layer) |
+| profile 7 | no P8 decoder | `BASE_NO_DECODER` |
+| profile 7 | P8, setting off / no libdovi for the ABI | `BASE_SWITCHED_OFF` / `BASE_NO_CONVERTER` |
+| profile 7 | P8 | `CONVERT` |
+
+`BASE_*`: EL and RPU dropped, format rewritten to `video/hevc` with the base layer's own codecs string (from its SPS:
+without it Android may pick an 8-bit decoder). The first row about displays follows what Media3 does with profiles 4
+and 8. A device that takes profile 7 but doesn't say so loses the EL: nothing can tell, except the info panel.
+
+The info panel shows the file as it is ("Dolby Vision 7.6 (FEL)") and, if changed, a Conversion row with what and why.
+FEL or MEL is read by libdovi from the first frame's RPU (`Dovi.enhancementLayer`), also when the track is untouched.
 
 ## Where the conversion hooks in
 `DolbyVisionExtractorsFactory` wraps the `ExtractorsFactory` given to `ProgressiveMediaSource.Factory`, and wraps
 each video `TrackOutput` (`Profile7TrackOutput`), so it works for MKV and MP4 alike and needs no custom renderer:
 1. `format()`: when the decision is `CONVERT`, `codecs` becomes `dvhe.08.<level>`. Media3 then picks the DvheSt
-   decoder (or the HEVC base-layer fallback where there is no DV display). `initializationData` (hvcC) is unchanged:
+   decoder. `initializationData` (hvcC) is unchanged:
    the base layer is the same HEVC Main 10 stream.
 2. Each sample is buffered whole and filtered (`filterProfile7Sample`): EL NALs (type 63) are dropped, each RPU
    (type 62) is passed to an `RpuConverter`; an RPU it refuses is dropped, so that frame plays as HDR10 instead of
@@ -55,13 +61,12 @@ each video `TrackOutput` (`Profile7TrackOutput`), so it works for MKV and MP4 al
    not needed. Inputs over 64 KiB are refused; a Rust panic is caught and becomes "refused". One small native call per
    frame.
 
-Logging: `trvl.tracks` prints, for a DV track, the device's P7/P8/display answers and the decision; `trvl.dv`
-(the wrapper, once active) prints the codecs seen, the decision, and for the first sample the EL NALs dropped and
-RPUs converted/failed. A device test reads those, never an error message.
+Logging: `trvl.dv` prints the device's P7/P8/display answers, the codecs seen and the decision, and for the first
+sample its layer, the EL NALs dropped and the RPUs converted/failed. A device test reads those, never an error message.
 
 ## Turning it on / off
 Settings → Playback → "Dolby Vision profile 7: Convert to 8.1 when needed" (`UserPrefs.dolbyVisionConvert`, default
-on), also on the phone page (`playback.dolbyVisionConvert`). Off means the default extractors are used untouched. It
+on), also on the phone page (`playback.dolbyVisionConvert`). Off, profile 7 plays as HDR10 where the hardware doesn't take it. It
 applies to the next playback.
 
 ## Risks

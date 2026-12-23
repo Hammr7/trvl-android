@@ -150,8 +150,8 @@ editable. Never hardcode another client's identity or secret.
   `assFileStyle` (default on: the file's styling; off: the user's style). Rules and mapping: `docs/ui.md` (Player).
 - MediaSession (`player/PlayerSession.kt`, media3-session): published while the player is on screen, around whichever
   engine's `Player` is active (recreated on engine fallback). No service, nothing plays in the background.
-- Dolby Vision profile 7 → 8.1 (`player/DolbyVision*.kt`, `Dovi.kt`, `docs/dolby-vision.md`): an extractor wrapper,
-  so ExoPlayer only; MPV is unaffected. Setting `UserPrefs.dolbyVisionConvert`.
+- Dolby Vision profile 7 (`player/DolbyVision*.kt`, `Dovi.kt`, `docs/dolby-vision.md`): untouched where decoder and
+  display take it, else 8.1, else its HDR10 base. An extractor wrapper, so ExoPlayer only; MPV is unaffected. Setting `UserPrefs.dolbyVisionConvert`.
 - Screen refresh rate ("24p", `player/FrameRate.kt`, `FrameRateProbe.kt`): TV-only setting `UserPrefs.matchFrameRate`,
   off by default; switches with `preferredDisplayModeId` before any engine exists and restores when the player closes.
   Rules: `docs/ui.md` (Player). Media3 doesn't report MKV's frame rate, so the probe reads DefaultDuration itself.

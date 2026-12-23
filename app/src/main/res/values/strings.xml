@@ -129,6 +129,16 @@
     <string name="info_frames">Frames</string>
     <string name="info_frames_value">%1$d shown · %2$d dropped</string>
     <string name="info_dv_with_base">Dolby Vision %1$s · base layer %2$s</string>
+    <string name="info_dv_change">Conversion</string>
+    <string name="info_dv_converted">To profile 8.1</string>
+    <string name="info_dv_converted_layer">To profile 8.1, without the %1$s layer</string>
+    <string name="info_dv_base">HDR10 base, without Dolby Vision</string>
+    <string name="info_dv_why_profile7">this device doesn’t support profile 7</string>
+    <string name="info_dv_why_display">the screen doesn’t support it</string>
+    <string name="info_dv_why_decoder">this device supports neither profile 7 nor 8</string>
+    <string name="info_dv_why_off">conversion is off in Settings</string>
+    <string name="info_dv_why_library">conversion isn’t available on this device</string>
+    <string name="info_dv_failed">frames without Dolby Vision: %1$d</string>
     <string name="info_track">Track</string>
     <string name="info_n_of">%1$d of %2$d</string>
     <string name="info_format">Format</string>
@@ -200,6 +210,7 @@
     <string name="quality_device">What the TV supports</string>
     <string name="prefer">Prefer</string>
     <string name="dv_profile7">Dolby Vision profile 7</string>
+    <string name="dv_profile7_help">When off, on devices without profile 7 those files play as HDR10.</string>
     <string name="dv_convert">Convert to 8.1 when needed</string>
     <string name="match_frame_rate">Screen refresh rate</string>
     <string name="match_frame_rate_help">Shows 24 fps films without judder. The TV goes black for 1–2 s when it switches, before the video and after closing it.</string>
