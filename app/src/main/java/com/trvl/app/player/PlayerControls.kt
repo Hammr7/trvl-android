@@ -614,7 +614,7 @@ private fun ControlButton(
             contentAlignment = Alignment.Center,
         ) {
             if (icon != null) Icon(icon, description, tint = fg, modifier = Modifier.size(if (large) Specs.Player.bigIcon else Specs.Player.icon))
-            if (text != null) Text(text, color = fg, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (text != null) Text(text, color = fg, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
         if (showLabel && description != null && (focused || taps > 0)) Text(
             description, color = Tokens.onVideo, style = MaterialTheme.typography.labelLarge, maxLines = 1,
@@ -751,7 +751,7 @@ private fun CheckRow(label: String, note: String?, checked: Boolean, enabled: Bo
             Text(label, color = if (focused) Tokens.onFocus else if (enabled) Tokens.textPrimary else Tokens.textSecondary, style = MaterialTheme.typography.titleSmall)
             note?.let { Text(it, color = if (focused) Tokens.onFocus else Tokens.textSecondary, style = MaterialTheme.typography.bodySmall) }
         }
-        if (checked) Icon(Icons.Rounded.Check, null, tint = if (focused) Tokens.onFocus else Tokens.accent, modifier = Modifier.size(Specs.Player.sheetIcon))
+        if (checked) Icon(Icons.Rounded.Check, null, tint = if (focused) Tokens.onFocus else Tokens.accent2, modifier = Modifier.size(Specs.Player.sheetIcon))
     }
 }
 
@@ -763,7 +763,8 @@ private fun DelayRow(delayMs: Int, onChange: (Int) -> Unit) {
             Text(stringResource(R.string.subtitle_delay), color = Tokens.textPrimary, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             Text(formatSubtitleDelay(delayMs), color = if (delayMs == 0) Tokens.textSecondary else Tokens.accent2, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
-        Row(Modifier.padding(top = Tokens.s1), horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+        // Reset goes under them where a theme leaves no room for it, instead of breaking its word.
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = Tokens.s1), horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
             ControlButton(null, null, text = "−") { onChange(stepSubtitleDelay(delayMs, -1)) }
             ControlButton(null, null, text = "+") { onChange(stepSubtitleDelay(delayMs, 1)) }
             ControlButton(null, null, text = stringResource(R.string.subtitle_delay_reset), enabled = delayMs != 0) { onChange(0) }

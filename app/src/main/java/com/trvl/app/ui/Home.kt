@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -185,7 +186,9 @@ fun HomeScreen(repo: CatalogRepository, nav: Navigator, shown: Boolean, top: Dp,
     val rowTitle = MaterialTheme.typography.titleLarge.lineHeight
     val pinRow = remember(density, rowTitle) { PinStart(with(density) { rowTitle.toPx() + Tokens.s1.toPx() }) }
     Column(Modifier.fillMaxSize()) {
-        if (tv || tabletHero) HomeHero(top, repo)
+        if ((tv || tabletHero) && Tokens.featured) HomeHero(top, repo)
+        // The rows have the hero's place, but never the bar's.
+        else if (tv || tabletHero) Spacer(Modifier.height(top))
         CompositionLocalProvider(LocalBringIntoViewSpec provides if (tv) pinRow else LocalBringIntoViewSpec.current) {
             // Lazy: only the rows on screen are composed. A plain scrolling Column built every row and poster
             // (about 170) in the first frame, which froze the Streamer for seconds.
@@ -300,7 +303,7 @@ private fun HomeHero(top: Dp, repo: CatalogRepository) {
     val order = LocalPrefs.current.let { p -> p.revision.intValue; p.logoOrder }
     val url = card?.let { com.trvl.app.data.TmdbLogos.url(it.type, it.tmdbId, order) }
     var failed by remember(url) { mutableStateOf(false) }
-    val logo = url.takeUnless { failed }
+    val logo = url.takeUnless { failed || !Tokens.titleLogos }
     var overview by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(card?.titleId, card?.tmdbId) {
         overview = null

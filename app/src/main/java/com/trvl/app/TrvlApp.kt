@@ -33,6 +33,7 @@ class TrvlApp : Application() {
         com.trvl.app.data.CrashLog.install(this)
         userPrefs = com.trvl.app.data.UserPrefs(getSharedPreferences("settings", MODE_PRIVATE))
         com.trvl.app.ui.interfaceMode.value = userPrefs.interfaceMode
+        com.trvl.app.ui.chosenTheme.value = com.trvl.app.ui.themeOf(userPrefs.theme)
         Playback.secrets = Secrets(getSharedPreferences("secrets", MODE_PRIVATE))
         com.trvl.app.player.FileFactsStore.init(this)
         Playback.displays = getSystemService(android.hardware.display.DisplayManager::class.java)

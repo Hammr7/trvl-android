@@ -27,6 +27,7 @@ field, so a TV never needs the remote's keyboard. Code: `remote/RemoteConfigServ
   address and its key untouched). A new field goes in its section with `put`.
 - Rebuilt from the API's answer after each save. Text typed and not yet saved survives that (`drafts`), and so does focus.
 - While the catalog syncs it asks every 3 s and changes only the catalog card.
+- The theme (`theme.id`) changes in place, on the TV and on the page, whose CSS variables come with the settings (`PageTheme.kt`).
 - The app's language changes in place (`locale` in the activity's `configChanges`): a restart would close the server.
 
 ## Android 17

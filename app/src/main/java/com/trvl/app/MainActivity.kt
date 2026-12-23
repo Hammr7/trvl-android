@@ -6,11 +6,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.edit
+import androidx.core.view.WindowCompat
 import com.trvl.app.data.Library
 import com.trvl.app.ui.App
 import com.trvl.app.ui.TrvlTheme
+import com.trvl.app.ui.appTheme
 import com.trvl.app.work.HomeRows
 import com.trvl.app.work.TitleRef
 import kotlin.concurrent.thread
@@ -20,7 +23,7 @@ class MainActivity : ComponentActivity() {
     private val requested = mutableStateOf<TitleRef?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Always dark: light system-bar icons whatever the device's theme.
+        // Light icons, as nearly every theme is dark, whatever the device's; a light one changes them below.
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         // Convenience data on this device only (not secret): plain app-private preferences, as Replayer.
@@ -31,7 +34,11 @@ class MainActivity : ComponentActivity() {
         val catalog = app.catalog
         // Not on a restart or from the recent apps: the title was opened then already.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) requested.value = HomeRows.requested(intent)
-        setContent { TrvlTheme { App(library, userPrefs, catalog, app.updates, requested) } }
+        setContent {
+            val light = appTheme.value.light
+            SideEffect { WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }
+            TrvlTheme { App(library, userPrefs, catalog, app.updates, requested) }
+        }
     }
 
     override fun onStart() {

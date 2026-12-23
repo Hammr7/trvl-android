@@ -70,6 +70,11 @@ class UserPrefs(private val sp: SharedPreferences) {
         get() = com.trvl.app.ui.InterfaceMode.entries.firstOrNull { it.name == sp.getString("interface_mode", null) } ?: com.trvl.app.ui.InterfaceMode.AUTO
         set(v) = put { putString("interface_mode", v.name) }
 
+    /** The theme's id (ui/Themes.kt). */
+    var theme: String
+        get() = com.trvl.app.ui.themeOf(sp.getString("theme", null)).id
+        set(v) = put { putString("theme", v) }
+
     /** Which logo a title shows, most wanted first. */
     var logoOrder: List<LogoKind>
         get() = sp.getString("logo_order", null)?.let { LogoKind.parse(it.split(',')) } ?: LogoKind.entries

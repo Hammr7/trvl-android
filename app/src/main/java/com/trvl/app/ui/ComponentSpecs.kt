@@ -18,7 +18,7 @@ fun deviceClass(): DeviceClass = when {
     else -> DeviceClass.PHONE
 }
 
-/** The same for sizes made of the spacing scale, read each time so they follow the theme's density. */
+/** The same for sizes made of the theme's scales, read each time so they follow it. */
 class PerDeviceSpace(private val tv: () -> Dp, private val tablet: () -> Dp, private val phone: () -> Dp) {
     @Composable
     operator fun invoke(): Dp = when (deviceClass()) {
@@ -62,6 +62,9 @@ object Specs {
     }
 
     object Tag {
+        /** At most: a roomy theme must not push the last tag of a file off a phone. */
+        val padH = 8.dp
+        val gap = 8.dp
         val padV = 2.dp
     }
 
@@ -82,9 +85,9 @@ object Specs {
     object Poster {
         const val RATIO = 2f / 3f
         /** In a Home row. */
-        val rowWidth = PerDevice(tv = 100.dp, tablet = 104.dp, phone = 104.dp)
+        val rowWidth = PerDeviceSpace(tv = { 100.dp * Tokens.posterScale }, tablet = { 104.dp * Tokens.posterScale }, phone = { 104.dp * Tokens.posterScale })
         /** Narrowest in a grid, which fits as many columns as it can. On TV nine to a row, two full rows on screen. */
-        val gridWidth = PerDevice(tv = 88.dp, tablet = 104.dp, phone = 104.dp)
+        val gridWidth = PerDeviceSpace(tv = { 88.dp * Tokens.posterScale }, tablet = { 104.dp * Tokens.posterScale }, phone = { 104.dp * Tokens.posterScale })
         val gap = PerDeviceSpace(tv = { Tokens.sMid }, tablet = { Tokens.s2 }, phone = { Tokens.s2 })
         /** Around a grid or row. On TV just room for the focus glow: the screen's own margin does the rest. */
         val edge = PerDeviceSpace(tv = { Tokens.s1 }, tablet = { Tokens.s2 }, phone = { Tokens.s2 })
@@ -135,6 +138,10 @@ object Specs {
         val column get() = margin + 48.dp
         /** Where the content starts: after the bar and a margin, less the glow room the content adds itself. */
         val contentStart get() = column + margin - Tokens.s1
+        /** The same with the bar on top, where nothing stands beside the content. */
+        val contentStartUnder get() = margin - Tokens.s1
+        /** The bar on top, from the screen's margin to the content. */
+        val rowHeight = PerDeviceSpace(tv = { 40.dp + Tokens.s1 + Tokens.s2 }, tablet = { 48.dp + Tokens.s1 + Tokens.s2 }, phone = { 0.dp })
         /** At the bottom of a phone (Material's is 80 dp). */
         val bottomHeight = 52.dp
     }
@@ -185,6 +192,15 @@ object Specs {
         val formInSight = 160.dp
     }
 
+    /** A theme in Settings, drawn in its own colours. */
+    object ThemeSample {
+        /** Two side by side on the narrowest phone, in the roomiest theme. */
+        val width = 90.dp
+        val ring = 5.dp
+        val bar = 40.dp
+        val dot = 12.dp
+    }
+
     object Dialog {
         val maxWidth get() = TitlePage.columnMax
         val phonePageWidth = 480.dp
@@ -224,8 +240,8 @@ object Specs {
 
     object InfoPanel {
         val maxWidth = 1100.dp
-        val labels = 130.dp
-        val labelsNarrow = 100.dp
+        val labels get() = if (Tokens.wideLetters) 150.dp else 130.dp
+        val labelsNarrow get() = if (Tokens.wideLetters) 116.dp else 100.dp
         /** Two columns from this screen width. */
         const val TWO_COLUMNS_FROM = 600
         val rowGap = 2.dp

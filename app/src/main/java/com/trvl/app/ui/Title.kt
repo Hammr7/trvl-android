@@ -147,7 +147,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
     LaunchedEffect(card.tmdbId) { withContext(Dispatchers.IO) { com.trvl.app.data.TmdbLogos.ensure(card.type, card.tmdbId) } }
     val prefsStore = LocalPrefs.current
     @Suppress("UNUSED_VARIABLE") val prefsRev = prefsStore.revision.intValue
-    val logo = com.trvl.app.data.TmdbLogos.url(card.type, card.tmdbId, prefsStore.logoOrder)
+    val logo = com.trvl.app.data.TmdbLogos.url(card.type, card.tmdbId, prefsStore.logoOrder).takeIf { Tokens.titleLogos }
     val prefs = prefsStore.playback(d.originalLanguage)
     // The episode Continue watching shows for this series: Play starts it, and the page opens on its season.
     val library = LocalLibrary.current
@@ -631,7 +631,7 @@ private fun Modifier.readingSweep(): Modifier {
  */
 @Composable
 private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Boolean, modifier: Modifier) {
-    val gap = Arrangement.spacedBy(Tokens.s1)
+    val gap = Arrangement.spacedBy(minOf(Tokens.s1, Specs.Tag.gap))
     val picture: @Composable () -> Unit = {
         label?.let { Text(it, fontWeight = FontWeight.Bold) }
         // On wide screens the quality has a column of its own, so every line starts alike; empty when unknown, never a bare
@@ -678,7 +678,8 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
     if (isPhone()) {
         Column(modifier) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) { picture() }
+                // Scrolls only when it doesn't fit, like the audio under it.
+                Row(Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) { picture() }
                 size()
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {

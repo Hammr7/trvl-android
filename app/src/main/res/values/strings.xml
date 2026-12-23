@@ -110,6 +110,17 @@
     <string name="audio_out_pcm">PCM: decoded on this device</string>
     <string name="audio_dts_decoded">Decoded in the app to multichannel PCM: this device can\'t send DTS-HD or full-rate DTS out as is</string>
     <string name="language">Language</string>
+    <string name="theme">Theme</string>
+    <string name="theme_help">The app\'s colours, shapes and arrangement. It changes at once.</string>
+    <string name="theme_graphite">Graphite</string>
+    <string name="theme_oled">OLED black</string>
+    <string name="theme_midnight">Midnight</string>
+    <string name="theme_forest">Forest</string>
+    <string name="theme_amber">Amber</string>
+    <string name="theme_terminal">Terminal</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_bubble">Bubble</string>
+    <string name="theme_marquee">Marquee</string>
     <string name="interface_title">Interface</string>
     <string name="interface_mode">Interface for</string>
     <string name="interface_help">Automatic picks it from the device. Change it if trvl takes your TV box for a tablet.</string>

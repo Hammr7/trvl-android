@@ -132,7 +132,7 @@ private fun Section(s: InfoSection, labelWidth: androidx.compose.ui.unit.Dp = Sp
     // Wider with a bigger system font, or the longest labels break.
     val labels = labelWidth * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
     Column(verticalArrangement = Arrangement.spacedBy(Specs.InfoPanel.rowGap)) {
-        Text(s.title.uppercase(), color = Tokens.accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(s.title.uppercase(), color = Tokens.accent2, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         s.rows.forEach { (label, value) ->
             // The label column is fixed, so a long value wraps inside its own column, never under the label.
             Row {

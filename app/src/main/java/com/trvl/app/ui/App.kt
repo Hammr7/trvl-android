@@ -180,6 +180,7 @@ fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogSt
             // The tabs stay composed under pushed screens, hidden and unfocusable, so coming back keeps every
             // scroll position (Replayer measured this as the cheapest way back on the Streamer).
             val onHome = route == Route.Home
+            androidx.compose.runtime.SideEffect { filmOnScreen.value = route is Route.Play }
             // Search stays composed under what it opens, and so would its keyboard, over the new screen.
             val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
             LaunchedEffect(onHome) { if (!onHome) keyboard?.hide() }
@@ -308,6 +309,7 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
     // Where Right from the rail goes in the open tab: the rail is centred, so a short screen (My List with a few posters
     // at the top) has nothing in the directional beam.
     val tabEntry = remember { FocusRequester() }
+    val settingsTabs = remember { FocusRequester() }
     var barFocused by remember { mutableStateOf(false) }
     // Phones draw under the system bars (the bars fade over the content); wide screens keep the safe area.
     val phone = isPhone()
@@ -315,6 +317,10 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
     // The rail (floating pill) is the navigation wherever the screen is wide, also on a phone on its side.
     val sideways = isPhoneSideways()
     val rail = wide || sideways
+    // Some themes lay it along the top instead (wide screens only).
+    val onTop = wide && Tokens.menuOnTop
+    val contentStart = if (!rail) 0.dp else if (onTop) Specs.NavBar.contentStartUnder else Specs.NavBar.contentStart
+    val wideTop = Tokens.overscanV + if (onTop) Specs.NavBar.rowHeight() else 0.dp
     val density = androidx.compose.ui.platform.LocalDensity.current
     val statusTop = if (phone) with(density) { WindowInsets.statusBars.getTop(density).toDp() } else 0.dp
     val navBottom = if (phone) with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } else 0.dp
@@ -330,16 +336,16 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
         val bleed = rail && t in gridTabs
         Box(
             if (t == Tab.HOME || bleed) Modifier
-            else Modifier.padding(start = if (rail) Specs.NavBar.contentStart else 0.dp, top = if (wide) (if (t in gridTabs) 0.dp else top) else top + (if (t in selfInset) 0.dp else LocalStatusInset.current), bottom = if (phone && (t in gridTabs || t == Tab.SETTINGS)) 0.dp else bottom).tvEndMargins(),
+            else Modifier.padding(start = contentStart, top = if (wide) (if (t in gridTabs) 0.dp else top) else top + (if (t in selfInset) 0.dp else LocalStatusInset.current), bottom = if (phone && (t in gridTabs || t == Tab.SETTINGS)) 0.dp else bottom).tvEndMargins(),
         ) {
           CompositionLocalProvider(
-            LocalContentStart provides (if (bleed) Specs.NavBar.contentStart else 0.dp),
+            LocalContentStart provides (if (bleed) contentStart else 0.dp),
             LocalContentEnd provides (if (bleed && isTv()) Specs.NavBar.margin - Tokens.s1 else 0.dp),
             LocalBottomInset provides (if (phone && t in gridTabs) bottom else 0.dp),
           ) {
             when (t) {
                 Tab.HOME -> {
-                    val inset = if (rail) Specs.NavBar.contentStart else 0.dp
+                    val inset = contentStart
                     // Home spans the screen so rows scroll under the rail column; its own messages stay in the content column.
                     CompositionLocalProvider(LocalHomeInset provides inset) {
                         when (val c = catalog.state.value) {
@@ -355,7 +361,7 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
                         }
                     }
                 }
-                Tab.SETTINGS -> SettingsScreen(nav, catalog, addCatalog)
+                Tab.SETTINGS -> SettingsScreen(nav, catalog, addCatalog, settingsTabs)
                 Tab.MOVIES -> catalog.repo()?.let { BrowseScreen(it, MediaType.MOVIE, nav) } ?: NoCatalogYet(null, onAdd, phoneConfig)
                 Tab.SERIES -> catalog.repo()?.let { BrowseScreen(it, MediaType.SERIES, nav) } ?: NoCatalogYet(null, onAdd, phoneConfig)
                 Tab.MY_LIST -> MyListScreen(nav)
@@ -384,7 +390,7 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
             runCatching { currentTab.requestFocus() }
         }
     }
-    CompositionLocalProvider(LocalScreenShown provides shown, LocalStatusInset provides (if (phone) statusTop else if (rail) Tokens.overscanV else 0.dp), LocalNavInset provides navBottom) {
+    CompositionLocalProvider(LocalScreenShown provides shown, LocalStatusInset provides (if (phone) statusTop else if (rail) wideTop else 0.dp), LocalNavInset provides navBottom) {
     Box(
         Modifier.fillMaxSize().onFocusChanged { anyFocus = it.hasFocus }.then(
             // The glow reaches the screen's edges, also beside a camera cutout or the navigation bar.
@@ -398,15 +404,15 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
             // Two columns: the rail column, a hairline, then the content (docs/ui.md). The content runs on under the
             // rail column, whose translucent tint lets scrolled-away posters show through; behind everything, Home's
             // backdrop or a faint glow, so no screen is flat black.
-            if (tab in backdropTabs && (if (tab == Tab.HOME) wide else tv) && catalog.state.value.let { it is CatalogState.Ready || (it is CatalogState.Failed && it.repo != null) } && shown) HomeBackdrop(dim = if (tab == Tab.HOME) 0f else Specs.Hero.DIM_OTHER_TABS)
+            if (Tokens.featured && tab in backdropTabs && (if (tab == Tab.HOME) wide else tv) && catalog.state.value.let { it is CatalogState.Ready || (it is CatalogState.Failed && it.repo != null) } && shown) HomeBackdrop(dim = if (tab == Tab.HOME) 0f else Specs.Hero.DIM_OTHER_TABS)
             else Box(Modifier.fillMaxSize().background(Tokens.screenGlow))
-            Box(Modifier.fillMaxSize()) { screen(Tokens.overscanV, 0.dp) }
-            Row(Modifier.fillMaxHeight()) {
+            Box(Modifier.fillMaxSize()) { screen(wideTop, 0.dp) }
+            Box(if (onTop) Modifier.fillMaxWidth() else Modifier.fillMaxHeight()) {
                 NavRail(
                     tab, onSelect = { tab = it },
                     // Home without a catalog has buttons, not the cards homeFocus remembers.
-                    right = if (tab == Tab.HOME && catalog.repo() != null) homeFocus else tabEntry, current = currentTab, onFocused = { barFocused = it },
-                    modifier = Modifier.padding(start = Specs.NavBar.margin).width(Specs.NavBar.column - Specs.NavBar.margin),
+                    right = if (tab == Tab.HOME && catalog.repo() != null) homeFocus else if (tab == Tab.SETTINGS) settingsTabs else tabEntry, current = currentTab, onFocused = { barFocused = it },
+                    modifier = if (onTop) Modifier else Modifier.padding(start = Specs.NavBar.margin).width(Specs.NavBar.column - Specs.NavBar.margin), onTop = onTop,
                 )
             }
             catalog.syncing.value?.let { p ->
@@ -430,38 +436,41 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
 }
 
 /**
- * TV: a vertical pill of icons down the left edge, no labels (the screen names itself). Left from the content lands
- * on the open tab; Right from the rail goes to Home's remembered card ([right]) or the content's nearest item.
+ * TV: a pill of icons down the left edge or, [onTop], along the top; no labels (the screen names itself). Left (up) from the
+ * content lands on the open tab; right (down) from the bar goes to Home's remembered card ([right]) or the content's nearest item.
  */
 @Composable
 private fun NavRail(
     selected: Tab, onSelect: (Tab) -> Unit,
-    right: FocusRequester?, current: FocusRequester, onFocused: (Boolean) -> Unit, modifier: Modifier = Modifier, tabs: List<Tab> = Tab.entries,
+    right: FocusRequester?, current: FocusRequester, onFocused: (Boolean) -> Unit, modifier: Modifier = Modifier, tabs: List<Tab> = Tab.entries, onTop: Boolean = false,
 ) {
-    Box(modifier.fillMaxHeight().padding(vertical = if (isPhone()) 0.dp else Tokens.overscanV), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier
+    val items: @Composable () -> Unit = {
+        tabs.forEach { t ->
+            // Tabs open as focus rests on them (no OK), search included.
+            RailItem(
+                stringResource(t.label), t.icon, t == selected,
+                if (t == selected) Modifier.focusRequester(current) else Modifier,
+                onRest = { onSelect(t) }, onClick = { onSelect(t) },
+            )
+        }
+    }
+    Box(
+        if (onTop) modifier.fillMaxWidth().padding(top = Tokens.overscanV) else modifier.fillMaxHeight().padding(vertical = if (isPhone()) 0.dp else Tokens.overscanV),
+        contentAlignment = Alignment.Center,
+    ) {
+        val bar = Modifier
                 .onFocusChanged { onFocused(it.hasFocus) }
                 .focusProperties { onEnter = { current.requestFocus() } }
                 .onPreviewKeyEvent { e ->
-                    if (right != null && e.key == Key.DirectionRight && e.type == KeyEventType.KeyDown) runCatching { right.requestFocus() }.isSuccess
+                    if (right != null && e.key == (if (onTop) Key.DirectionDown else Key.DirectionRight) && e.type == KeyEventType.KeyDown) runCatching { right.requestFocus() }.isSuccess
                     else false
                 }
                 .focusGroup()
                 .background(Tokens.panel, Tokens.shapePill)
                 .border(Tokens.hairline, Tokens.outline, Tokens.shapePill)
-                .padding(Tokens.sHalf),
-            verticalArrangement = Arrangement.spacedBy(Tokens.sHalf),
-        ) {
-            tabs.forEach { t ->
-                // Tabs open as focus rests on them (no OK), search included.
-                RailItem(
-                    stringResource(t.label), t.icon, t == selected,
-                    if (t == selected) Modifier.focusRequester(current) else Modifier,
-                    onRest = { onSelect(t) }, onClick = { onSelect(t) },
-                )
-            }
-        }
+                .padding(Tokens.sHalf)
+        if (onTop) Row(bar, horizontalArrangement = Arrangement.spacedBy(Tokens.sHalf)) { items() }
+        else Column(bar, verticalArrangement = Arrangement.spacedBy(Tokens.sHalf)) { items() }
     }
 }
 

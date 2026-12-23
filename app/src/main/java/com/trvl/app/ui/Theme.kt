@@ -1,88 +1,25 @@
 package com.trvl.app.ui
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /*
  * trvl's design system, in three levels (docs/ui.md):
- *   1. AppTheme: the raw values a theme may change (colours, corners, glow, density).
+ *   1. AppTheme (Themes.kt): the raw values a theme may change, and every theme.
  *   2. Tokens: what each value is for, read from the theme in use. Screens and components use these names.
  *   3. Specs (ComponentSpecs.kt): every component's sizes, for each kind of device, made of the above.
  */
-
-/** A theme's colours. White on [accent] and [accent2] on [background] must stay readable (WCAG AA, 4.5:1). */
-@Immutable
-class Palette(
-    val background: Color,
-    val surface: Color,
-    val surfaceHigh: Color,
-    /** Floating bars and panels: used translucent, over artwork. */
-    val panel: Color,
-    val outline: Color,
-    /** Selection and primary actions, and what is written on it. */
-    val accent: Color,
-    val onAccent: Color,
-    /** A tint of the accent light enough to be text on the background. */
-    val accent2: Color,
-    /** Text; secondary and muted text are the same colour, fainter. */
-    val text: Color,
-    val danger: Color,
-    /** The remote's focus: a ring around cards, the fill of buttons and chips; and what is written on that fill. */
-    val focus: Color,
-    val onFocus: Color,
-)
-
-/** A theme's corners, smallest first. */
-@Immutable
-class Corners(val xs: Dp, val tag: Dp, val s: Dp, val m: Dp, val l: Dp, val xl: Dp, pillPercent: Int) {
-    val shapeXs = RoundedCornerShape(xs)
-    val shapeTag = RoundedCornerShape(tag)
-    val shapeS = RoundedCornerShape(s)
-    val shapeM = RoundedCornerShape(m)
-    val shapeL = RoundedCornerShape(l)
-    val shapeXl = RoundedCornerShape(xl)
-    val pill = RoundedCornerShape(pillPercent)
-}
-
-@Immutable
-class AppTheme(
-    val id: String,
-    val palette: Palette,
-    val corners: Corners,
-    /** The accent's glow at the top left of screens with no artwork (0: none). */
-    glow: Float,
-    /** Multiplies the spacing scale: under 1 is compact, over 1 roomy. */
-    val density: Float = 1f,
-) {
-    val screenGlow = Brush.radialGradient(listOf(palette.accent.copy(alpha = glow), Color.Transparent), center = Offset(0f, 0f), radius = 1600f)
-}
-
-/** Graphite with one solid violet. White on the accent is 4.62:1; accent2 on the background, 9.9:1. */
-val Graphite = AppTheme(
-    id = "graphite",
-    palette = Palette(
-        background = Color(0xFF0B0C0E), surface = Color(0xFF17191C), surfaceHigh = Color(0xFF22252A), panel = Color(0xFF1A1C20), outline = Color(0xFF30343A),
-        accent = Color(0xFF6D5DF6), onAccent = Color.White, accent2 = Color(0xFFB8B0FA), text = Color.White, danger = Color(0xFFFF5C5C),
-        focus = Color.White, onFocus = Color.Black,
-    ),
-    corners = Corners(xs = 4.dp, tag = 6.dp, s = 8.dp, m = 12.dp, l = 16.dp, xl = 28.dp, pillPercent = 50),
-    glow = 0.10f,
-)
-
-/** The theme in use. Compose state read by every token, so changing it redraws what uses them, drawing code included. */
-val appTheme = mutableStateOf(Graphite)
 
 /** What each value is for. A colour, size or duration in a screen comes from here or from [Specs], never written in place. */
 object Tokens {
@@ -104,8 +41,11 @@ object Tokens {
     /** The wordmark: a simple solid mark in the accent's light tint (no gradient). */
     val logo get() = accent2
     val textPrimary get() = palette.text
+    val lightTheme get() = theme.light
+    /** A typewriter face: the same words take a fifth more room. */
+    val wideLetters get() = theme.font == androidx.compose.ui.text.font.FontFamily.Monospace
     val textSecondary get() = palette.text.copy(alpha = 0.7f)
-    val textMuted get() = palette.text.copy(alpha = 0.5f)
+    val textMuted get() = palette.text.copy(alpha = if (theme.light) 0.62f else 0.5f)
     /** Errors and risky settings only. */
     val danger get() = palette.danger
     val focus get() = palette.focus
@@ -132,8 +72,8 @@ object Tokens {
     val trackOnArt = Color.White.copy(alpha = 0.35f)
     val trackOnVideo = Color.White.copy(alpha = 0.24f)
     val trackLoaded = Color.White.copy(alpha = 0.38f)
-    /** Text drawn straight on a backdrop: a soft dark halo. */
-    val textShadow = Shadow(Color.Black, blurRadius = 8f)
+    /** Text drawn straight on a backdrop: a soft halo of what stands behind text. */
+    val textShadow get() = Shadow(if (theme.light) palette.background else Color.Black, blurRadius = 8f)
     /** A transparent logo ([logoShadow]): dark copies of its shape, each one step further down and right. */
     val logoShadowColor = Color.Black.copy(alpha = 0.3f)
 
@@ -150,6 +90,8 @@ object Tokens {
     val overscanV = 27.dp
     /** Outline of cards, chips and bars. */
     val hairline = 1.dp
+    /** Around cards and rows, in themes that outline everything. */
+    val cardLine get() = if (theme.outlined) hairline else 0.dp
     val focusRingWidth = 3.dp
 
     // ---- Shape ----
@@ -162,7 +104,18 @@ object Tokens {
     /** Buttons, bars, badges. */
     val shapePill get() = theme.corners.pill
 
+    // ---- Arrangement ----
+    val menuOnTop get() = theme.layout.menu == MenuPlace.TOP
+    val featured get() = theme.layout.featured
+    val captions get() = theme.layout.captions
+    val posterScale get() = theme.layout.posterScale
+    /** Title logos are drawn for dark artwork, mostly in white: a light theme writes the title instead. */
+    val titleLogos get() = !theme.light
+
     // ---- Motion ----
+    /** How much a focused card grows, in a grid and in a Home row. */
+    val focusZoom get() = if (theme.zoom) Specs.Focus.ZOOM else 1f
+    val rowZoom get() = if (theme.zoom) Specs.Poster.ROW_ZOOM else 1f
     /** Focus must rest this long on a tab before it opens (OK opens it at once). */
     const val TAB_OPEN_DELAY_MS = 250L
     /** How long nothing may hold focus on a wide screen before it is parked on the rail. */
@@ -193,26 +146,31 @@ object Tokens {
     const val PREFETCH_HOME_CARDS = 12
 }
 
-/** The one treatment of artwork behind a page: a wash behind the text at the left, a ramp into the background at the bottom. */
+/**
+ * The one treatment of artwork behind a page: a wash behind the text at the left, a ramp into the background at the bottom.
+ * Dark text needs far more of it than white, which has a shadow and mostly dark artwork to stand on.
+ */
 fun backdropSideBrush() = Brush.horizontalGradient(
-    0f to Tokens.background.copy(alpha = 0.6f),
-    0.45f to Tokens.background.copy(alpha = 0.3f),
-    0.7f to Color.Transparent,
+    0f to Tokens.background.copy(alpha = if (Tokens.lightTheme) 0.94f else 0.6f),
+    (if (Tokens.lightTheme) 0.6f else 0.45f) to Tokens.background.copy(alpha = if (Tokens.lightTheme) 0.85f else 0.3f),
+    (if (Tokens.lightTheme) 0.9f else 0.7f) to Color.Transparent,
 )
 
 fun backdropBottomBrush() = Brush.verticalGradient(
     0.47f to Color.Transparent,
-    0.65f to Tokens.background.copy(alpha = 0.25f),
-    0.83f to Tokens.background.copy(alpha = 0.65f),
-    1f to Tokens.background.copy(alpha = 0.88f),
+    0.65f to Tokens.background.copy(alpha = if (Tokens.lightTheme) 0.6f else 0.25f),
+    0.83f to Tokens.background.copy(alpha = if (Tokens.lightTheme) 0.85f else 0.65f),
+    1f to Tokens.background.copy(alpha = if (Tokens.lightTheme) 0.95f else 0.88f),
 )
 
 @Composable
 fun TrvlTheme(content: @Composable () -> Unit) {
-    val corners = appTheme.value.corners
+    val theme = appTheme.value
+    val corners = theme.corners
+    val tv = isTv()
     MaterialTheme(
         // Material's own components (text fields, dialogs, menus) take the theme from here.
-        colorScheme = darkColorScheme(
+        colorScheme = (if (theme.light) lightColorScheme() else darkColorScheme()).copy(
             primary = Tokens.accent,
             onPrimary = Tokens.onAccent,
             secondary = Tokens.accent2,
@@ -229,7 +187,7 @@ fun TrvlTheme(content: @Composable () -> Unit) {
             error = Tokens.danger,
         ),
         shapes = Shapes(corners.shapeXs, corners.shapeS, corners.shapeM, corners.shapeL, corners.shapeXl),
-        typography = if (isTv()) TvTypography else androidx.compose.material3.Typography(),
+        typography = remember(theme.font, tv) { (if (tv) TvTypography else androidx.compose.material3.Typography()).of(theme.font) },
     ) {
         if (!isTv()) return@MaterialTheme content()
         // TV: the whole interface at TV_SCALE (text, bars, cards, spacing alike). LG applies the same factor.
@@ -242,6 +200,14 @@ fun TrvlTheme(content: @Composable () -> Unit) {
         )
     }
 }
+
+private fun Typography.of(font: FontFamily) = if (font == FontFamily.Default) this else copy(
+    displaySmall = displaySmall.copy(fontFamily = font), headlineLarge = headlineLarge.copy(fontFamily = font), headlineMedium = headlineMedium.copy(fontFamily = font),
+    headlineSmall = headlineSmall.copy(fontFamily = font), titleLarge = titleLarge.copy(fontFamily = font), titleMedium = titleMedium.copy(fontFamily = font),
+    titleSmall = titleSmall.copy(fontFamily = font), bodyLarge = bodyLarge.copy(fontFamily = font), bodyMedium = bodyMedium.copy(fontFamily = font),
+    bodySmall = bodySmall.copy(fontFamily = font), labelLarge = labelLarge.copy(fontFamily = font), labelMedium = labelMedium.copy(fontFamily = font),
+    labelSmall = labelSmall.copy(fontFamily = font),
+)
 
 /** TV type scale = the LG app's (replayer-webos ui/theme.dart, as Replayer) at 2 px per sp; Material's defaults are sized for phones. */
 private val TvTypography = androidx.compose.material3.Typography().let { t ->

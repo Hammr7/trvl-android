@@ -22,7 +22,10 @@ import com.trvl.app.nebula.ConfigImporter
 import com.trvl.app.player.BOOST_LEVELS
 import com.trvl.app.ui.isTv
 import com.trvl.app.ui.InterfaceMode
+import com.trvl.app.ui.Themes
+import com.trvl.app.ui.chosenTheme
 import com.trvl.app.ui.interfaceMode
+import com.trvl.app.ui.themeOf
 import com.trvl.app.ui.languageChoiceName
 import com.trvl.app.work.CatalogWork
 import fi.iki.elonen.NanoHTTPD
@@ -258,6 +261,7 @@ class RemoteConfigServer private constructor(
             )
             .apply { if (com.trvl.app.data.AppUpdates.enabled) put("app", JSONObject().put("updateCheck", prefs.updateCheck)) }
             .put("interface", JSONObject().put("mode", prefs.interfaceMode.name))
+            .put("theme", JSONObject().put("id", prefs.theme).put("ids", JSONArray(Themes.map { it.id })).put("css", JSONObject(pageTheme(themeOf(prefs.theme)))))
             .apply { languageTag()?.let { put("language", JSONObject().put("tag", it)) } }
     }
 
@@ -401,6 +405,10 @@ class RemoteConfigServer private constructor(
                 // It redraws the app, which closes this page's server: once the answer has gone out.
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ interfaceMode.value = v }, 1_000)
             }
+        }
+        doc.optJSONObject("theme")?.let { t ->
+            val v = Themes.firstOrNull { it.id == t.optString("id") } ?: throw SettingsRejected("theme.id must be one of ${Themes.map { it.id }}")
+            saves += { prefs.theme = v.id; chosenTheme.value = v }
         }
         doc.optJSONObject("language")?.let { l ->
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) throw SettingsRejected("language needs Android 13 or newer")

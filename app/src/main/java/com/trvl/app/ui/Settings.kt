@@ -83,7 +83,7 @@ private class SettingsPage(val title: String, val content: @Composable () -> Uni
  * cards). Tablet and TV: tabs across the top, the cards from the rail to the right margin.
  */
 @Composable
-fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore, addCatalog: MutableState<Boolean>) {
+fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore, addCatalog: MutableState<Boolean>, tabs: FocusRequester) {
     val tv = isTv()
     val phone = isPhone()
     val bottom = if (phone) (if (isPhoneSideways()) 0.dp else Specs.NavBar.bottomHeight) + Tokens.s1 + LocalNavInset.current else Tokens.s1
@@ -98,7 +98,7 @@ fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore, addC
         add(SettingsPage(stringResource(R.string.tmdb)) { TmdbSection() })
         add(SettingsPage(stringResource(R.string.interface_title)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) LanguageSection()
-            InterfaceSection()
+            ThemeSection(); InterfaceSection()
         })
         add(SettingsPage(stringResource(R.string.playback)) { PlaybackSection() })
         add(SettingsPage(stringResource(R.string.subtitles)) { SubtitleSection() })
@@ -106,7 +106,7 @@ fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore, addC
     }
     val shown = remember { mutableStateOf<Int?>(null) }
     if (addCatalog.value) LaunchedEffect(Unit) { shown.value = if (tv) 1 else 0 } // the catalog's place in the list above
-    if (phone) PagedSettings(pages, bottom, shown) else TabbedSettings(pages, bottom, shown)
+    if (phone) PagedSettings(pages, bottom, shown) else TabbedSettings(pages, bottom, shown, tabs)
 }
 
 /** Phone: a button per section; tapping one opens it alone, with a back button to return to the list. */
@@ -158,13 +158,16 @@ private fun SettingsNavRow(title: String, onClick: () -> Unit) {
     }
 }
 
-/** Tablet and TV: a chip per section in one scrollable row, like the filter bars elsewhere, the selected one's content below. */
+/**
+ * Tablet and TV: a chip per section in one scrollable row, like the filter bars elsewhere, the selected one's content below.
+ * [tabs] is where the menu leads: left to itself, focus lands on whatever a scrolled page has nearest.
+ */
 @Composable
-private fun TabbedSettings(pages: List<SettingsPage>, bottom: androidx.compose.ui.unit.Dp, shown: MutableState<Int?>) {
+private fun TabbedSettings(pages: List<SettingsPage>, bottom: androidx.compose.ui.unit.Dp, shown: MutableState<Int?>, tabs: FocusRequester) {
     val selected = shown.value ?: 0
     Column(Modifier.fillMaxHeight().fillMaxWidth().padding(bottom = bottom)) {
         LazyRow(
-            Modifier.fillMaxWidth().padding(bottom = Tokens.s2),
+            Modifier.fillMaxWidth().padding(bottom = Tokens.s2).focusRequester(tabs).focusGroup(),
             // The content's own `s1`: with `contentStartTv` it makes the rail margin, as in the poster grids.
             contentPadding = PaddingValues(horizontal = Tokens.s1),
             horizontalArrangement = Arrangement.spacedBy(Tokens.s1),
@@ -180,7 +183,7 @@ private fun TabbedSettings(pages: List<SettingsPage>, bottom: androidx.compose.u
 
 /** A section: its title and help above a card holding the rows. */
 @Composable
-private fun SettingsSection(title: String, help: String? = null, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun SettingsSection(title: String, help: String? = null, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
         Column(Modifier.padding(horizontal = Tokens.s1)) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)

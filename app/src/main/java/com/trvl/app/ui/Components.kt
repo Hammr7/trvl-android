@@ -78,7 +78,7 @@ import coil3.request.crossfade
 fun Modifier.focusCard(onClick: () -> Unit, focusRequester: FocusRequester? = null, zoom: Boolean = true, onLongClick: (() -> Unit)? = null): Modifier {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val scale = animateFloatAsState(if (focused && zoom) Specs.Focus.ZOOM else 1f, label = "focus")
+    val scale = animateFloatAsState(if (focused && zoom) Tokens.focusZoom else 1f, label = "focus")
     val shape = Tokens.shapePanel
     return this
         .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
@@ -86,7 +86,7 @@ fun Modifier.focusCard(onClick: () -> Unit, focusRequester: FocusRequester? = nu
         .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
         .then(if (focused) Modifier.shadow(Specs.Focus.glow, shape, ambientColor = Tokens.focusGlow, spotColor = Tokens.focusGlow) else Modifier)
         .clip(shape)
-        .then(if (focused) Modifier.border(Tokens.focusRingWidth, Tokens.focus, shape) else Modifier)
+        .then(if (focused) Modifier.border(Tokens.focusRingWidth, Tokens.focus, shape) else if (Tokens.cardLine > 0.dp) Modifier.border(Tokens.cardLine, Tokens.outline, shape) else Modifier)
         // Long press on touch, long OK on the remote.
         .combinedClickable(interactionSource = source, indication = null, onLongClick = onLongClick, onClick = onClick)
 }
@@ -94,12 +94,12 @@ fun Modifier.focusCard(onClick: () -> Unit, focusRequester: FocusRequester? = nu
 @Composable
 /**
  * [progress] (0–1) draws a thin bar along the bottom of the artwork: how far in a started title is.
- * [rowZoom]: in a Home row the whole card, caption included, zooms by [Specs.Poster.ROW_ZOOM] from its
+ * [rowZoom]: in a Home row the whole card, caption included, zooms by [Tokens.rowZoom] from its
  * left edge (the row pins the focused card there), pushing the next cards aside.
  */
 fun PosterCard(title: String, subtitle: String?, poster: String?, onClick: () -> Unit, modifier: Modifier = Modifier, focusRequester: FocusRequester? = null, onFocused: () -> Unit = {}, progress: Float? = null, progressLabel: String? = null, rowZoom: Boolean = false, caption: Boolean = true, onLongClick: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
-    val scale = animateFloatAsState(if (rowZoom && focused) Specs.Poster.ROW_ZOOM else 1f, label = "rowZoom")
+    val scale = animateFloatAsState(if (rowZoom && focused) Tokens.rowZoom else 1f, label = "rowZoom")
     val slot = remember { SlotBounds() }
     val rowActive = LocalRowActive.current
     Column(
@@ -115,8 +115,8 @@ fun PosterCard(title: String, subtitle: String?, poster: String?, onClick: () ->
                 if (rowZoom) Modifier.zIndex(if (focused) 1f else 0f).onSizeChanged { slot.size = it }.bringIntoViewResponder(slot).layout { measurable, constraints ->
                     val p = measurable.measure(constraints)
                     // Read here, in layout: a row gaining or losing focus re-lays its cards, never recomposes them.
-                    val height = (p.height * if (rowActive.value) Specs.Poster.ROW_ZOOM else 1f).roundToInt()
-                    layout(if (focused) (p.width * Specs.Poster.ROW_ZOOM).roundToInt() else p.width, height) {
+                    val height = (p.height * if (rowActive.value) Tokens.rowZoom else 1f).roundToInt()
+                    layout(if (focused) (p.width * Tokens.rowZoom).roundToInt() else p.width, height) {
                         p.placeWithLayer(0, (height - p.height) / 2) { scaleX = scale.value; scaleY = scale.value; transformOrigin = TransformOrigin(0f, 0.5f) }
                     }
                 } else Modifier,
@@ -171,7 +171,7 @@ fun PosterCard(title: String, subtitle: String?, poster: String?, onClick: () ->
         // Each line has a fixed height: titles in other scripts (Japanese, emoji…) fall back to taller fonts,
         // and a row is as tall as its tallest built card, so scrolling one in would bump everything below.
         // [caption] off where the screen already shows the focused title's details (the TV browse grid).
-        if (!caption) return@Column
+        if (!caption || !Tokens.captions) return@Column
         val density = androidx.compose.ui.platform.LocalDensity.current
         val titleStyle = MaterialTheme.typography.bodyMedium
         val subtitleStyle = MaterialTheme.typography.bodySmall
@@ -290,13 +290,14 @@ private fun SmallControl(
     }
     Row(
         modifier
-            .height(Specs.Chip.height)
+            // Never narrower than tall: a lone arrow would be a sliver in a theme with tight spacing.
+            .height(Specs.Chip.height).widthIn(min = Specs.Chip.height)
             .background(if (focused) Tokens.focus else if (selected) Tokens.accent else Color.Transparent, shape)
             .then(if (!focused && !selected) Modifier.border(Tokens.hairline, Tokens.outline, shape) else Modifier)
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .padding(horizontal = Tokens.sMid),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Tokens.sHalf),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.sHalf, Alignment.CenterHorizontally),
     ) {
         // Focus paints every chip the same: the tick is what still says it is on.
         if (selected) androidx.compose.material3.Icon(Icons.Rounded.Check, null, tint = fg, modifier = Modifier.size(Specs.Chip.icon))
@@ -331,7 +332,7 @@ fun Modifier.focusRow(onClick: () -> Unit, focusRequester: FocusRequester? = nul
 @Composable
 fun LanguageTag(badges: List<LanguageBadge>) {
     Row(
-        Modifier.background(Tokens.surfaceHigh, Tokens.shapeTag).padding(horizontal = Tokens.s1, vertical = Specs.Tag.padV),
+        Modifier.background(Tokens.surfaceHigh, Tokens.shapeTag).padding(horizontal = minOf(Tokens.s1, Specs.Tag.padH), vertical = Specs.Tag.padV),
         horizontalArrangement = Arrangement.spacedBy(Tokens.sHalf),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -361,7 +362,7 @@ fun Tag(text: String, color: androidx.compose.ui.graphics.Color = Tokens.surface
         text,
         color = textColor,
         style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
-        modifier = Modifier.background(color, Tokens.shapeTag).padding(horizontal = Tokens.s1, vertical = Specs.Tag.padV),
+        modifier = Modifier.background(color, Tokens.shapeTag).padding(horizontal = minOf(Tokens.s1, Specs.Tag.padH), vertical = Specs.Tag.padV),
     )
 }
 

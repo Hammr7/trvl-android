@@ -5,15 +5,24 @@ Shared components live in `ui/Components.kt`. The design system derives from Rep
 ## Design system
 Three levels, each made only of the one above. **A colour, size, corner or duration is never written in a screen.**
 
-1. **Theme** (`AppTheme`, `ui/Theme.kt`): the raw values a theme may change: `Palette`, `Corners`, the glow, the density. The one in
-   use is `appTheme`. **Graphite** is the default and, for now, the only one.
-2. **Tokens** (`Tokens`, same file): what each value is for (`panel`, `focus`, `shapePanel`, `s2`), read from the theme in
+1. **Theme** (`AppTheme`, `ui/Themes.kt`): the raw values a theme may change: `Palette`, `Corners`, typeface, glow, density, outlines,
+   zoom and `Arrangements`. The one in use is `appTheme`. **Graphite** is the default.
+2. **Tokens** (`Tokens`, `ui/Theme.kt`): what each value is for (`panel`, `focus`, `shapePanel`, `s2`), read from the theme in
    use. Always read them where they are used: a colour kept in a top-level `val` would not follow a change of theme.
 3. **Specs** (`ui/ComponentSpecs.kt`): each component's sizes, by kind of device (`PerDevice`: TV, tablet, phone, phone on its side).
 
 - The device decides the size; the theme decides the style.
 - **No theme changes:** `Specs.touchTarget` (48 dp), the TV's `overscanH`/`overscanV`, and what is drawn over a picture (`onVideo`,
-  `videoScrim`, `textShadow`…), which has to read on any film.
+  `videoScrim`…), which has to read on any film.
+- **A new theme** is one entry in `Themes` (its `id` is saved, so it never changes), its name in both `strings.xml` and in the phone page's
+  `THEMES`. `ThemesTest` refuses one that can't be read, and any screen that writes a colour, corner or size of its own.
+- `Arrangements`: the menu at the side or along the top, Home with or without the big title and its artwork, names under the
+  posters, poster size. They are for wide screens, except names and poster size: a phone always has its tabs at the bottom, where
+  the thumb reaches.
+- A `light` theme: films stay dark (`AppTheme.overFilm`, while the player is on screen); titles are written instead of using their
+  logos, which are mostly white; artwork gets a much stronger wash behind the text; the phone's system bars get dark icons.
+- Settings → Interface shows every theme as a sample of itself; it changes at once, with the focus where it was. The phone page
+  takes the same colours, corners and typeface (`remote/PageTheme.kt`).
 - Material's own components take the theme through `TrvlTheme` (colour scheme and shapes).
 - Graphite: one solid violet `accent` `#6D5DF6` (white on it 4.62:1) and its light tint `accent2` `#B8B0FA` for text on the
   background (9.9:1). The wordmark is the plain word "trvl" in `accent2`, no gradient. Every theme must reach 4.5:1 in both.

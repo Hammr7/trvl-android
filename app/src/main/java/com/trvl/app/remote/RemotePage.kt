@@ -13,32 +13,36 @@ object RemotePage {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>trvl</title>
         <style>
-          body { font-family: system-ui, sans-serif; background: #0b0c0e; color: #e8e8ea; margin: 0; padding: 24px 16px 64px; }
+          /* The app's theme: the values come with the settings (PageTheme.kt); these are the default one's. */
+          :root { --bg: #0b0c0e; --surface: #17191c; --field: #22252a; --line: #30343a; --text: #ffffff; --accent: #6d5df6; --on-accent: #ffffff;
+                  --accent2: #b8b0fa; --error: #ff5c5c; --ok: #7ee787; --scheme: dark; --r-card: 12px; --r-field: 8px; --r-button: 999px; --font: system-ui, sans-serif;
+                  --soft: color-mix(in srgb, var(--text) 70%, transparent); color-scheme: var(--scheme); accent-color: var(--accent); }
+          body { font-family: var(--font); background: var(--bg); color: var(--text); margin: 0; padding: 24px 16px 64px; }
           h1 { font-size: 20px; margin: 0 0 4px; }
-          h2 { font-size: 15px; margin: 24px 0 8px; color: #9a9aa2; text-transform: uppercase; letter-spacing: .04em; }
-          p.hint { color: #9a9aa2; font-size: 13px; margin: 0 0 12px; }
+          h2 { font-size: 15px; margin: 24px 0 8px; color: var(--soft); text-transform: uppercase; letter-spacing: .04em; }
+          p.hint { color: var(--soft); font-size: 13px; margin: 0 0 12px; }
           label { display: block; font-size: 13px; margin: 10px 0 4px; }
-          input { width: 100%; box-sizing: border-box; background: #1c1d21; border: 1px solid #333; color: #e8e8ea;
-                  border-radius: 8px; padding: 10px 12px; font-size: 15px; }
-          button { background: #6d5df6; color: white; border: none; border-radius: 8px; padding: 10px 16px;
+          input { font-family: inherit; width: 100%; box-sizing: border-box; background: var(--field); border: 1px solid var(--line); color: var(--text);
+                  border-radius: var(--r-field); padding: 10px 12px; font-size: 15px; }
+          button { background: var(--accent); color: var(--on-accent); font-family: inherit; border: none; border-radius: var(--r-button); padding: 10px 16px;
                    font-size: 15px; margin-top: 12px; }
-          button.secondary { background: transparent; border: 1px solid #444; color: #e8e8ea; margin-left: 8px; }
+          button.secondary { background: transparent; border: 1px solid var(--line); color: var(--text); margin-left: 8px; }
           .order { display: flex; align-items: center; margin-bottom: 8px; font-size: 15px; }
           .order span { flex: 1; }
           .order button { margin-top: 0; }
-          button.back { background: transparent; color: #a79dff; padding: 8px 0; margin: 8px 0; }
-          .list { background: #141518; border: 1px solid #222; border-radius: 12px; overflow: hidden; margin-top: 16px; }
-          button.row { display: flex; justify-content: space-between; width: 100%; background: transparent; color: #e8e8ea;
+          button.back { background: transparent; color: var(--accent2); padding: 8px 0; margin: 8px 0; }
+          .list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; margin-top: 16px; }
+          button.row { display: flex; justify-content: space-between; width: 100%; background: transparent; color: var(--text);
                        border-radius: 0; padding: 16px; margin: 0; font-size: 16px; text-align: left; }
-          button.row + button.row { border-top: 1px solid #222; }
-          .card { background: #141518; border: 1px solid #222; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-          .saved { color: #7ee787; font-size: 13px; }
-          .error { color: #f85149; font-size: 13px; }
-          #status { position: sticky; top: 0; background: #0b0c0e; margin: 0; }
+          button.row + button.row { border-top: 1px solid var(--line); }
+          .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 16px; margin-bottom: 16px; }
+          .saved { color: var(--ok); font-size: 13px; }
+          .error { color: var(--error); font-size: 13px; }
+          #status { position: sticky; top: 0; background: var(--bg); margin: 0; }
           #status:not(:empty) { padding: 8px 0; }
           p:empty { margin: 0; }
-          select { width: 100%; box-sizing: border-box; background: #1c1d21; border: 1px solid #333; color: #e8e8ea;
-                   border-radius: 8px; padding: 10px 12px; font-size: 15px; }
+          select { font-family: inherit; width: 100%; box-sizing: border-box; background: var(--field); border: 1px solid var(--line); color: var(--text);
+                   border-radius: var(--r-field); padding: 10px 12px; font-size: 15px; }
           label.check { display: flex; gap: 8px; align-items: center; font-size: 15px; }
           label.check input { width: auto; }
         </style>
@@ -156,6 +160,7 @@ object RemotePage {
 
         function render(doc) {
           last = doc;
+          Object.entries(doc.theme.css).forEach(([name, value]) => document.documentElement.style.setProperty(name, value));
           const root = document.getElementById('root');
           const focused = document.activeElement && document.activeElement.id;
           root.innerHTML = '';
@@ -270,6 +275,11 @@ object RemotePage {
 
           if (doc.language) put('Interfaz', card('Idioma', 'El idioma de la app en la TV.',
             select([['', 'Automático'], ['es', 'Español'], ['en', 'English']], doc.language.tag, v => save({language: {tag: v}})),
+          ));
+
+          const THEMES = {graphite: 'Grafito', oled: 'Negro OLED', midnight: 'Medianoche', forest: 'Bosque', amber: 'Ámbar', terminal: 'Terminal', light: 'Claro', bubble: 'Burbuja', marquee: 'Cartelera'};
+          put('Interfaz', card('Tema', 'Los colores, las formas y la distribución de la app. Cambia al momento, también en esta página.',
+            select(doc.theme.ids.map(id => [id, THEMES[id] || id]), doc.theme.id, v => save({theme: {id: v}})),
           ));
 
           put('Interfaz', card('Interfaz', 'Automática la elige según el dispositivo. Cámbiala si trvl no reconoce tu TV box. Al cambiar de interfaz puede cerrarse esta página.',
