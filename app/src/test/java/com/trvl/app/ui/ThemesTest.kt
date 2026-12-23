@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.trvl.app.remote.RemotePage
 import com.trvl.app.remote.pageTheme
+import com.trvl.app.themes.ThemeFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -13,32 +14,10 @@ import org.junit.Test
 import java.io.File
 
 class ThemesTest {
-    private fun contrast(a: Color, b: Color): Float {
-        val (hi, lo) = listOf(a.compositeOver(b).luminance(), b.luminance()).sortedDescending()
-        return (hi + 0.05f) / (lo + 0.05f)
-    }
-
     private fun palettes() = Themes.flatMap { t -> listOf(t.id to t, "${t.id} (film)" to t.overFilm) }
 
-    @Test fun `every theme is readable`() {
-        val faults = palettes().flatMap { (name, t) ->
-            val p = t.palette
-            val checks = listOf(p.background, p.surface, p.surfaceHigh).flatMapIndexed { i, back ->
-                listOf(
-                    Triple("text on $i", contrast(p.text, back), 7f), Triple("secondary text on $i", contrast(p.text.copy(alpha = 0.7f), back), 4.5f),
-                    // Asides and disabled things, never needed to use the app: the minimum for large text.
-                    Triple("muted text on $i", contrast(p.text.copy(alpha = if (t.light) 0.62f else 0.5f), back), 3f),
-                    Triple("accent as text on $i", contrast(p.accentText, back), 4.5f), Triple("success on $i", contrast(p.success, back), 4.5f), Triple("danger on $i", contrast(p.danger, back), 4.5f),
-                    Triple("focus on $i", contrast(p.focus, back), 3f),
-                )
-            } + listOf(
-                Triple("on accent", contrast(p.onAccent, p.accentFill), 4.5f), Triple("on focus", contrast(p.onFocus, p.focus), 7f),
-                // Across a room, where focus is must not be taken for what is chosen.
-                Triple("focus against accent", contrast(p.focus, p.accentFill), 3f),
-            )
-            checks.filter { it.second < it.third }.map { "$name: ${it.first} ${"%.2f".format(it.second)} < ${it.third}" } }
-        assertEquals(emptyList<String>(), faults)
-    }
+    @Test fun `every theme is readable`() =
+        assertEquals(emptyList<String>(), palettes().flatMap { (name, t) -> ThemeFile.unreadable(t, name).map { "${it.where} ${it.detail}" } })
 
     @Test fun `text can be read over any picture`() = palettes().forEach { (name, t) ->
         val text = t.palette.text.copy(alpha = 0.7f)
@@ -47,7 +26,7 @@ class ThemesTest {
         pictures.forEach { pixel ->
             val wash = washNeeded(List(20) { pixel }, 0.3f, t.palette.background, text)
             val under = t.palette.background.copy(alpha = 1 - 0.7f * (1 - wash)).compositeOver(pixel)
-            assertTrue("$name on $pixel: ${contrast(text, under)} with $wash", contrast(text, under) >= 4.5f)
+            assertTrue("$name on $pixel: ${ThemeFile.contrast(text, under)} with $wash", ThemeFile.contrast(text, under) >= 4.5f)
         }
         if (!t.light) assertEquals("$name: a dark picture is left alone", 0f, washNeeded(List(20) { Color(0xFF202020) }, 0.3f, t.palette.background, text))
     }
@@ -62,8 +41,7 @@ class ThemesTest {
         assertEquals(Graphite, themeOf("from a later version"))
     }
 
-    @Test fun `the phone page knows every theme and every value of it`() = Themes.forEach { t ->
-        assertTrue(t.id, "${t.id}: '" in RemotePage.html)
+    @Test fun `the phone page knows every value of a theme`() = Themes.forEach { t ->
         pageTheme(t).keys.forEach { assertTrue(it, "var($it)" in RemotePage.html) }
     }
 

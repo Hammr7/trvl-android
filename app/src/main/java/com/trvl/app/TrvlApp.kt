@@ -24,6 +24,9 @@ class TrvlApp : Application() {
     lateinit var userPrefs: com.trvl.app.data.UserPrefs
         private set
 
+    lateinit var themes: com.trvl.app.themes.ThemeStore
+        private set
+
     /** The launch-time open and sync; the background worker waits for it instead of racing it. */
     lateinit var startup: Job
         private set
@@ -33,6 +36,7 @@ class TrvlApp : Application() {
         com.trvl.app.data.CrashLog.install(this)
         userPrefs = com.trvl.app.data.UserPrefs(getSharedPreferences("settings", MODE_PRIVATE))
         com.trvl.app.ui.interfaceMode.value = userPrefs.interfaceMode
+        themes = com.trvl.app.themes.ThemeStore(this, userPrefs).apply { load() }
         com.trvl.app.ui.chosenTheme.value = com.trvl.app.ui.themeOf(userPrefs.theme)
         Playback.secrets = Secrets(getSharedPreferences("secrets", MODE_PRIVATE))
         com.trvl.app.player.FileFactsStore.init(this)

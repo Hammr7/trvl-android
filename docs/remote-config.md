@@ -12,7 +12,7 @@ field, so a TV never needs the remote's keyboard. Code: `remote/RemoteConfigServ
 - **Secrets are write-only:** the API says whether one is set, never its value.
 - **All or nothing:** the whole request is validated before any of it is saved. A refusal is a 400 with a reason that
   names the field and never repeats what was sent. Unexpected failures are a 500, logged by class name only.
-- **Size:** a request must announce its length, at most 64 KB, checked before the body is read.
+- **Size:** a request must announce its length, at most 128 KB, checked before the body is read.
 - **A field left out stays as it is; an empty one is cleared.** The page leaves out an empty secret (unchanged).
 - **Services are asked** (`data/ServiceCheck.kt`): a new debrid or TMDB key is shown to its service before anything is
   saved; one it refuses is a 400, and without a clear answer it is saved. `check` (`service`, and `server` for Usenet, as
@@ -27,7 +27,9 @@ field, so a TV never needs the remote's keyboard. Code: `remote/RemoteConfigServ
   address and its key untouched). A new field goes in its section with `put`.
 - Rebuilt from the API's answer after each save. Text typed and not yet saved survives that (`drafts`), and so does focus.
 - While the catalog syncs it asks every 3 s and changes only the catalog card.
-- The theme (`theme.id`) changes in place, on the TV and on the page, whose CSS variables come with the settings (`PageTheme.kt`).
+- **Themes:** `theme.id` chooses one, `theme.import` (a file's text, with `theme.fileName`) adds and chooses one, `theme.remove` (an id) removes an
+  imported one. The answer carries the chosen one as a file (`theme.file`), which the page saves. Rules: `docs/themes.md`.
+- The theme changes in place, on the TV and on the page, whose CSS variables come with the settings (`PageTheme.kt`).
 - The app's language changes in place (`locale` in the activity's `configChanges`): a restart would close the server.
 
 ## Android 17

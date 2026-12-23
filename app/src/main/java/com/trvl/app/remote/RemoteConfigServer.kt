@@ -23,12 +23,15 @@ import com.trvl.app.player.BOOST_LEVELS
 import com.trvl.app.ui.isTv
 import com.trvl.app.ui.InterfaceMode
 import com.trvl.app.ui.Themes
-import com.trvl.app.ui.chosenTheme
+import com.trvl.app.ui.importedThemes
+import com.trvl.app.themes.ThemeFile
+import com.trvl.app.themes.ThemeRefused
 import com.trvl.app.ui.interfaceMode
 import com.trvl.app.ui.themeOf
 import com.trvl.app.ui.languageChoiceName
 import com.trvl.app.work.CatalogWork
 import fi.iki.elonen.NanoHTTPD
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -59,8 +62,8 @@ internal class Checked(val service: String, val result: ServiceCheck) {
 /** The service refused a new key: nothing is saved. */
 internal class KeyRefused(val checked: Checked) : Exception()
 
-/** The whole form is a few KB. */
-internal const val MAX_BODY_BYTES = 64 * 1024
+/** The whole form is a few KB; a theme file (ThemeFile.MAX_CHARS) can nearly double as a JSON string. */
+internal const val MAX_BODY_BYTES = 128 * 1024
 
 /** A request must say its size, and it must fit. */
 internal fun bodySizeOk(contentLength: String?): Boolean = contentLength?.trim()?.toLongOrNull()?.let { it in 0..MAX_BODY_BYTES } == true
@@ -261,8 +264,16 @@ class RemoteConfigServer private constructor(
             )
             .apply { if (com.trvl.app.data.AppUpdates.enabled) put("app", JSONObject().put("updateCheck", prefs.updateCheck)) }
             .put("interface", JSONObject().put("mode", prefs.interfaceMode.name))
-            .put("theme", JSONObject().put("id", prefs.theme).put("ids", JSONArray(Themes.map { it.id })).put("css", JSONObject(pageTheme(themeOf(prefs.theme)))))
+            .put("theme", themeDocument())
             .apply { languageTag()?.let { put("language", JSONObject().put("tag", it)) } }
+    }
+
+    /** The one in use comes whole, as the file the page saves. */
+    private fun themeDocument(): JSONObject {
+        val theme = themeOf(app.userPrefs.theme)
+        return JSONObject().put("id", theme.id).put("imported", theme.name != null)
+            .put("choices", JSONArray((Themes + importedThemes.value).map { JSONArray(listOf(it.id, app.themes.nameOf(it, "es"))) }))
+            .put("css", JSONObject(pageTheme(theme))).put("fileName", app.themes.fileName(theme.id)).put("file", app.themes.export(theme.id))
     }
 
     /** The per-app language ("" = automatic), or null where Android has none (before 13). */
@@ -407,8 +418,19 @@ class RemoteConfigServer private constructor(
             }
         }
         doc.optJSONObject("theme")?.let { t ->
-            val v = Themes.firstOrNull { it.id == t.optString("id") } ?: throw SettingsRejected("theme.id must be one of ${Themes.map { it.id }}")
-            saves += { prefs.theme = v.id; chosenTheme.value = v }
+            if (t.has("import")) {
+                val text = t.opt("import") as? String ?: throw SettingsRejected("theme.import must be a string")
+                try { ThemeFile.read(text, "") } catch (e: ThemeRefused) { throw SettingsRejected(app.themes.explain(e, "es")) }
+                saves += {
+                    try { runBlocking { app.themes.import(text, t.optString("fileName")) } }
+                    catch (e: ThemeRefused) { throw SettingsRejected(app.themes.explain(e, "es")) }
+                }
+            } else {
+                val ids = (Themes + importedThemes.value).associateBy { it.id }
+                val v = ids[t.optString(if (t.has("remove")) "remove" else "id")] ?: throw SettingsRejected("theme.id must be one of ${ids.keys}")
+                if (t.has("remove") && v.name == null) throw SettingsRejected("theme.remove must be an imported theme")
+                saves += { if (t.has("remove")) runBlocking { app.themes.remove(v.id) } else app.themes.choose(v) }
+            }
         }
         doc.optJSONObject("language")?.let { l ->
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) throw SettingsRejected("language needs Android 13 or newer")

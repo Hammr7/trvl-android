@@ -52,6 +52,7 @@ is rewritten, never copied.
   `NebulaResolver` (`nebula://` → playable URL).
 - `reborn/`: the optional Reborn catalog (Newznab-style API, the user's own address and key). `catalog/Combined.kt`:
   `CatalogRepository`, the one catalog the UI sees, merging Nebula (`NebulaReader`) and Reborn by type and TMDB id.
+- `themes/`: themes as design token files (DTCG 2025.10), exported and imported: `docs/themes.md`. The names in the file are never renamed.
 - `usenet/`: plays plain videos straight from the user's Usenet servers (NNTP over TLS, NZB, yEnc). Rules, limits and
   memory budget of both: `docs/usenet.md`. Their `local.properties` seeds reach debug and perf builds.
 

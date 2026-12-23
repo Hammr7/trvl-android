@@ -88,7 +88,8 @@ Settings → About turns that off. Versions before 0.4.0 can't do this: install 
 - A side rail on TVs and tablets, a bottom bar on phones.
 - On a TV, every setting can be changed from your phone.
 - A Check button for every service, so a wrong key shows when you enter it and not when a film fails.
-- Nine themes, from OLED black to light or a green terminal. Some also move the menu or change the size of the posters.
+- Nine themes, from OLED black to light or a green terminal. Some also move the menu or change the size of the posters. Export one, change it on
+  a computer and import it back: they are standard [design token files](docs/themes.md).
 - Spanish and English, with a per-app language setting on Android 13 or later.
 
 ## Privacy and security
@@ -150,6 +151,7 @@ app/src/main/java/com/trvl/app/
 
 Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout, focus, player),
 [docs/usenet.md](docs/usenet.md), [docs/remote-config.md](docs/remote-config.md),
+[docs/themes.md](docs/themes.md) (theme files),
 [docs/dolby-vision.md](docs/dolby-vision.md) and [docs/title-logos.md](docs/title-logos.md).
 
 ## What's next

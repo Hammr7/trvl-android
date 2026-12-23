@@ -57,13 +57,26 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ScreensTest(private val theme: String, private val device: String) {
     companion object {
+        private const val D = "$"
         private val DEVICES = mapOf(
             "tv" to "w960dp-h540dp-land-television-xhdpi-notouch", "tablet" to "w1280dp-h800dp-land-xhdpi",
             "phone" to "w360dp-h640dp-port-xhdpi", "sideways" to "w640dp-h360dp-land-xhdpi",
         )
 
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1}")
-        fun all() = Themes.flatMap { t -> DEVICES.keys.map { arrayOf<Any>(t.id, it) } }
+        fun all() = (Themes.map { it.id } + EXTREMES.keys).flatMap { t -> DEVICES.keys.map { arrayOf<Any>(t, it) } }
+
+        /** Imported themes as far as a file may go, either way. */
+        private fun extreme(spacing: Double, poster: Double, corner: Int, button: Int, font: String, menu: String, on: Boolean) = """
+            {"scale": {"${D}type": "number", "spacing": {"${D}value": $spacing}, "poster": {"${D}value": $poster}},
+             "radius": {"${D}type": "dimension", ${listOf("extra-small", "tag", "small", "medium", "large", "extra-large").joinToString { "\"$it\": {\"${D}value\": {\"value\": $corner, \"unit\": \"px\"}}" }},
+               "button": {"${D}value": {"value": $button, "unit": "px"}}},
+             "font": {"family": {"${D}type": "fontFamily", "${D}value": "$font"}},
+             "layout": {"${D}extensions": {"com.trvl.app": {"menu": "$menu", "featured": $on, "captions": $on, "outlined": $on, "zoom": $on}}}}"""
+        private val EXTREMES = mapOf(
+            "imported, smallest" to extreme(0.7, 0.8, 0, 12, "monospace", "top", false),
+            "imported, largest" to extreme(1.3, 1.3, 48, 999, "serif", "side", true),
+        )
     }
 
     private val tv = device == "tv"
@@ -118,7 +131,7 @@ class ScreensTest(private val theme: String, private val device: String) {
         RuntimeEnvironment.setQualifiers("es-rES-${DEVICES.getValue(device)}")
         InstrumentationRegistry.getInstrumentation().setInTouchMode(!tv)
         interfaceMode.value = if (tv) InterfaceMode.TV else InterfaceMode.TOUCH
-        chosenTheme.value = themeOf(theme)
+        chosenTheme.value = EXTREMES[theme]?.let { com.trvl.app.themes.ThemeFile.read(it, "imported").theme.named("Tema") } ?: themeOf(theme)
         context = ApplicationProvider.getApplicationContext()
         fun prefs(name: String) = context.getSharedPreferences(name, Context.MODE_PRIVATE)
         Playback.secrets = Secrets(prefs("secrets"))

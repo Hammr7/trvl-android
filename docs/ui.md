@@ -14,8 +14,8 @@ Three levels, each made only of the one above. **A colour, size, corner or durat
 - The device decides the size; the theme decides the style.
 - **No theme changes:** `Specs.touchTarget` (48 dp), the TV's `overscanH`/`overscanV`, and what is drawn over a picture (`onVideo`,
   `videoScrim`…), which has to read on any film.
-- **A new theme** is one entry in `Themes` (its `id` is saved, so it never changes), its name in both `strings.xml` and in the phone page's
-  `THEMES`. `ThemesTest` refuses one that can't be read, and any screen that writes a colour, corner or size of its own.
+- **A new theme** is one entry in `Themes` (its `id` is saved, so it never changes), its name in both `strings.xml`. `ThemesTest` refuses one that can't be read, and any screen that writes a colour, corner or size of its own.
+- **Themes as files** (export, import, remove): `docs/themes.md`. An imported one is an `AppTheme` with a `name` instead of a `label`.
 - `Arrangements`: the menu at the side or along the top, Home with or without the big title and its artwork, names under the
   posters, poster size. They are for wide screens, except names and poster size: a phone always has its tabs at the bottom, where
   the thumb reaches.
@@ -34,7 +34,7 @@ Three levels, each made only of the one above. **A colour, size, corner or durat
   - `Backdrop` (`ui/Backdrop.kt`): artwork behind text. It measures the picture and adds only the wash that secondary text needs
     to reach 4.5:1 on nineteen in twenty of its pixels; a picture that is dark enough (light, under a light theme) is left alone.
   - `Label` (and `Tag`): a word or two, one line, never split. A row that may not fit gets `Modifier.scrollIfCut()`.
-- **`ScreensTest` walks the real app** in every theme, as TV, tablet, phone and phone on its side, on the Mac: it fails on cut, split
+- **`ScreensTest` walks the real app** in every theme and in two imported ones at the ends of every range, as TV, tablet, phone and phone on its side, on the Mac: it fails on cut, split
   or half hidden text, and on the remote's focus lost, out of sight or not where it should be. It does not cover the player,
   dialogs other than the files, or how things look. A new screen is added to its walk.
 - **What a screen shows is set from the main thread**, after reading off it (`x = withContext(Dispatchers.IO) { … }`, never the

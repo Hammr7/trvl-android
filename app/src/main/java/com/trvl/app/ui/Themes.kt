@@ -73,15 +73,16 @@ class Arrangements(
 class AppTheme(
     /** Kept in the preferences: never changed once released. */
     val id: String,
+    /** 0 for an imported theme, which has a [name] instead. */
     @param:StringRes val label: Int,
     val palette: Palette,
     val corners: Corners = SoftCorners,
     val font: FontFamily = FontFamily.Default,
     /** Dark text on a light background. Films are always watched in the dark: [film] is the palette while one plays. */
     val light: Boolean = false,
-    private val film: Palette? = null,
+    val film: Palette? = null,
     /** The accent's glow at the top left of screens with no artwork (0: none). */
-    private val glow: Float = 0.10f,
+    val glow: Float = 0.10f,
     /** Multiplies the spacing scale: under 1 is compact, over 1 roomy. */
     val density: Float = 1f,
     /** A line around every card and row, not only the panels. */
@@ -89,11 +90,15 @@ class AppTheme(
     /** The focused card grows. */
     val zoom: Boolean = true,
     val layout: Arrangements = Arrangements(),
+    /** An imported theme's own name (themes/ThemeStore.kt). */
+    val name: String? = null,
 ) {
     val screenGlow = Brush.radialGradient(listOf(palette.accentFill.copy(alpha = glow), Color.Transparent), center = Offset(0f, 0f), radius = 1600f)
 
     /** The same theme for the player. */
-    val overFilm: AppTheme by lazy { if (film == null) this else AppTheme(id, label, film, corners, font, false, null, glow, density, outlined, zoom, layout) }
+    val overFilm: AppTheme by lazy { if (film == null) this else AppTheme(id, label, film, corners, font, false, null, glow, density, outlined, zoom, layout, name) }
+
+    fun named(name: String) = AppTheme(id, label, palette, corners, font, light, film, glow, density, outlined, zoom, layout, name)
 }
 
 private val SoftCorners = Corners(xs = 4.dp, tag = 6.dp, s = 8.dp, m = 12.dp, l = 16.dp, xl = 28.dp)
@@ -186,8 +191,11 @@ val Themes = listOf(
     ),
 )
 
-/** The theme called [id]; one this version doesn't know is the default. */
-fun themeOf(id: String?): AppTheme = Themes.firstOrNull { it.id == id } ?: Graphite
+/** The user's own, from files (themes/ThemeStore.kt). */
+val importedThemes = mutableStateOf(emptyList<AppTheme>())
+
+/** The theme called [id]; one that isn't there, or this version doesn't know, is the default. */
+fun themeOf(id: String?): AppTheme = (Themes + importedThemes.value).firstOrNull { it.id == id } ?: Graphite
 
 /** The user's ([com.trvl.app.data.UserPrefs.theme]). */
 val chosenTheme = mutableStateOf(Graphite)

@@ -45,6 +45,7 @@ object Tokens {
     val textMuted get() = palette.text.copy(alpha = if (theme.light) 0.62f else 0.5f)
     /** Errors and risky settings only. */
     val danger get() = palette.danger
+    val success get() = palette.success
     val focus get() = palette.focus
     val onFocus get() = palette.onFocus
     val focusGlow get() = palette.focus.copy(alpha = 0.4f)

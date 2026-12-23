@@ -277,9 +277,26 @@ object RemotePage {
             select([['', 'Automático'], ['es', 'Español'], ['en', 'English']], doc.language.tag, v => save({language: {tag: v}})),
           ));
 
-          const THEMES = {graphite: 'Grafito', oled: 'Negro OLED', midnight: 'Medianoche', forest: 'Bosque', amber: 'Ámbar', terminal: 'Terminal', light: 'Claro', bubble: 'Burbuja', marquee: 'Cartelera'};
+          const themeFile = el('input', {type: 'file', accept: '.tokens,.json,application/design-tokens+json,application/json', onchange: () => {
+            const f = themeFile.files[0];
+            if (!f) return;
+            // Without its spaces, so a file set out for reading fits too. One that isn't JSON goes as it is: the TV says what is wrong.
+            f.text().then(text => { try { return JSON.stringify(JSON.parse(text)); } catch (_) { return text; } })
+              .then(text => save({theme: {import: text, fileName: f.name}}));
+          }});
+          themeFile.style.display = 'none';
           put('Interfaz', card('Tema', 'Los colores, las formas y la distribución de la app. Cambia al momento, también en esta página.',
-            select(doc.theme.ids.map(id => [id, THEMES[id] || id]), doc.theme.id, v => save({theme: {id: v}})),
+            select(doc.theme.choices, doc.theme.id, v => save({theme: {id: v}})),
+            el('p', {className: 'hint'}, 'Exporta el tema elegido para cambiarlo en un ordenador, o importa uno. Son archivos estándar de design tokens (.tokens.json). Uno importado con el mismo nombre sustituye al anterior.'),
+            themeFile,
+            el('button', {className: 'secondary', onclick: () => {
+              const url = URL.createObjectURL(new Blob([doc.theme.file], {type: 'application/design-tokens+json'}));
+              const a = el('a', {href: url, download: doc.theme.fileName});
+              document.body.append(a); a.click(); a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 60000);
+            }}, 'Exportar'),
+            el('button', {className: 'secondary', onclick: () => themeFile.click()}, 'Importar'),
+            doc.theme.imported ? el('button', {className: 'secondary', onclick: () => save({theme: {remove: doc.theme.id}})}, 'Quitar') : '',
           ));
 
           put('Interfaz', card('Interfaz', 'Automática la elige según el dispositivo. Cámbiala si trvl no reconoce tu TV box. Al cambiar de interfaz puede cerrarse esta página.',
