@@ -49,7 +49,7 @@ Settings → About turns that off. Versions before 0.4.0 can't do this: install 
 ### Browse
 - Home with Continue watching, Popular, Recent and New rows, and series with new seasons.
 - Films, Series, My List, Search and Random, with filters and sagas.
-- Title pages with artwork, logos, seasons and episodes.
+- Title pages with artwork, seasons, episodes, and logos in the order of languages you choose.
 - Every file of a title with its quality, HDR, size and languages, with filters. Files your device can't play are marked.
 - Long press a card (long OK on a remote) to mark it as watched, add it to My List, play a random episode of a series
   or take it out of Continue watching.
@@ -87,6 +87,7 @@ Settings → About turns that off. Versions before 0.4.0 can't do this: install 
 ### Every screen
 - A side rail on TVs and tablets, a bottom bar on phones.
 - On a TV, every setting can be changed from your phone.
+- A Check button for every service, so a wrong key shows when you enter it and not when a film fails.
 - Spanish and English, with a per-app language setting on Android 13 or later.
 
 ## Privacy and security
@@ -153,6 +154,9 @@ Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout,
 ## What's next
 
 Ideas and plans, roughly in order. None of this is in the app yet, and any of it may change.
+
+**Next**
+- A screen saver, so a paused film or an idle menu doesn't stay fixed on the TV.
 
 **Sound**
 - Audio delay, like the one for subtitles, for soundbars and Bluetooth headphones that lag.

@@ -1,5 +1,8 @@
 package com.trvl.app.ui
 
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.navigationBars
@@ -163,6 +166,14 @@ fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogSt
         if (card == null) return@LaunchedEffect // gone from the catalog: the app just opens
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
         stack += Route.Title(card)
+    }
+    // Touch screens make room for the keyboard themselves (imePadding). A TV's floats over the page, which Android moves so
+    // that the field stays in sight.
+    val tvKeyboard = isTv()
+    androidx.activity.compose.LocalActivity.current?.window?.let { w ->
+        LaunchedEffect(w, tvKeyboard) {
+            w.setSoftInputMode(if (tvKeyboard) android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN else android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
     }
     CompositionLocalProvider(LocalLibrary provides library, LocalPrefs provides prefs) {
         Surface(Modifier.fillMaxSize(), color = Tokens.background, contentColor = Tokens.textPrimary) {
@@ -379,6 +390,8 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
         Modifier.fillMaxSize().onFocusChanged { anyFocus = it.hasFocus }.then(
             // The glow reaches the screen's edges, also beside a camera cutout or the navigation bar.
             if (phone) Modifier.background(Tokens.screenGlow).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            // Not for a TV's keyboard: Android already moves the page for it, and shrinking it too hid the field.
+            else if (tv) Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
             else Modifier.safeDrawingPadding(),
         ),
     ) {

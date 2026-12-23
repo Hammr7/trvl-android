@@ -19,6 +19,8 @@ Home, Movies, Series, My List, Search, Random and Settings are **tabs** (`Tab` i
 ## Layout
 - **The page never scrolls as a whole: the scrollable area (grid, list, form) fills the remaining space.** No fixed
   heights computed from the screen size.
+- **Keyboard.** Touch screens resize for it and forms pad themselves (`imePadding`); a TV's floats, so there Android moves the page
+  (`ADJUST_PAN`) and nothing else may shrink it. What opens or answers out of sight uses `Modifier.showItself()`.
 - **Phones draw edge to edge.** System bars are not padded away; `LocalStatusInset` / `LocalNavInset` (`Device.kt`)
   give their heights, and bars and lists pad themselves by them. Tablets and TV use `safeDrawingPadding()`.
 - **Fade bars.** A bar that content scrolls under (status bar, phone header, Movies/Series toolbar, Search box, bottom
