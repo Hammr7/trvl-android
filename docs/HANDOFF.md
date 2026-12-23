@@ -12,7 +12,13 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-23)
 
-Last release: 0.7.1 (`v0.7.1`, versionCode 22, 2026-12-23), published and marked Latest, without Trakt. What it added since 0.7.0:
+Last release: 0.7.2 (`v0.7.2`, versionCode 23, 2026-12-24), published and marked Latest, without Trakt. What it added since 0.7.1:
+- the info panel forgets a released audio decoder: a PCM track after a DTS one no longer names FFmpeg. Unit tests only, not seen on a device
+
+`ScreensTest` failed once on 2026-12-24 (`midnight tv`: a series opened with the focus still on its poster) and passed every other
+run: not understood yet, either the test looks before the page has placed the focus or the focus is sometimes lost.
+
+What 0.7.1 added since 0.7.0:
 - themes exported and imported as design token files, DTCG 2025.10 (`docs/themes.md`, `themes/`). Tried on the phone and TV emulators
   and through the phone page; not on a real device, nor with a file from Figma or Penpot
 - perf builds carry every test value the debug one has, Usenet and Reborn included; a release still carries none
