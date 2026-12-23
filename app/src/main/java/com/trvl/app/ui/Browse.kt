@@ -101,10 +101,10 @@ fun BrowseScreen(repo: CatalogRepository, type: MediaType, nav: Navigator) {
                 .onPreviewKeyEvent { e ->
                     e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown && (runCatching { restore.requester.requestFocus() }.getOrDefault(false) || runCatching { restore.entry.requestFocus() }.getOrDefault(false))
                 }
-                .height(Tokens.toolbarHeight + Tokens.s4).padding(start = (if (isTv()) Tokens.s1 else Tokens.s2) + LocalContentStart.current, end = (if (isTv()) Tokens.s1 else Tokens.s2) + LocalContentEnd.current),
+                .height(Tokens.toolbarHeight + Tokens.s4).padding(start = (if (isTv()) Tokens.s1 else Tokens.s2) + LocalContentStart.current),
             horizontalArrangement = Arrangement.spacedBy(Tokens.s1), verticalAlignment = Alignment.CenterVertically,
             // The row sits in the solid part of the bar; the bottom s4 is left to the fade.
-            contentPadding = PaddingValues(bottom = Tokens.s4),
+            contentPadding = PaddingValues(end = (if (isTv()) Tokens.s1 else Tokens.s2) + LocalContentEnd.current, bottom = Tokens.s4),
         ) {
             // The screen names itself here (the TV rail has no labels).
             item {
@@ -114,18 +114,21 @@ fun BrowseScreen(repo: CatalogRepository, type: MediaType, nav: Navigator) {
                     modifier = Modifier.padding(end = Tokens.s2),
                 )
             }
-            item {
-                FilterMenu(stringResource(sort.label), Sort.entries.map { it to stringResource(it.label) }, sort, sort != Sort.POPULAR) { sort = it }
+            // The sagas are one list, without these.
+            if (!sagas) {
+                item {
+                    FilterMenu(stringResource(sort.label), Sort.entries.map { it to stringResource(it.label) }, sort, sort != Sort.POPULAR) { sort = it }
+                }
+                item {
+                    FilterMenu(genre ?: stringResource(R.string.filter_all_genres), listOf<Pair<String?, String>>(null to stringResource(R.string.filter_all_genres)) + genres.map { it to it }, genre, genre != null) { genre = it }
+                }
+                item {
+                    FilterMenu(years[yearIndex].label, years.indices.map { it to years[it].label }, yearIndex, yearIndex != 0) { yearIndex = it }
+                }
+                item { SelectChip("4K", uhd, { uhd = !uhd }) }
+                item { SelectChip("HDR", hdr, { hdr = !hdr }) }
             }
-            item {
-                FilterMenu(genre ?: stringResource(R.string.filter_all_genres), listOf<Pair<String?, String>>(null to stringResource(R.string.filter_all_genres)) + genres.map { it to it }, genre, genre != null) { genre = it }
-            }
-            item {
-                FilterMenu(years[yearIndex].label, years.indices.map { it to years[it].label }, yearIndex, yearIndex != 0) { yearIndex = it }
-            }
-            item { SelectChip("4K", uhd, { uhd = !uhd }) }
-            item { SelectChip("HDR", hdr, { hdr = !hdr }) }
-            if (type == MediaType.MOVIE) item { SelectChip(stringResource(R.string.nav_collections), sagas, { sagas = !sagas }) }
+            if (type == MediaType.MOVIE) item(key = "sagas") { SelectChip(stringResource(R.string.nav_collections), sagas, { sagas = !sagas }) }
         }
     }
 }

@@ -1,5 +1,13 @@
 package com.trvl.app.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +61,7 @@ import kotlinx.coroutines.withContext
 
 /** Search as you type: the catalog's own prefix match (accents ignored), most popular first. */
 @Composable
-fun SearchScreen(repo: CatalogRepository, nav: Navigator) {
+fun SearchScreen(repo: CatalogRepository, nav: Navigator, opened: Boolean = false) {
     // Kept in memory, not saved: the tab stays composed.
     var field0 by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue()) }
     val query = field0.text
@@ -75,6 +83,14 @@ fun SearchScreen(repo: CatalogRepository, nav: Navigator) {
     // The results and the query+filter they answer: "no results" only shows once that search has finished.
     var answer by remember { mutableStateOf(Triple("", SearchFilter(), emptyList<TitleCard>())) }
     val field = remember { FocusRequester() }
+    // On a phone the tab is opened from a magnifier, to type: on TV and tablets it also opens in passing, along the rail.
+    val phone = isPhone()
+    LaunchedEffect(opened) {
+        if (!opened || !phone || field0.text.isNotEmpty()) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { field.requestFocus() }
+        keyboard?.show()
+    }
     LaunchedEffect(repo, query, filter) {
         delay(SEARCH_DEBOUNCE_MS)
         answer = Triple(query, filter, if (query.isBlank()) emptyList() else withContext(Dispatchers.IO) { repo.search(query, filter) })
@@ -83,7 +99,9 @@ fun SearchScreen(repo: CatalogRepository, nav: Navigator) {
         if (answer.third.isNotEmpty() && genres.isEmpty()) genres = withContext(Dispatchers.IO) { runCatching { repo.allGenres() }.getOrDefault(emptyList()) }
     }
     val separate = repo.unmatched.takeIf { it.first == query && answer.first == query }?.second.orEmpty()
-    val hasFilters = query.isNotBlank()
+    // On its side a phone's keyboard leaves room for the box and little else: the filters wait until it closes.
+    val typing = isPhoneSideways() && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    val hasFilters = query.isNotBlank() && !typing
     // Results fill the screen and scroll under the box, which fades over them (docs/ui.md, "Fade bars").
     val fieldInset = LocalStatusInset.current + SEARCH_FIELD_HEIGHT + (if (hasFilters) SEARCH_FILTERS_HEIGHT + Tokens.s1 else 0.dp) + Tokens.s2
     Box(Modifier.fillMaxSize()) {
@@ -106,6 +124,9 @@ fun SearchScreen(repo: CatalogRepository, nav: Navigator) {
             },
             placeholder = { Text(stringResource(R.string.search_hint)) },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            trailingIcon = if (query.isEmpty() || isTv()) null else ({
+                androidx.compose.material3.IconButton({ field0 = androidx.compose.ui.text.input.TextFieldValue() }) { Icon(Icons.Rounded.Close, stringResource(R.string.search_clear)) }
+            }),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { toResults() }),
@@ -186,9 +207,21 @@ fun CollectionsScreen(repo: CatalogRepository, nav: Navigator, topInset: Dp = 0.
 fun CollectionScreen(repo: CatalogRepository, name: String, nav: Navigator) {
     var items by remember(name) { mutableStateOf<List<TitleCard>?>(null) }
     LaunchedEffect(name) { items = withContext(Dispatchers.IO) { repo.collection(name) } }
-    Column(Modifier.fillMaxSize()) {
-        Text(CollectionInfo.displayName(name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = Tokens.s1))
+    val title: @Composable (Modifier) -> Unit = { m ->
+        Text(CollectionInfo.displayName(name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = m)
+    }
+    if (isTv()) Column(Modifier.fillMaxSize()) {
+        title(Modifier.padding(horizontal = Tokens.s1))
         items?.let { TitleGrid(it, done = true, grid = rememberLazyGridState(), nav = nav, autofocus = true) } ?: LoadingView()
+    } else {
+        // As the other grids: under a bar that fades and, on a phone, under the system's own bars.
+        val bars = if (isPhone()) WindowInsets.systemBars.asPaddingValues() else androidx.compose.foundation.layout.PaddingValues()
+        CompositionLocalProvider(LocalBottomInset provides bars.calculateBottomPadding()) {
+            Box(Modifier.fillMaxSize()) {
+                items?.let { TitleGrid(it, done = true, grid = rememberLazyGridState(), nav = nav, topInset = bars.calculateTopPadding() + Tokens.toolbarHeight) } ?: LoadingView()
+                Box(Modifier.fillMaxWidth().fadeBar().padding(top = bars.calculateTopPadding()).height(Tokens.toolbarHeight + Tokens.s4).padding(start = Tokens.s2, end = Tokens.s2, bottom = Tokens.s4), contentAlignment = Alignment.CenterStart) { title(Modifier) }
+            }
+        }
     }
 }
 

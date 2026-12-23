@@ -1,5 +1,6 @@
 package com.trvl.app.ui
 
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -106,7 +107,7 @@ fun RandomScreen(repo: CatalogRepository, nav: Navigator) {
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(Modifier.widthIn(max = Tokens.titleActionsWidthTv).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.s2), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(horizontal = if (isTv()) 0.dp else Tokens.s2).widthIn(max = Tokens.titleActionsWidthTv).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.s2), horizontalAlignment = Alignment.CenterHorizontally) {
             TvButton({ run { pick(repo, library, if (Random.nextBoolean()) MediaType.MOVIE else MediaType.SERIES)?.let { Route.Title(it) } } }, Modifier.fillMaxWidth()) {
                 androidx.compose.material3.Icon(Icons.Rounded.Casino, null)
                 Text(stringResource(R.string.random_any), Modifier.padding(start = Tokens.s1))

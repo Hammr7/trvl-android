@@ -107,10 +107,10 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
 - Keys: the player takes only the D-pad, OK, Back and media keys (`PLAYER_KEYS`); volume and mute go to the system.
   Touch: the seek bar is dragged or tapped (44 dp tall hit area). The back gesture (predictive back, Android 16+, never
   a key event) closes an open player menu through a `BackHandler`.
-- On-screen Back button (first in the button row): phones and tablets only. TV has none, as Google's TV guidelines ask: the
+- On-screen Back button (first in the button row, or beside the title upright): phones and tablets only. TV has none, as Google's TV guidelines ask: the
   remote's Back key closes the menu, then hides the controls, then leaves.
-- Button row: on a phone narrower than 600 dp (the same rule as the phone title page), speed, fit, volume boost and info move into a
-  ⋮ menu (`DropdownMenu`, as the Browse filters); landscape, tablet and TV keep the full row.
+- Button row: a phone held upright has two, playback above and subtitles, audio, speed, fit, volume boost and info below, with Back beside the
+  title; landscape, tablet and TV have one. The system's bars are hidden while the player is open (not on TV).
   There, picture mode and volume boost are icons: one per mode (`FitScreen`, `ZoomOutMap`, `Theaters`, `Expand`), and
   `VolumeUp`, `accent2` above 100 %. An icon that stands for a value (`ControlButton(showLabel = true)`) draws it
   above the button while focused and for 2 s after a tap, taking no room in the row, and has it as its content

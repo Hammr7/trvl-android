@@ -1,6 +1,8 @@
 package com.trvl.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -119,7 +121,8 @@ fun CardMenuDialog(repo: CatalogRepository, nav: Navigator) {
         title = { Text(card.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(
-                Modifier.onPreviewKeyEvent { e ->
+                // Scrolls: a phone on its side is lower than a series' four actions.
+                Modifier.verticalScroll(rememberScrollState()).onPreviewKeyEvent { e ->
                     val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
                     if (armed || !ok) return@onPreviewKeyEvent false
                     if (e.type == KeyEventType.KeyUp) armed = true

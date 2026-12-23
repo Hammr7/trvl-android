@@ -190,7 +190,7 @@ fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogSt
                     } }
                     }
                 }
-                is Route.Collection -> Box(Modifier.safeDrawingPadding().tvOverscan().padding(horizontal = if (isTv()) 0.dp else Tokens.s2)) { catalog.repo()?.let { CollectionScreen(it, route.name, nav) } ?: NoCatalogYet() }
+                is Route.Collection -> Box(if (isPhone()) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) else Modifier.safeDrawingPadding().tvOverscan()) { catalog.repo()?.let { CollectionScreen(it, route.name, nav) } ?: NoCatalogYet() }
                 is Route.Play -> {
                     // Outside the key: the screen's rate outlives an episode, and goes back when the player closes.
                     val displayRate = com.trvl.app.player.rememberDisplayRate()
@@ -350,7 +350,7 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
                 Tab.SERIES -> catalog.repo()?.let { BrowseScreen(it, MediaType.SERIES, nav) } ?: NoCatalogYet(null, onAdd, phoneConfig)
                 Tab.MY_LIST -> MyListScreen(nav)
                 Tab.RANDOM -> catalog.repo()?.let { RandomScreen(it, nav) } ?: NoCatalogYet(null, onAdd, phoneConfig)
-                Tab.SEARCH -> catalog.repo()?.let { SearchScreen(it, nav) } ?: NoCatalogYet(null, onAdd, phoneConfig)
+                Tab.SEARCH -> catalog.repo()?.let { SearchScreen(it, nav, opened = tab == Tab.SEARCH) } ?: NoCatalogYet(null, onAdd, phoneConfig)
                 else -> Pending(stringResource(t.label))
             }
           }
@@ -377,7 +377,8 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
     CompositionLocalProvider(LocalScreenShown provides shown, LocalStatusInset provides (if (phone) statusTop else if (rail) Tokens.overscanV else 0.dp), LocalNavInset provides navBottom) {
     Box(
         Modifier.fillMaxSize().onFocusChanged { anyFocus = it.hasFocus }.then(
-            if (phone) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            // The glow reaches the screen's edges, also beside a camera cutout or the navigation bar.
+            if (phone) Modifier.background(Tokens.screenGlow).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             else Modifier.safeDrawingPadding(),
         ),
     ) {
@@ -401,8 +402,7 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
             }
         } else {
             // Content fills the screen; the header, the status bar and the pill fade over it. The same faint
-            // glow as tablet/TV behind it, so the phone isn't flat black either.
-            Box(Modifier.fillMaxSize().background(Tokens.screenGlow))
+            // glow as tablet/TV behind it (above), so the phone isn't flat black either.
             Box(Modifier.fillMaxSize()) { screen(if (tab == Tab.HOME) statusTop + Tokens.toolbarHeight else 0.dp, (if (sideways) 0.dp else Tokens.bottomBarHeight + Tokens.s1) + navBottom) }
             if (tab == Tab.HOME) PhoneHeader(catalog.syncing.value, statusTop, if (sideways) Tokens.contentStartTv else 0.dp, onRandom = { tab = Tab.RANDOM }) { tab = Tab.SEARCH }
             else Box(Modifier.fillMaxWidth().height(statusTop + Tokens.s2).fadeBar())
@@ -479,16 +479,18 @@ private fun RailItem(label: String, icon: ImageVector, selected: Boolean, modifi
 @Composable
 private fun PhoneHeader(syncing: SyncProgress?, statusTop: Dp, start: Dp, onRandom: () -> Unit, onSearch: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().fadeBar().padding(top = statusTop).height(Tokens.toolbarHeight + Tokens.s2).padding(start = start + Tokens.s2, end = Tokens.s1),
+        Modifier.fillMaxWidth().fadeBar().padding(top = statusTop).height(Tokens.toolbarHeight + Tokens.s4)
+            // In the solid part of the bar; the bottom s4 is left to the fade, as in the other bars.
+            .padding(start = start + Tokens.s2, end = Tokens.s1, bottom = Tokens.s4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Wordmark(style = MaterialTheme.typography.titleLarge)
         if (syncing != null) Box(Modifier.padding(start = Tokens.s2)) { SyncBadge(syncing) }
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(Tokens.toolbarHeight - Tokens.s1).focusCard(onRandom, zoom = false), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(Tokens.toolbarHeight).focusCard(onRandom, zoom = false), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Casino, stringResource(R.string.nav_random))
         }
-        Box(Modifier.size(Tokens.toolbarHeight - Tokens.s1).focusCard(onSearch, zoom = false), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(Tokens.toolbarHeight).focusCard(onSearch, zoom = false), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Search, stringResource(R.string.nav_search))
         }
     }

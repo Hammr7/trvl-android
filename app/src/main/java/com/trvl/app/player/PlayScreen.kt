@@ -97,6 +97,7 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, di
     val library = LocalLibrary.current
     val resume = remember { library.resumePoint(req.key) }
     var startAt by remember { mutableStateOf(if (resume == null) 0L else if (resumeDirectly) resume.positionMs else null) }
+    HideSystemBars()
     // The player gets the whole connection: no prefetch while it is open.
     DisposableEffect(Unit) { LinkPrefetch.paused = true; onDispose { LinkPrefetch.paused = false } }
     LaunchedEffect(Unit) { library.notePlaying(req.key, Playing(req.card, req.uri, req.season, req.episode)) }
@@ -181,6 +182,19 @@ fun PlayScreen(req: PlayRequest, resumeDirectly: Boolean, next: PlayRequest?, di
     }
 }
 
+/** Nothing of the system over the film on phones and tablets; a swipe from the edge brings its bars back for a moment. */
+@Composable
+private fun HideSystemBars() {
+    if (com.trvl.app.ui.isTv()) return
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        onDispose { bars.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+    }
+}
+
 /** The screen's rate for as long as the player is open, whatever plays in it; put back on leaving it or the app. */
 @Composable
 fun rememberDisplayRate(): DisplayRate? {
@@ -256,6 +270,9 @@ private fun resolveErrorText(e: Exception): String = when {
     e is com.trvl.app.usenet.NoUsenetAccount -> stringResource(R.string.usenet_unconfigured)
     e is com.trvl.app.usenet.NntpException -> stringResource(R.string.usenet_failed)
     e is ResolveException && e.error == ResolveError.NOT_AVAILABLE -> stringResource(R.string.link_unavailable)
+    e is ResolveException && e.error == ResolveError.REJECTED -> stringResource(R.string.resolver_refused)
+    e is ResolveException && e.error == ResolveError.RATE_LIMITED -> stringResource(R.string.resolver_limit)
+    e is ResolveException && e.error == ResolveError.NETWORK -> stringResource(R.string.resolver_offline)
     e is DebridException && e.code in setOf("LINK_DOWN", "LINK_OFFLINE") -> stringResource(R.string.link_unavailable)
     e is DebridException && e.badKey -> stringResource(R.string.debrid_bad_key)
     e is DebridException -> stringResource(R.string.debrid_failed, e.message ?: e.code)
@@ -560,7 +577,7 @@ private fun EnginePlayer(
             player, req.title, viewer.showInfo,
             onToggleInfo = { viewer.showInfo = !viewer.showInfo },
             onVisibleChange = { controlsVisible = it },
-            info = { if (viewer.showInfo) engine.Info(current, choice.reason, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(Tokens.s4)) },
+            info = { if (viewer.showInfo) engine.Info(current, choice.reason, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(if (com.trvl.app.ui.isPhoneSideways()) Tokens.s1 else Tokens.s4)) },
             onBack = onDone,
             fit = viewer.fit,
             onCycleResize = { viewer.fit = VideoFit.entries[(viewer.fit.ordinal + 1) % VideoFit.entries.size] },

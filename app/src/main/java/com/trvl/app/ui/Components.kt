@@ -1,5 +1,6 @@
 package com.trvl.app.ui
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.size
 import kotlin.math.roundToInt
@@ -452,14 +453,33 @@ fun androidx.compose.foundation.lazy.grid.LazyGridItemScope.refreshMotion(): Mod
  * so posters pass beneath it gradually instead of being cut by a hard edge. Put it on the bar, make the bar overlay
  * the scrolling area, and give that area a top inset of the bar's own height (docs/ui.md, "Fade bars").
  */
-fun Modifier.fadeBar(): Modifier = background(
-    androidx.compose.ui.graphics.Brush.verticalGradient(
+fun Modifier.fadeBar(): Modifier = drawWithCache {
+    // The fade has its own height, whatever the bar's: a tall bar (Search with its filters) stays solid behind all it holds.
+    val solid = (1f - Tokens.fadeBarFade.toPx() / size.height).coerceAtLeast(0.55f)
+    val brush = androidx.compose.ui.graphics.Brush.verticalGradient(
         0f to Tokens.background.copy(alpha = Tokens.FADE_BAR_ALPHA),
-        0.55f to Tokens.background.copy(alpha = Tokens.FADE_BAR_ALPHA),
-        0.8f to Tokens.background.copy(alpha = Tokens.FADE_BAR_ALPHA * 0.45f),
+        solid to Tokens.background.copy(alpha = Tokens.FADE_BAR_ALPHA),
+        solid + (1f - solid) * 0.55f to Tokens.background.copy(alpha = Tokens.FADE_BAR_ALPHA * 0.45f),
         1f to androidx.compose.ui.graphics.Color.Transparent,
-    ),
-)
+    )
+    onDrawBehind { drawRect(brush) }
+}
+
+/**
+ * Scrolls to this when it appears (or [key] changes): what a tap opens or answers further down would go unnoticed. On
+ * a phone, clear of the pill the page scrolls under. [below]: what follows it that should also show.
+ */
+@Composable
+fun Modifier.showItself(key: Any? = Unit, below: androidx.compose.ui.unit.Dp = 0.dp): Modifier {
+    val view = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val extra = with(androidx.compose.ui.platform.LocalDensity.current) { (below + if (isPhone()) Tokens.bottomBarHeight + Tokens.s4 + LocalNavInset.current else 0.dp).toPx() }
+    LaunchedEffect(key) {
+        androidx.compose.runtime.withFrameNanos { }
+        view.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, size.width.toFloat(), size.height + extra))
+    }
+    return this.onSizeChanged { size = it }.bringIntoViewRequester(view)
+}
 
 /** [fadeBar] turned over, for a bar at the bottom edge. */
 fun Modifier.fadeBarBottom(): Modifier = background(

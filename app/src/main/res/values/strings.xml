@@ -252,6 +252,13 @@
     <string name="logo_latin">Spanish (Latin America)</string>
     <string name="logo_english">English</string>
     <string name="logo_text">Title as text</string>
+    <string name="resolver_refused">The catalog’s server refused the request. Wait a while and try again.</string>
+    <string name="resolver_limit">The catalog’s server allows no more links for now. Wait a while and try again.</string>
+    <string name="resolver_offline">No connection with the catalog’s server.</string>
+    <string name="search_clear">Clear</string>
+    <string name="quality_device_here">What this device supports</string>
+    <string name="back_10">Back 10 seconds</string>
+    <string name="forward_10">Forward 10 seconds</string>
     <string name="overview_more">More</string>
     <string name="overview_less">Less</string>
     <string name="random_episode_here">Random episode</string>

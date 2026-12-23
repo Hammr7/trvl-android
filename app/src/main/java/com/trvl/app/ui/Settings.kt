@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -137,7 +138,8 @@ private fun PagedSettings(pages: List<SettingsPage>, bottom: androidx.compose.ui
                 Text(pages[page].title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
             Column(
-                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                // Above the keyboard, so the field being typed in and the buttons below it can be scrolled to.
+                Modifier.fillMaxWidth().weight(1f).imePadding().verticalScroll(rememberScrollState())
                     .padding(horizontal = Tokens.s2).padding(bottom = bottom),
                 verticalArrangement = Arrangement.spacedBy(Tokens.s3),
             ) { pages[page].content() }
@@ -238,7 +240,7 @@ private fun PlaybackSection() {
         }
         SettingRow(stringResource(R.string.max_quality)) {
             Chips {
-                SelectChip(stringResource(R.string.quality_device), prefs.maxQuality == null, { prefs.maxQuality = null })
+                SelectChip(stringResource(if (isTv()) R.string.quality_device else R.string.quality_device_here), prefs.maxQuality == null, { prefs.maxQuality = null })
                 SelectChip("1080p", prefs.maxQuality == Quality.FHD, { prefs.maxQuality = Quality.FHD })
                 SelectChip("4K", prefs.maxQuality == Quality.UHD, { prefs.maxQuality = Quality.UHD })
             }
@@ -476,7 +478,7 @@ private fun AddProviderForm(catalog: com.trvl.app.data.CatalogStore, onClose: (S
             }
         }
     }
-    TextInput(url, { url = it; error = null }, stringResource(R.string.provider_url), Modifier.fillMaxWidth(),
+    TextInput(url, { url = it; error = null }, stringResource(R.string.provider_url), Modifier.fillMaxWidth().showItself(below = FORM_IN_SIGHT),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
     if (type == ProviderType.REBORN) TextInput(
         key, { key = it }, stringResource(R.string.provider_key), Modifier.fillMaxWidth(),
@@ -659,7 +661,7 @@ private class ServiceCheckState(private val name: String, private val scope: kot
             else -> if (saving) R.string.service_unknown_saved else R.string.service_unknown
         }
         val bad = job == null && r != ServiceCheck.OK
-        Text(stringResource(text, name), color = if (bad) MaterialTheme.colorScheme.error else Tokens.textSecondary)
+        Text(stringResource(text, name), Modifier.showItself(text), color = if (bad) MaterialTheme.colorScheme.error else Tokens.textSecondary)
     }
 }
 
@@ -766,7 +768,7 @@ private fun UsenetSection() {
                 connections = connections.toIntOrNull() ?: 0, role = role, enabled = enabled,
             )
             val check = rememberServiceCheck(draft.name.ifEmpty { "Usenet" })
-            TextInput(name, { name = it }, stringResource(R.string.usenet_name), Modifier.fillMaxWidth())
+            TextInput(name, { name = it }, stringResource(R.string.usenet_name), Modifier.fillMaxWidth().showItself(below = FORM_IN_SIGHT))
             TextInput(host, { host = it }, stringResource(R.string.usenet_host), Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
             val numeric = KeyboardOptions(keyboardType = KeyboardType.Number)
             TextInput(port, { port = it }, stringResource(R.string.usenet_port), Modifier.fillMaxWidth(), keyboardOptions = numeric)
@@ -800,3 +802,6 @@ private fun UsenetSection() {
         }
     }
 }
+
+/** How much of a form below its first field is brought into sight when it opens. */
+private val FORM_IN_SIGHT = 160.dp

@@ -1,5 +1,8 @@
 package com.trvl.app.player
 
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.widthIn
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -43,16 +46,13 @@ import androidx.compose.material.icons.rounded.Expand
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.Theaters
 import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,6 +131,9 @@ private val FORCED_LABEL = Regex("forced|forzad", RegexOption.IGNORE_CASE)
 
 private enum class Menu { AUDIO, SUBTITLES, STYLE }
 
+/** Where Back goes from here: the style is opened from the subtitles. */
+private val Menu.up get() = if (this == Menu.STYLE) Menu.SUBTITLES else null
+
 /**
  * Player controls, the same layout and remote behaviour as the LG app's: title on a top scrim; seek
  * bar and one button row on a bottom scrim. Hidden: OK plays/pauses, Left/Right open the bar (no jump), any
@@ -186,9 +189,8 @@ fun PlayerControls(
     var duration by remember { mutableLongStateOf(0L) }
     var scrubTo by remember { mutableStateOf<Long?>(null) }
     var menu by remember { mutableStateOf<Menu?>(null) }
-    // A phone held upright has no room for the whole row: speed, fit and info go into a ⋮ menu.
-    val narrow = !com.trvl.app.ui.isTv() && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
-    var more by remember { mutableStateOf(false) }
+    // A phone held upright has no room for every button in one row.
+    val upright = !com.trvl.app.ui.isTv() && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     val playFocus = remember { FocusRequester() }
     val barFocus = remember { FocusRequester() }
     var barFocused by remember { mutableStateOf(false) }
@@ -257,8 +259,8 @@ fun PlayerControls(
         if (!visible) focusManager.clearFocus()
     }
     // Hide after a while without keys, unless paused or a menu is open.
-    LaunchedEffect(visible, touched, playing, menu, more) {
-        if (visible && playing && menu == null && !more) {
+    LaunchedEffect(visible, touched, playing, menu) {
+        if (visible && playing && menu == null) {
             delay(HIDE_AFTER_MS)
             visible = false
         }
@@ -322,7 +324,7 @@ fun PlayerControls(
             android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> { seekBy(-SEEK_STEP_MS); show(); return true }
             android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_ESCAPE -> {
                 when {
-                    menu != null -> menu = null
+                    menu != null -> menu = menu?.up
                     visible -> visible = false
                     else -> onBack()
                 }
@@ -363,7 +365,7 @@ fun PlayerControls(
         onDispose { PlayerKeys.handler = null }
     }
     // The back gesture (predictive back, Android 16+) never reaches onKey as a key: an open menu closes first.
-    androidx.activity.compose.BackHandler(enabled = menu != null) { menu = null }
+    androidx.activity.compose.BackHandler(enabled = menu != null) { menu = menu?.up }
 
     Box(
         Modifier
@@ -374,18 +376,65 @@ fun PlayerControls(
     ) {
         // Built once and faded, never removed: composing the whole bar on every show cost the first frames
         // 20-33 ms on the Streamer, a visible hitch over the moving picture.
+        val side = playerSideInset()
+        val transport: @Composable () -> Unit = {
+            ControlButton(Icons.Rounded.Replay10, stringResource(R.string.back_10)) { seekBy(-SEEK_STEP_MS); touched++ }
+            Spacer(Modifier.width(Tokens.s2))
+            ControlButton(
+                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                stringResource(if (playing) R.string.pause else R.string.play),
+                large = true, modifier = Modifier.focusRequester(playFocus),
+            ) { togglePlay(); touched++ }
+            Spacer(Modifier.width(Tokens.s2))
+            ControlButton(Icons.Rounded.Forward10, stringResource(R.string.forward_10)) { seekBy(SEEK_STEP_MS); touched++ }
+        }
+        val options: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { gap ->
+            ControlButton(
+                if (subtitlesOn) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionOff,
+                stringResource(if (subtitles.isEmpty()) R.string.no_subtitles else R.string.subtitles),
+                enabled = subtitles.isNotEmpty(),
+                modifier = Modifier.focusRequester(subtitlesFocus),
+            ) { menu = Menu.SUBTITLES }
+            if (gap > 0.dp) Spacer(Modifier.width(gap))
+            ControlButton(
+                Icons.Rounded.Audiotrack,
+                stringResource(if (audio.size > 1) R.string.audio_track else R.string.single_audio),
+                enabled = audio.isNotEmpty(),
+                modifier = Modifier.focusRequester(audioFocus),
+            ) { menu = Menu.AUDIO }
+            if (gap > 0.dp) Spacer(Modifier.width(gap))
+            ControlButton(null, null, text = "%.2f".format(speed).trimEnd('0').trimEnd('.', ',') + "×") {
+                player.setPlaybackSpeed(SPEEDS[(SPEEDS.indexOf(speed).coerceAtLeast(0) + 1) % SPEEDS.size]); touched++
+            }
+            if (gap > 0.dp) Spacer(Modifier.width(gap))
+            ControlButton(fit.icon, stringResource(fit.label), showLabel = true) { onCycleResize(); touched++ }
+            if (gap > 0.dp) Spacer(Modifier.width(gap))
+            ControlButton(
+                Icons.AutoMirrored.Rounded.VolumeUp, boostLabel,
+                enabled = boostAvailable, active = boosted, showLabel = true,
+            ) { onCycleBoost(); touched++ }
+            if (gap > 0.dp) Spacer(Modifier.width(gap))
+            ControlButton(Icons.Rounded.Info, stringResource(R.string.info_panel), active = showInfo, onClick = onToggleInfo)
+        }
         val shownAlpha by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f, label = "controls")
         Column(Modifier.fillMaxSize().graphicsLayer { alpha = shownAlpha }.onFocusChanged { anyFocused = it.hasFocus }) {
             Scrim(top = true) {
-                Text(
-                    title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = Tokens.overscanH, end = Tokens.overscanH, top = playerTopInset(), bottom = Tokens.s4),
-                )
+                val name: @Composable () -> Unit = {
+                    Text(
+                        // Two lines upright: the episode comes after the series' name.
+                        title, maxLines = if (upright) 2 else 1, overflow = TextOverflow.Ellipsis, color = Color.White,
+                        style = if (upright) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                    )
+                }
+                Row(Modifier.padding(start = if (upright) Tokens.s1 else side, end = side, top = playerTopInset(), bottom = Tokens.s4), verticalAlignment = Alignment.CenterVertically) {
+                    if (upright) ControlButton(Icons.Rounded.ArrowBack, stringResource(R.string.back), onClick = onBack)
+                    // The panel takes its place on a phone's side, and would let it show through.
+                    if (!(showInfo && com.trvl.app.ui.isPhoneSideways())) name()
+                }
             }
             Spacer(Modifier.weight(1f))
             Scrim(top = false) {
-                Column(Modifier.padding(start = Tokens.overscanH, end = Tokens.overscanH, top = Tokens.s4 * 2, bottom = Tokens.overscanV)) {
+                Column(Modifier.padding(start = side, end = side, top = Tokens.s4 * 2, bottom = playerBottomInset())) {
                     val shown = scrubTo ?: position
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -413,66 +462,17 @@ fun PlayerControls(
                             style = MaterialTheme.typography.titleLarge, color = Color.White,
                         )
                     }
-                    Row(Modifier.padding(top = Tokens.s2), verticalAlignment = Alignment.CenterVertically) {
+                    if (upright) {
+                        // Two rows: a phone's width doesn't hold them all, and upright there is height to spare.
+                        Row(Modifier.fillMaxWidth().padding(top = Tokens.s1), Arrangement.Center, Alignment.CenterVertically) { transport() }
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { options(0.dp) }
+                    } else Row(Modifier.padding(top = Tokens.s2), verticalAlignment = Alignment.CenterVertically) {
                         // Touch only: a TV remote has its own Back key.
                         if (!com.trvl.app.ui.isTv()) ControlButton(Icons.Rounded.ArrowBack, stringResource(R.string.back), onClick = onBack)
                         Spacer(Modifier.weight(1f))
-                        ControlButton(Icons.Rounded.Replay10, null) { seekBy(-SEEK_STEP_MS); touched++ }
-                        Spacer(Modifier.width(Tokens.s2))
-                        ControlButton(
-                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            stringResource(if (playing) R.string.pause else R.string.play),
-                            large = true, modifier = Modifier.focusRequester(playFocus),
-                        ) { togglePlay(); touched++ }
-                        Spacer(Modifier.width(Tokens.s2))
-                        ControlButton(Icons.Rounded.Forward10, null) { seekBy(SEEK_STEP_MS); touched++ }
+                        transport()
                         Spacer(Modifier.weight(1f))
-                        ControlButton(
-                            if (subtitlesOn) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionOff,
-                            stringResource(if (subtitles.isEmpty()) R.string.no_subtitles else R.string.subtitles),
-                            enabled = subtitles.isNotEmpty(),
-                            modifier = Modifier.focusRequester(subtitlesFocus),
-                        ) { menu = Menu.SUBTITLES }
-                        Spacer(Modifier.width(Tokens.s1))
-                        ControlButton(
-                            Icons.Rounded.Audiotrack,
-                            stringResource(if (audio.size > 1) R.string.audio_track else R.string.single_audio),
-                            enabled = audio.isNotEmpty(),
-                            modifier = Modifier.focusRequester(audioFocus),
-                        ) { menu = Menu.AUDIO }
-                        val speedLabel = "%s×".format(Locale.ROOT, "%.2f".format(Locale.ROOT, speed).trimEnd('0').trimEnd('.'))
-                        fun nextSpeed() { player.setPlaybackSpeed(SPEEDS[(SPEEDS.indexOf(speed).coerceAtLeast(0) + 1) % SPEEDS.size]); touched++ }
-                        if (narrow) {
-                            Spacer(Modifier.width(Tokens.s1))
-                            Box {
-                                ControlButton(Icons.Rounded.MoreVert, stringResource(R.string.more_options)) { more = true }
-                                DropdownMenu(more, { more = false }, containerColor = Tokens.surface) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.speed) + " · " + speedLabel) }, onClick = { nextSpeed() })
-                                    DropdownMenuItem(text = { Text(stringResource(fit.label)) }, onClick = { onCycleResize(); touched++ })
-                                    DropdownMenuItem(
-                                        text = { Text(boostLabel) },
-                                        enabled = boostAvailable, onClick = { onCycleBoost(); touched++ },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.info_panel)) },
-                                        leadingIcon = { Icon(Icons.Rounded.Info, null, tint = if (showInfo) Tokens.accent2 else LocalContentColor.current) },
-                                        onClick = { more = false; onToggleInfo() },
-                                    )
-                                }
-                            }
-                        } else {
-                            Spacer(Modifier.width(Tokens.s1))
-                            ControlButton(null, null, text = speedLabel) { nextSpeed() }
-                            Spacer(Modifier.width(Tokens.s1))
-                            ControlButton(fit.icon, stringResource(fit.label), showLabel = true) { onCycleResize(); touched++ }
-                            Spacer(Modifier.width(Tokens.s1))
-                            ControlButton(
-                                Icons.AutoMirrored.Rounded.VolumeUp, boostLabel,
-                                enabled = boostAvailable, active = boosted, showLabel = true,
-                            ) { onCycleBoost(); touched++ }
-                            Spacer(Modifier.width(Tokens.s1))
-                            ControlButton(Icons.Rounded.Info, stringResource(R.string.info_panel), active = showInfo, onClick = onToggleInfo)
-                        }
+                        options(Tokens.s1)
                     }
                 }
             }
@@ -484,6 +484,10 @@ fun PlayerControls(
         )
         info()
         val current = menu
+        // Touch: beside the sheet is the way out of it, as Back is.
+        if (current != null && !com.trvl.app.ui.isTv()) Box(
+            Modifier.fillMaxSize().focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, indication = null) { menu = null },
+        )
         AnimatedVisibility(
             current != null, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut(),
             modifier = Modifier.align(Alignment.CenterEnd),
@@ -636,6 +640,29 @@ private fun playerTopInset(): androidx.compose.ui.unit.Dp {
     return maxOf(Tokens.overscanV, statusBar + Tokens.s1)
 }
 
+@Composable
+private fun playerBottomInset(): androidx.compose.ui.unit.Dp {
+    if (!com.trvl.app.ui.isPhone()) return Tokens.overscanV
+    return WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + Tokens.s2
+}
+
+/** The controls' side margin: overscan, or on a phone the page's own, clear of a camera cutout. */
+@Composable
+private fun playerSideInset(): androidx.compose.ui.unit.Dp {
+    if (!com.trvl.app.ui.isPhone()) return Tokens.overscanH
+    val safe = WindowInsets.safeDrawing.asPaddingValues()
+    val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+    return maxOf(safe.calculateLeftPadding(dir), safe.calculateRightPadding(dir)) + Tokens.s2
+}
+
+/** The panel at the right for tracks and subtitle style. On a phone it leaves some of the picture in sight. */
+@Composable
+private fun Modifier.playerSheet(): Modifier {
+    val phone = com.trvl.app.ui.isPhone()
+    return fillMaxHeight().widthIn(max = 380.dp).then(if (phone) Modifier.fillMaxWidth(Tokens.PLAYER_SHEET_SHARE_PHONE) else Modifier.fillMaxWidth()).background(Tokens.surface)
+        .padding(start = Tokens.s3, end = if (phone) maxOf(playerSideInset(), Tokens.s3) else Tokens.overscanH, top = playerTopInset(), bottom = playerBottomInset())
+}
+
 /** Side sheet with the subtitle style; changes show on the video behind it as they are made. */
 @Composable
 private fun StyleSheet() {
@@ -647,8 +674,7 @@ private fun StyleSheet() {
         runCatching { first.requestFocus() }
     }
     Column(
-        Modifier.fillMaxHeight().width(380.dp).background(Tokens.surface)
-            .padding(start = Tokens.s3, end = Tokens.overscanH, top = playerTopInset(), bottom = Tokens.overscanV)
+        Modifier.playerSheet()
             .verticalScroll(androidx.compose.foundation.rememberScrollState()),
     ) {
         Text(stringResource(R.string.subtitle_style), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = Tokens.s2))
@@ -672,11 +698,7 @@ private fun TrackMenu(
     }
     val focusIndex = choices.indexOfFirst { it.selected }.coerceAtLeast(0)
     Column(
-        Modifier
-            .fillMaxHeight()
-            .width(380.dp)
-            .background(Tokens.surface)
-            .padding(start = Tokens.s3, end = Tokens.overscanH, top = playerTopInset(), bottom = Tokens.overscanV),
+        Modifier.playerSheet(),
     ) {
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = Tokens.s2))
         Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {

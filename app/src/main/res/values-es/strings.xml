@@ -250,6 +250,13 @@
     <string name="logo_latin">Español (Latinoamérica)</string>
     <string name="logo_english">Inglés</string>
     <string name="logo_text">Título en texto</string>
+    <string name="resolver_refused">El servidor del catálogo ha rechazado la petición. Espera un rato y vuelve a intentarlo.</string>
+    <string name="resolver_limit">El servidor del catálogo no permite más enlaces por ahora. Espera un rato y vuelve a intentarlo.</string>
+    <string name="resolver_offline">No hay conexión con el servidor del catálogo.</string>
+    <string name="search_clear">Borrar</string>
+    <string name="quality_device_here">La que admita este dispositivo</string>
+    <string name="back_10">Retroceder 10 segundos</string>
+    <string name="forward_10">Avanzar 10 segundos</string>
     <string name="overview_more">Ver más</string>
     <string name="overview_less">Ver menos</string>
     <string name="random_episode_here">Capítulo aleatorio</string>

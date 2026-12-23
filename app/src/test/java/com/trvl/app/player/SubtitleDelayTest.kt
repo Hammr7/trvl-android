@@ -13,9 +13,9 @@ class SubtitleDelayTest {
     }
 
     @Test fun formats() {
-        assertEquals("+0.3 s", formatSubtitleDelay(300))
-        assertEquals("-1.5 s", formatSubtitleDelay(-1500))
-        assertEquals("0.0 s", formatSubtitleDelay(0))
+        assertEquals("+0.3 s", formatSubtitleDelay(300, java.util.Locale.ROOT))
+        assertEquals("-1.5 s", formatSubtitleDelay(-1500, java.util.Locale.ROOT))
+        assertEquals("0.0 s", formatSubtitleDelay(0, java.util.Locale.ROOT))
     }
 
     @Test fun shiftsPositionExceptAtTheEnd() {

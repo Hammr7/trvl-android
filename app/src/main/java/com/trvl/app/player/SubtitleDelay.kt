@@ -21,7 +21,7 @@ fun stepSubtitleDelay(currentMs: Int, direction: Int): Int =
     (currentMs + direction * SUBTITLE_DELAY_STEP_MS).coerceIn(-SUBTITLE_DELAY_MAX_MS, SUBTITLE_DELAY_MAX_MS)
 
 /** "+0.3 s", "-1.5 s", "0.0 s". */
-fun formatSubtitleDelay(ms: Int): String = String.format(Locale.ROOT, if (ms > 0) "+%.1f s" else "%.1f s", ms / 1000.0)
+fun formatSubtitleDelay(ms: Int, locale: Locale = Locale.getDefault()): String = String.format(locale, if (ms > 0) "+%.1f s" else "%.1f s", ms / 1000.0)
 
 /**
  * The position a subtitle renderer is asked to render for a playback position: a cue that should show [delayUs]

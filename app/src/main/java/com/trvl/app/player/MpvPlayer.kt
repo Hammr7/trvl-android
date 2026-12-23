@@ -195,6 +195,17 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         core.send { mpv.setPropertyString("android-surface-size", "${width}x$height") }
+        // Paused, mpv draws nothing new, and the last frame stayed cut or stretched on a turned screen. A picture setting
+        // moved by nothing makes it draw again, once the surface has really changed.
+        main.removeCallbacks(redraw)
+        main.postDelayed(redraw, REDRAW_MS)
+    }
+
+    private val redraw = Runnable {
+        if (!released && !playWhenReady) core.send {
+            mpv.setPropertyDouble("video-pan-x", 0.0001)
+            mpv.setPropertyDouble("video-pan-x", 0.0)
+        }
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
@@ -423,6 +434,7 @@ class MpvPlayer(private val context: Context, bufferBytes: Int? = null) : Simple
     companion object {
         private const val EARLY_EOF_MS = 30_000L
         private const val CORE_CHECK_MS = 4_000L
+        private const val REDRAW_MS = 300L
 
         private const val AUDIO_OUT_FORMAT = "audio-out-params/format"
         private val OBSERVED = listOf(

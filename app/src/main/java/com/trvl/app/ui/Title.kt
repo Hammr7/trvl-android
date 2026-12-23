@@ -464,7 +464,7 @@ private fun PhoneTitle(overview: String, head: @Composable () -> Unit, actions: 
             head(); actions(); more()
         }
         LazyColumn(Modifier.weight(1f).fillMaxHeight(), files, PaddingValues(top = top + Tokens.s1, bottom = bottom), verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2)) {
-            item { Box(Modifier.pastMargins(0.dp, right)) { seasons(PaddingValues(end = right)) } }
+            item { Box(Modifier.pastMargins(0.dp, Tokens.s2)) { seasons(PaddingValues(end = Tokens.s2)) } }
             rows()
         }
     } else LazyColumn(Modifier.fillMaxSize(), page, PaddingValues(start = left, end = right, top = top, bottom = bottom), verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2)) {
@@ -474,7 +474,10 @@ private fun PhoneTitle(overview: String, head: @Composable () -> Unit, actions: 
         item { Box(Modifier.pastMargins(left, right)) { seasons(PaddingValues(start = left, end = right)) } }
         rows()
     }
-    // Scrolled under the clock, not mixed up with it.
+    // Scrolled under the system's buttons and the clock, not mixed up with them.
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxWidth().height(safe.calculateBottomPadding() + Tokens.s1).fadeBarBottom())
+    }
     if ((if (sideways) files else page).canScrollBackward || sideways && details.canScrollBackward) {
         Box(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth().height(safe.calculateTopPadding()).background(Tokens.background.copy(alpha = Tokens.FADE_BAR_ALPHA)))

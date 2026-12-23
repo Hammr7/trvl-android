@@ -75,6 +75,8 @@ object Tokens {
     const val FOCUS_RESCUE_MS = 500L
     /** Opacity at the top edge of a bar that content scrolls under; it fades to nothing at the bottom (`fadeBar`). */
     const val FADE_BAR_ALPHA = 0.85f
+    /** The part at the bottom of a `fadeBar` where it fades. */
+    val fadeBarFade get() = s4 + s1
     /** Cards per Home row loaded up front. */
     const val PREFETCH_HOME_CARDS = 12
     /** Width of the TV's files dialog: a file's line fits without the page behind disappearing. */
@@ -174,7 +176,11 @@ object Tokens {
     /** Phone's title overview: this many lines until "More" opens the rest, so Play and the files stay near the top. */
     const val TITLE_OVERVIEW_LINES_PHONE = 3
     /** Player on a phone: the bottom controls (time, seek bar, buttons) an overlay such as the info panel keeps clear of. */
-    val playerControlsClearPhone = 144.dp
+    val playerControlsClearPhone = 176.dp
+    /** The same on its side, where they are one row. */
+    val playerControlsClearSideways = 128.dp
+    /** Player's side sheet on a phone: this much of the width, so the picture still shows beside it. */
+    const val PLAYER_SHEET_SHARE_PHONE = 0.85f
 
     /** Extra room above the phone and TV info panel, so the title row stays readable. */
     val playerTitleClear = 24.dp
