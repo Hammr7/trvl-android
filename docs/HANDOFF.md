@@ -166,8 +166,6 @@ press only leaves that mode.
 
 The list itself is in the README. Show the user the design and wait for a yes before coding any of it.
 
-- **Screen saver:** asked for on 2026-12-23, for the next iteration; not designed. Today the player keeps the screen on for as long as
-  it is open, also paused (`FLAG_KEEP_SCREEN_ON` in `PlayScreen.kt`), so not even Android's own can start.
 - **Audio delay:** agreed as useful for all; not designed yet. Also needed to use another file's audio.
 - **Dolby Digital 5.1 conversion:** optical and many ARC links carry only stereo PCM, so decoded DTS and TrueHD lose
   their surround there. Still to find out: what can encode AC-3 (the bundled FFmpeg is a decoder build).

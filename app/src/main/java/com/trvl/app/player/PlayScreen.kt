@@ -506,10 +506,22 @@ private fun EnginePlayer(
             rememberPosition()
         }
     }
+    // The screen stays on while the film plays, loading included. Paused, ended or failed it is let go, so the device's
+    // own screen saver starts at its usual time and nothing stays fixed on the TV.
+    var watching by remember(player) { mutableStateOf(player.playWhenReady) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onEvents(p: Player, events: Player.Events) { watching = keepsScreenOn(p.playWhenReady, p.playbackState, p.playerError != null) }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    DisposableEffect(watching && failure == null) {
+        if (watching && failure == null) activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
     DisposableEffect(Unit) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
-            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             rememberPosition()
             booster.release()
             engine.release()
@@ -613,6 +625,9 @@ private fun EnginePlayer(
 }
 
 private const val MAX_RECOVERIES = 2
+
+/** Whether the viewer is watching, or waiting to: not paused, finished or stopped by an error. */
+internal fun keepsScreenOn(playWhenReady: Boolean, state: Int, failed: Boolean) = playWhenReady && !failed && state != Player.STATE_ENDED
 
 @Composable
 private fun ResumeDialog(resume: ResumePoint, onContinue: () -> Unit, onRestart: () -> Unit, onDismiss: () -> Unit) {

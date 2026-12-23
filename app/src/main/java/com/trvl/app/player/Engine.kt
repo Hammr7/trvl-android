@@ -209,7 +209,6 @@ internal class ExoEngine(
                     useController = false
                     isFocusable = false
                     descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                    keepScreenOn = true
                     subtitleView?.let { styled?.attach(it) }
                     // The scale depends on the laid-out sizes, which change with the video size and rotation.
                     findViewById<android.view.View>(androidx.media3.ui.R.id.exo_content_frame)
@@ -294,7 +293,7 @@ internal class MpvEngine(context: Context, private val req: PlayRequest, private
     @Composable
     override fun Video(fit: VideoFit, controlsVisible: Boolean, style: SubtitleStyle, modifier: Modifier) {
         AndroidView(
-            factory = { SurfaceView(it).apply { holder.addCallback(player); keepScreenOn = true } },
+            factory = { SurfaceView(it).apply { holder.addCallback(player) } },
             update = { view ->
                 sizeSurface(view, player.video)
                 player.setProperties(mpvFitProperties(fit) + mpvSubtitleProperties(style, controlsVisible, player.fontFamily(style.font), assFileStyle))

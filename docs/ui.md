@@ -134,6 +134,8 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   ×1.344 zoom (2.39 ÷ 16/9), identical to ExoPlayer's on a 16:9 screen and close on wider phone screens.
 - Audio: the player takes audio focus (Media3 `setAudioAttributes(…, true)`), pauses when headphones are unplugged,
   and pauses when the app stops (home, another app, screen off). Nothing plays in the background.
+- Screen saver: the device's own (user's decision, 2026-12-23). The screen is kept on only while a film plays or loads (`keepsScreenOn`); paused, and
+  in the menus, the device's timeout runs. "Stay awake" in Android's developer options stops it in every app: check that first.
 - MediaSession (`player/PlayerSession.kt`): wraps the active engine's `Player` (ExoPlayer or `MpvPlayer`; a fallback
   to the other engine recreates it), published while the player is on screen and released with it; no
   `MediaSessionService`, no notification, nothing in the background. Metadata is catalog text only (title; `SxxEyy`

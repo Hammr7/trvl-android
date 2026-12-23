@@ -155,9 +155,6 @@ Further design notes: [docs/ui.md](docs/ui.md) (UI standard: navigation, layout,
 
 Ideas and plans, roughly in order. None of this is in the app yet, and any of it may change.
 
-**Next**
-- A screen saver, so a paused film or an idle menu doesn't stay fixed on the TV.
-
 **Sound**
 - Audio delay, like the one for subtitles, for soundbars and Bluetooth headphones that lag.
 - Converting to Dolby Digital 5.1, for optical and ARC connections that otherwise only get stereo.
