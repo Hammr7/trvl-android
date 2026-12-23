@@ -161,9 +161,11 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
     var names by remember(season) { mutableStateOf(emptyMap<Int, String>()) }
     var episodes by remember { mutableStateOf<List<Episode>>(emptyList()) }
     LaunchedEffect(card.titleId, season, prefs) {
-        withContext(Dispatchers.IO) {
-            if (card.type == MediaType.MOVIE) movieFiles = SourcePicker.rank(repo.movieSources(card.titleId), prefs, Playback.deviceCaps())
-            else season?.let { episodes = repo.episodes(card.titleId, it); names = repo.episodeNames(card.titleId, it) }
+        // Read off the main thread, shown from it: a list that changes while it is being measured crashes.
+        if (card.type == MediaType.MOVIE) movieFiles = withContext(Dispatchers.IO) { SourcePicker.rank(repo.movieSources(card.titleId), prefs, Playback.deviceCaps()) }
+        else season?.let { s ->
+            val (read, titles) = withContext(Dispatchers.IO) { repo.episodes(card.titleId, s) to repo.episodeNames(card.titleId, s) }
+            episodes = read; names = titles
         }
     }
     val scope = rememberCoroutineScope()

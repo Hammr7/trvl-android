@@ -151,7 +151,8 @@ val LocalPrefs = staticCompositionLocalOf<com.trvl.app.data.UserPrefs> { error("
 fun App(library: Library, prefs: com.trvl.app.data.UserPrefs, catalog: CatalogStore, updates: com.trvl.app.data.AppUpdates, requested: MutableState<TitleRef?>) {
     val stack = remember { mutableStateListOf<Route>(Route.Home) }
     val nav = Navigator { stack += it }
-    val back: () -> Unit = { stack.removeAt(stack.lastIndex) }
+    // Two presses can come before the screen is drawn again: Home always stays.
+    val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     BackHandler(enabled = stack.size > 1) { back() }
     // A card pressed on the TV's home screen: its title page over Home, once the catalog is open. It takes the place
     // of whatever was on screen, a paused player included (that saves its position on closing).

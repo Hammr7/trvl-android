@@ -90,7 +90,7 @@ fun HomeScreen(repo: CatalogRepository, nav: Navigator, shown: Boolean, top: Dp,
         if (!shown) return@LaunchedEffect
         // The first time each row shows as soon as it is read; later the old ones stay until all are.
         val first = rows == null
-        rows = withContext(Dispatchers.IO) { loadRows(repo, labels) { if (first) rows = it } }
+        rows = loadRows(repo, labels) { if (first) rows = it }
         if (com.trvl.app.data.Playback.secrets.rebornEnabled) {
             for (kind in listOf(RowKind.POPULAR, RowKind.NEW_RELEASES, RowKind.RECENTLY_ADDED)) {
                 rows = withContext(Dispatchers.IO) {
@@ -279,16 +279,16 @@ private fun titleRows(repo: CatalogRepository, labels: RowLabels, kind: RowKind)
 }
 
 /** [onProgress] gets the rows read so far, each time there are more. */
-private fun loadRows(repo: CatalogRepository, labels: RowLabels, onProgress: (List<HomeRowData>) -> Unit = {}): List<HomeRowData> {
+/** Reads off the main thread but reports on the caller's: rows that change while the list is being measured crash it. */
+private suspend fun loadRows(repo: CatalogRepository, labels: RowLabels, onProgress: (List<HomeRowData>) -> Unit = {}): List<HomeRowData> {
     val out = ArrayList<HomeRowData>()
     for ((_, kind) in ROW_KINDS) {
-        out += titleRows(repo, labels, kind)
+        out += withContext(Dispatchers.IO) { titleRows(repo, labels, kind) }
         if (out.isNotEmpty()) onProgress(out.toList())
     }
     // Categories other than plain films: the catalog's own names (Anime, Documental, Dibujo…).
-    for (c in repo.categories().filter { it != "Película" && it != "General" }) {
-        val cards = repo.category(c)
-        if (cards.size >= 3) out += HomeRowData("cat:$c", c, cards)
+    out += withContext(Dispatchers.IO) {
+        repo.categories().filter { it != "Película" && it != "General" }.map { HomeRowData("cat:$it", it, repo.category(it)) }.filter { it.cards.size >= 3 }
     }
     return out
 }
