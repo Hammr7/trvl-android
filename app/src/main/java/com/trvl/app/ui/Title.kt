@@ -26,16 +26,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.background
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Visibility
@@ -207,7 +201,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
                 AsyncImage(
                     logo, card.title, contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
                     onError = { logoFailed = true },
-                    modifier = Modifier.fillMaxWidth().height(Tokens.titlePosterLogoHeight).logoShadow(),
+                    modifier = Modifier.fillMaxWidth().height(Specs.TitlePage.logoHeight).logoShadow(),
                 )
             } else {
                 Text(card.title, style = MaterialTheme.typography.displaySmall.overArt(), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -226,7 +220,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
                 )
             }
             // On a phone the tags go to a line of their own when they don't fit after the text, instead of squeezing it.
-            if (phone) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s1), verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2), itemVerticalAlignment = Alignment.CenterVertically) {
+            if (phone) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s1), verticalArrangement = Arrangement.spacedBy(Tokens.sHalf), itemVerticalAlignment = Alignment.CenterVertically) {
                 info(Modifier)
                 Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) { tags() }
             } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
@@ -238,7 +232,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
     val heroDescription: @Composable (Modifier) -> Unit = { modifier ->
         // Tv and tablet have the room: let it run several lines instead of cutting it short with space to spare.
         Text(
-            d.overview, color = Tokens.textPrimary, style = MaterialTheme.typography.bodyLarge.overArt(), maxLines = if (tv) 8 else Int.MAX_VALUE,
+            d.overview, color = Tokens.textPrimary, style = MaterialTheme.typography.bodyLarge.overArt(), maxLines = if (tv) Specs.TitlePage.OVERVIEW_LINES_TV else Int.MAX_VALUE,
             overflow = TextOverflow.Ellipsis, modifier = modifier,
         )
     }
@@ -254,7 +248,7 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
         }
     }
     val heroActions: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier.widthIn(max = Tokens.titleActionsWidthTv).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
+        Column(modifier.widthIn(max = Specs.Button.columnWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
             playButton()
             @Suppress("UNUSED_VARIABLE") val rev = library.revision.intValue
             val listed = library.inMyList(card.type, card.tmdbId)
@@ -349,10 +343,10 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
             if (logo != null) {
                 AsyncImage(
                     logo, card.title, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().height(Tokens.titlePosterLogoHeight).padding(bottom = Tokens.s2).logoShadow(),
+                    modifier = Modifier.fillMaxWidth().height(Specs.TitlePage.logoHeight).padding(bottom = Tokens.s2).logoShadow(),
                 )
             }
-            Box(Modifier.weight(1f, fill = false).aspectRatio(2f / 3f).shadow(Tokens.posterElevation, RoundedCornerShape(Tokens.radius), clip = true).background(Tokens.surfaceHigh)) {
+            Box(Modifier.weight(1f, fill = false).aspectRatio(Specs.Poster.RATIO).shadow(Specs.TitlePage.posterElevation, Tokens.shapePanel, clip = true).background(Tokens.surfaceHigh)) {
                 AsyncImage(TmdbImages.posterLarge(card.posterPath), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
         }
@@ -360,21 +354,21 @@ private fun TitleBody(repo: CatalogRepository, d: TitleDetail, nav: Navigator, f
     val tablet = !tv && !phone
     if (tablet) {
         // Tablet: a text column with a readable measure (details, then the files below), the poster at the right as on TV.
-        BoxWithConstraints(Modifier.fillMaxSize()) { val heroMax = maxHeight * Tokens.TITLE_HERO_MAX_SHARE; Row(Modifier.fillMaxSize().padding(horizontal = Tokens.s2), horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) {
-            Column(Modifier.weight(1f).widthIn(max = Tokens.titleColumnMaxWide).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Tokens.s3)) {
+        BoxWithConstraints(Modifier.fillMaxSize()) { val heroMax = maxHeight * Specs.TitlePage.DETAILS_MAX_HEIGHT; Row(Modifier.fillMaxSize().padding(horizontal = Tokens.s2), horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) {
+            Column(Modifier.weight(1f).widthIn(max = Specs.TitlePage.columnMax).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Tokens.s3)) {
                 hero(Modifier.fillMaxWidth().heightIn(max = heroMax).verticalScroll(rememberScrollState()))
                 list(Modifier.weight(1f))
             }
-            Box(Modifier.weight(0.6f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                poster(Modifier.fillMaxHeight(0.78f))
+            Box(Modifier.weight(Specs.TitlePage.POSTER_WIDTH_TABLET).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                poster(Modifier.fillMaxHeight(Specs.TitlePage.POSTER_HEIGHT))
             }
         } }
     } else if (tv) {
         // Top-aligned: a short overview should leave the gap below it, not centered as blank space front and back.
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) {
             hero(Modifier.weight(1f).padding(top = Tokens.s4))
-            Box(Modifier.weight(0.8f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
-                poster(Modifier.fillMaxHeight(0.78f))
+            Box(Modifier.weight(Specs.TitlePage.POSTER_WIDTH_TV).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
+                poster(Modifier.fillMaxHeight(Specs.TitlePage.POSTER_HEIGHT))
             }
         }
     } else {
@@ -419,7 +413,7 @@ private fun LazyListScope.fileRows(
         val ranked = SourcePicker.rank(sources, prefs, caps)
         item {
             Text(
-                "E%02d  %s".format(episode.episode, names[episode.episode].orEmpty()), Modifier.padding(top = if (isPhone()) Tokens.s1 else Tokens.s2, bottom = if (isPhone()) Tokens.s1 / 2 else Tokens.s1),
+                "E%02d  %s".format(episode.episode, names[episode.episode].orEmpty()), Modifier.padding(top = if (isPhone()) Tokens.s1 else Tokens.s2, bottom = if (isPhone()) Tokens.sHalf else Tokens.s1),
                 fontWeight = FontWeight.Bold,
             )
         }
@@ -463,11 +457,11 @@ private fun PhoneTitle(overview: String, head: @Composable () -> Unit, actions: 
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(details).padding(top = top, bottom = bottom), verticalArrangement = Arrangement.spacedBy(Tokens.s2)) {
             head(); actions(); more()
         }
-        LazyColumn(Modifier.weight(1f).fillMaxHeight(), files, PaddingValues(top = top + Tokens.s1, bottom = bottom), verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2)) {
+        LazyColumn(Modifier.weight(1f).fillMaxHeight(), files, PaddingValues(top = top + Tokens.s1, bottom = bottom), verticalArrangement = Arrangement.spacedBy(Tokens.sHalf)) {
             item { Box(Modifier.pastMargins(0.dp, Tokens.s2)) { seasons(PaddingValues(end = Tokens.s2)) } }
             rows()
         }
-    } else LazyColumn(Modifier.fillMaxSize(), page, PaddingValues(start = left, end = right, top = top, bottom = bottom), verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2)) {
+    } else LazyColumn(Modifier.fillMaxSize(), page, PaddingValues(start = left, end = right, top = top, bottom = bottom), verticalArrangement = Arrangement.spacedBy(Tokens.sHalf)) {
         item { head() }
         item { Column(Modifier.padding(top = Tokens.s1), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) { more() } }
         item { Column(Modifier.padding(vertical = Tokens.s1), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) { actions() } }
@@ -501,7 +495,7 @@ private fun Overview(text: String, open: Boolean, onToggle: () -> Unit) {
     Column(Modifier.fillMaxWidth().then(if (longer) Modifier.clickable(interactionSource = null, indication = null, onClick = onToggle) else Modifier)) {
         Text(
             text, color = Tokens.textPrimary, style = MaterialTheme.typography.bodyLarge.overArt(),
-            maxLines = if (open) Int.MAX_VALUE else Tokens.TITLE_OVERVIEW_LINES_PHONE, overflow = TextOverflow.Ellipsis,
+            maxLines = if (open) Int.MAX_VALUE else Specs.TitlePage.OVERVIEW_LINES_PHONE, overflow = TextOverflow.Ellipsis,
             onTextLayout = { if (!open) longer = it.hasVisualOverflow },
         )
         if (longer) Text(
@@ -532,33 +526,22 @@ private fun RowScope.PhoneAction(icon: androidx.compose.ui.graphics.vector.Image
     val name = stringResource(spoken)
     val color = if (on) Tokens.accent2 else Tokens.textPrimary
     Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(Tokens.radius)).clickable(onClickLabel = name, role = Role.Button, onClick = onClick)
+        Modifier.weight(1f).clip(Tokens.shapePanel).clickable(onClickLabel = name, role = Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = name; role = Role.Button; onClick(name) { onClick(); true } }.padding(vertical = Tokens.s1),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.sHalf),
     ) {
-        Icon(icon, null, Modifier.size(Tokens.pillIconTouch), color)
+        Icon(icon, null, Modifier.size(Specs.TitlePage.actionIcon), color)
         Text(stringResource(label), color = color, style = MaterialTheme.typography.labelMedium.overArt(), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /** TV: the files over the dimmed page, as tall as they need. Back closes it. */
 @Composable
-private fun FilesDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    val density = LocalDensity.current
-    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
-        // A dialog is a window of its own and starts from the system's density, without the TV scale.
-        CompositionLocalProvider(LocalDensity provides density) {
-            Box(Modifier.fillMaxSize().tvOverscan(), contentAlignment = Alignment.Center) {
-                Surface(Modifier.fillMaxWidth(Tokens.FILES_DIALOG_SHARE), RoundedCornerShape(Tokens.radius), Tokens.surface, Tokens.textPrimary) {
-                    Column(Modifier.padding(Tokens.s3), verticalArrangement = Arrangement.spacedBy(Tokens.s2)) {
-                        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        content()
-                    }
-                }
-            }
-        }
+private fun FilesDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) =
+    WindowDialog(onDismiss, Modifier.fillMaxWidth(Specs.FileRow.DIALOG_WIDTH), closesOutside = true, margin = 0.dp) {
+        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        content()
     }
-}
 
 /** For text drawn straight on the backdrop; not for labels on a filled surface (Play, tags, file rows). */
 private fun TextStyle.overArt() = copy(shadow = Tokens.textShadow)
@@ -590,13 +573,13 @@ private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: Fo
         }
     }
     if (!isTv()) {
-        val row = if (isPhone()) Modifier.focusCard(onClick, focus, zoom = false).background(Tokens.fileRowBackgroundPhone).heightIn(min = Tokens.fileRowHeightPhone)
-            .padding(start = Tokens.s2, end = if (done) Tokens.s2 else Tokens.s1 / 2, top = Tokens.s1 / 2, bottom = Tokens.s1 / 2) else Modifier.focusRow(onClick, focus)
+        val row = if (isPhone()) Modifier.focusCard(onClick, focus, zoom = false).background(Tokens.panel).heightIn(min = Specs.FileRow.heightPhone)
+            .padding(start = Tokens.s2, end = if (done) Tokens.s2 else Tokens.sHalf, top = Tokens.sHalf, bottom = Tokens.sHalf) else Modifier.focusRow(onClick, focus)
         Row(Modifier.fillMaxWidth().then(row), verticalAlignment = Alignment.CenterVertically) {
             SourceLine(s, best, label, scrolling = true, Modifier.weight(1f))
             if (!done) IconButton({ scope.launch { read() } }, enabled = !reading) {
                 when {
-                    reading -> CircularProgressIndicator(Modifier.size(Tokens.fileStatusSize), strokeWidth = 2.dp)
+                    reading -> CircularProgressIndicator(Modifier.size(Specs.FileRow.status), strokeWidth = Specs.Progress.stroke)
                     failed -> Icon(Icons.Rounded.ErrorOutline, stringResource(R.string.file_unreadable), tint = Tokens.danger)
                     else -> Icon(Icons.AutoMirrored.Rounded.ManageSearch, stringResource(R.string.file_read_action), tint = Tokens.textSecondary)
                 }
@@ -619,7 +602,7 @@ private fun SourceRow(s: Source, best: Boolean, label: String? = null, focus: Fo
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s1),
         ) {
             SourceLine(s, best, label, scrolling = focused, Modifier.weight(1f))
-            if (failed) Icon(Icons.Rounded.ErrorOutline, stringResource(R.string.file_unreadable), Modifier.size(Tokens.fileStatusSize), Tokens.danger)
+            if (failed) Icon(Icons.Rounded.ErrorOutline, stringResource(R.string.file_unreadable), Modifier.size(Specs.FileRow.status), Tokens.danger)
         }
         HorizontalDivider(color = Tokens.outline)
     }
@@ -632,9 +615,9 @@ private fun Modifier.readingSweep(): Modifier {
         0f, 1f, infiniteRepeatable(tween(Tokens.READING_SWEEP_MS, easing = LinearEasing)), label = "reading",
     )
     return drawBehind {
-        val band = size.width * Tokens.READING_BAND_SHARE
+        val band = size.width * Specs.FileRow.READING_BAND
         val x = at.value * (size.width + band) - band
-        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Tokens.accent.copy(alpha = 0.6f), Color.Transparent), startX = x, endX = x + band))
+        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Tokens.accent.copy(alpha = Specs.FileRow.READING_ALPHA), Color.Transparent), startX = x, endX = x + band))
     }
 }
 
@@ -651,7 +634,7 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
         // "?". On a phone each file is a card of its own: the tags follow the quality.
         val phone = isPhone()
         if (!phone || s.quality != Quality.UNKNOWN) Text(
-            if (s.quality == Quality.UNKNOWN) "" else qualityLabel(s.quality), if (phone) Modifier else Modifier.widthIn(min = Tokens.fileQualityWidth),
+            if (s.quality == Quality.UNKNOWN) "" else qualityLabel(s.quality), if (phone) Modifier else Modifier.widthIn(min = Specs.FileRow.qualityWidth),
             if (best) Tokens.accent2 else Tokens.textPrimary, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
         )
         if (!s.playable) Tag(stringResource(R.string.file_unplayable), textColor = Tokens.danger)
@@ -684,7 +667,7 @@ private fun SourceLine(s: Source, best: Boolean, label: String?, scrolling: Bool
     }
     val size: @Composable () -> Unit = {
         Text(
-            if (s.sizeBytes > 0) "%.1f GB".format(s.sizeBytes / 1e9) else "", Modifier.widthIn(min = Tokens.fileSizeWidth),
+            if (s.sizeBytes > 0) "%.1f GB".format(s.sizeBytes / 1e9) else "", Modifier.widthIn(min = Specs.FileRow.sizeWidth),
             Tokens.textPrimary, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
         )
     }
@@ -744,7 +727,7 @@ fun TitleBackdrop(card: TitleCard) {
         AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(backdropSideBrush()))
         Box(Modifier.fillMaxSize().background(backdropBottomBrush()))
-        if (isPhone()) Box(Modifier.fillMaxSize().background(Tokens.background.copy(alpha = Tokens.TITLE_BACKDROP_DIM_PHONE)))
+        if (isPhone()) Box(Modifier.fillMaxSize().background(Tokens.background.copy(alpha = Specs.TitlePage.BACKDROP_DIM_PHONE)))
     }
 }
 

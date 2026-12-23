@@ -14,7 +14,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +33,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import com.trvl.app.R
 import com.trvl.app.catalog.CatalogRepository
 import com.trvl.app.catalog.MediaType
@@ -76,14 +74,11 @@ fun rememberWatchedToggle(repo: CatalogRepository, card: TitleCard): WatchedTogg
     asking?.let { done ->
         val yes = remember { FocusRequester() }
         LaunchedEffect(Unit) { withFrameNanos { }; runCatching { yes.requestFocus() } }
-        AlertDialog(
-            onDismissRequest = { asking = null },
-            title = { Text(stringResource(R.string.mark_series_title, eps?.size ?: 0)) },
-            text = { Text(card.title) },
-            confirmButton = { TvButton({ asking = null; eps?.let { library.setSeriesWatched(card.tmdbId, it, true) }; done() }, Modifier.focusRequester(yes)) { Text(stringResource(R.string.mark_series_yes)) } },
-            dismissButton = { TvOutlinedButton({ asking = null }) { Text(stringResource(R.string.cancel)) } },
-            containerColor = Tokens.surface,
-        )
+        AskDialog(
+            { asking = null }, stringResource(R.string.mark_series_title, eps?.size ?: 0),
+            confirm = { TvButton({ asking = null; eps?.let { library.setSeriesWatched(card.tmdbId, it, true) }; done() }, Modifier.focusRequester(yes)) { Text(stringResource(R.string.mark_series_yes)) } },
+            dismiss = { TvOutlinedButton({ asking = null }) { Text(stringResource(R.string.cancel)) } },
+        ) { Text(card.title) }
     }
     return WatchedToggle(watched) { done ->
         when {
@@ -116,10 +111,7 @@ fun CardMenuDialog(repo: CatalogRepository, nav: Navigator) {
     // The long OK that opened the menu is still held: its repeats and its release would press the first button.
     // OK is ignored until that key comes up.
     var armed by remember(card) { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(card.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        text = {
+    AskDialog(close, card.title, titleLines = 2, confirm = { TvTextButton(close) { Text(stringResource(R.string.cancel)) } }) {
             Column(
                 // Scrolls: a phone on its side is lower than a series' four actions.
                 Modifier.verticalScroll(rememberScrollState()).onPreviewKeyEvent { e ->
@@ -161,8 +153,5 @@ fun CardMenuDialog(repo: CatalogRepository, nav: Navigator) {
                 }
                 if (nothing) Text(stringResource(R.string.random_none))
             }
-        },
-        confirmButton = { TvTextButton(close) { Text(stringResource(R.string.cancel)) } },
-        containerColor = Tokens.surface,
-    )
+    }
 }

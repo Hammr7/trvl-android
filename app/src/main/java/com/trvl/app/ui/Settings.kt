@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -40,7 +39,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.runtime.LaunchedEffect
@@ -88,7 +86,7 @@ private class SettingsPage(val title: String, val content: @Composable () -> Uni
 fun SettingsScreen(nav: Navigator, catalog: com.trvl.app.data.CatalogStore, addCatalog: MutableState<Boolean>) {
     val tv = isTv()
     val phone = isPhone()
-    val bottom = if (phone) (if (isPhoneSideways()) 0.dp else Tokens.bottomBarHeight) + Tokens.s1 + LocalNavInset.current else Tokens.s1
+    val bottom = if (phone) (if (isPhoneSideways()) 0.dp else Specs.NavBar.bottomHeight) + Tokens.s1 + LocalNavInset.current else Tokens.s1
     val pages = buildList {
         // On TV, typing the other fields with a remote is painful: offer the phone shortcut before anything else.
         if (tv) add(SettingsPage(stringResource(R.string.remote_configure)) { RemoteConfigSection() })
@@ -151,7 +149,7 @@ private fun PagedSettings(pages: List<SettingsPage>, bottom: androidx.compose.ui
 @Composable
 private fun SettingsNavRow(title: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Tokens.radius)).background(Tokens.surface)
+        Modifier.fillMaxWidth().clip(Tokens.shapePanel).background(Tokens.surface)
             .clickable(onClick = onClick).padding(Tokens.s2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -189,7 +187,7 @@ private fun SettingsSection(title: String, help: String? = null, content: @Compo
             if (help != null) Text(help, style = MaterialTheme.typography.bodyMedium, color = Tokens.textSecondary)
         }
         Column(
-            Modifier.fillMaxWidth().border(1.dp, Tokens.outline, RoundedCornerShape(Tokens.radius)).padding(Tokens.s2),
+            Modifier.fillMaxWidth().border(Tokens.hairline, Tokens.outline, Tokens.shapePanel).padding(Tokens.s2),
             verticalArrangement = Arrangement.spacedBy(Tokens.s2),
             content = content,
         )
@@ -207,7 +205,7 @@ internal fun SettingRow(label: String, help: String? = null, control: @Composabl
                 if (help != null) Text(help, style = MaterialTheme.typography.bodySmall, color = Tokens.textSecondary)
             }
         }
-        if (maxWidth >= 560.dp) {
+        if (maxWidth >= Specs.Settings.besideFrom) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s2)) {
                 text(Modifier.weight(1f))
                 control()
@@ -478,7 +476,7 @@ private fun AddProviderForm(catalog: com.trvl.app.data.CatalogStore, onClose: (S
             }
         }
     }
-    TextInput(url, { url = it; error = null }, stringResource(R.string.provider_url), Modifier.fillMaxWidth().showItself(below = FORM_IN_SIGHT),
+    TextInput(url, { url = it; error = null }, stringResource(R.string.provider_url), Modifier.fillMaxWidth().showItself(below = Specs.Settings.formInSight),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
     if (type == ProviderType.REBORN) TextInput(
         key, { key = it }, stringResource(R.string.provider_key), Modifier.fillMaxWidth(),
@@ -506,14 +504,11 @@ private fun AddProviderForm(catalog: com.trvl.app.data.CatalogStore, onClose: (S
 private fun CatalogNotice(onAccept: () -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.catalog_notice_title)) },
-        text = { Text(stringResource(R.string.catalog_notice)) },
-        confirmButton = { TvTextButton(onAccept, Modifier.focusRequester(first)) { Text(stringResource(R.string.catalog_notice_accept)) } },
-        dismissButton = { TvTextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
-        containerColor = Tokens.surface,
-    )
+    AskDialog(
+        onDismiss, stringResource(R.string.catalog_notice_title),
+        confirm = { TvTextButton(onAccept, Modifier.focusRequester(first)) { Text(stringResource(R.string.catalog_notice_accept)) } },
+        dismiss = { TvTextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) { Text(stringResource(R.string.catalog_notice)) }
 }
 
 /**
@@ -768,7 +763,7 @@ private fun UsenetSection() {
                 connections = connections.toIntOrNull() ?: 0, role = role, enabled = enabled,
             )
             val check = rememberServiceCheck(draft.name.ifEmpty { "Usenet" })
-            TextInput(name, { name = it }, stringResource(R.string.usenet_name), Modifier.fillMaxWidth().showItself(below = FORM_IN_SIGHT))
+            TextInput(name, { name = it }, stringResource(R.string.usenet_name), Modifier.fillMaxWidth().showItself(below = Specs.Settings.formInSight))
             TextInput(host, { host = it }, stringResource(R.string.usenet_host), Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
             val numeric = KeyboardOptions(keyboardType = KeyboardType.Number)
             TextInput(port, { port = it }, stringResource(R.string.usenet_port), Modifier.fillMaxWidth(), keyboardOptions = numeric)
@@ -802,6 +797,3 @@ private fun UsenetSection() {
         }
     }
 }
-
-/** How much of a form below its first field is brought into sight when it opens. */
-private val FORM_IN_SIGHT = 160.dp

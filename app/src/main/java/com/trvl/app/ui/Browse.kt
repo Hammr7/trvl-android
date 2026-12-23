@@ -94,14 +94,14 @@ fun BrowseScreen(repo: CatalogRepository, type: MediaType, nav: Navigator) {
 
     Box(Modifier.fillMaxSize()) {
         // The grid fills the screen and scrolls under the toolbar, which fades over it.
-        if (sagas && type == MediaType.MOVIE) CollectionsScreen(repo, nav, topInset = LocalStatusInset.current + Tokens.toolbarHeight, restore = restore)
-        else TitleGrid(pages.items, pages.done, grid, nav, Modifier.fillMaxSize(), onNearEnd = pages::loadMore, restore = restore, topInset = LocalStatusInset.current + Tokens.toolbarHeight)
+        if (sagas && type == MediaType.MOVIE) CollectionsScreen(repo, nav, topInset = LocalStatusInset.current + Specs.Toolbar.height, restore = restore)
+        else TitleGrid(pages.items, pages.done, grid, nav, Modifier.fillMaxSize(), onNearEnd = pages::loadMore, restore = restore, topInset = LocalStatusInset.current + Specs.Toolbar.height)
         LazyRow(
             Modifier.fillMaxWidth().fadeBar().padding(top = LocalStatusInset.current)
                 .onPreviewKeyEvent { e ->
                     e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown && (runCatching { restore.requester.requestFocus() }.getOrDefault(false) || runCatching { restore.entry.requestFocus() }.getOrDefault(false))
                 }
-                .height(Tokens.toolbarHeight + Tokens.s4).padding(start = (if (isTv()) Tokens.s1 else Tokens.s2) + LocalContentStart.current),
+                .height(Specs.Toolbar.height + Tokens.s4).padding(start = (if (isTv()) Tokens.s1 else Tokens.s2) + LocalContentStart.current),
             horizontalArrangement = Arrangement.spacedBy(Tokens.s1), verticalAlignment = Alignment.CenterVertically,
             // The row sits in the solid part of the bar; the bottom s4 is left to the fade.
             contentPadding = PaddingValues(end = (if (isTv()) Tokens.s1 else Tokens.s2) + LocalContentEnd.current, bottom = Tokens.s4),
@@ -196,12 +196,10 @@ fun TitleGrid(
         items.isEmpty() && done -> Box(modifier) { EmptyView(empty) }
         items.isEmpty() -> Box(modifier) { LoadingView() }
         else -> LazyVerticalGrid(
-            columns = GridCells.Adaptive(if (tv) Tokens.browseCellWidthTv else Tokens.posterMinWidth),
+            columns = GridCells.Adaptive(Specs.Poster.gridWidth()),
             state = grid,
-            // Room around the cells for the focus glow, the same on both sides (the screen's end margin does the rest).
-            contentPadding = if (tv) PaddingValues(start = Tokens.s1 + LocalContentStart.current, top = Tokens.gridGapTv + topInset, end = Tokens.s1 + LocalContentEnd.current, bottom = Tokens.overscanV)
-                else PaddingValues(start = Tokens.s2 + LocalContentStart.current, top = Tokens.s2 + topInset, end = Tokens.s2 + LocalContentEnd.current, bottom = Tokens.s2 + LocalBottomInset.current),
-            horizontalArrangement = Arrangement.spacedBy(if (tv) Tokens.gridGapTv else Tokens.s2),
+            contentPadding = posterGridPadding(topInset),
+            horizontalArrangement = Arrangement.spacedBy(Specs.Poster.gap()),
             verticalArrangement = Arrangement.spacedBy(Tokens.s2),
             modifier = modifier.fillMaxSize(),
         ) {
@@ -215,7 +213,7 @@ fun TitleGrid(
                 )
             }
             if (!done) item(span = { GridItemSpan(maxLineSpan) }) {
-                Box(Modifier.fillMaxWidth().height(Tokens.toolbarHeight * 2), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(Specs.Toolbar.height * 2), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Tokens.accent)
                 }
             }

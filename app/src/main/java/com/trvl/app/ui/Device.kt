@@ -60,7 +60,7 @@ fun Modifier.tvOverscan(): Modifier =
 
 /** Right and bottom safe margins for tabs that don't scroll a grid to the edge. */
 @Composable
-fun Modifier.tvEndMargins(): Modifier = if (isTv()) padding(end = Tokens.railMarginTv - Tokens.s1, bottom = Tokens.overscanV) else this
+fun Modifier.tvEndMargins(): Modifier = if (isTv()) padding(end = Specs.NavBar.margin - Tokens.s1, bottom = Tokens.overscanV) else this
 
 /**
  * A phone, either way up: by its shorter side, because one on its side is as wide as a tablet but far too low for a

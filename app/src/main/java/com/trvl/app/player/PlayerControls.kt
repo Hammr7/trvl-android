@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Audiotrack
@@ -98,6 +97,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import com.trvl.app.R
 import com.trvl.app.catalog.SourceInfo
+import com.trvl.app.ui.Specs
 import com.trvl.app.ui.Tokens
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -422,7 +422,7 @@ fun PlayerControls(
                 val name: @Composable () -> Unit = {
                     Text(
                         // Two lines upright: the episode comes after the series' name.
-                        title, maxLines = if (upright) 2 else 1, overflow = TextOverflow.Ellipsis, color = Color.White,
+                        title, maxLines = if (upright) 2 else 1, overflow = TextOverflow.Ellipsis, color = Tokens.onVideo,
                         style = if (upright) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
                     )
                 }
@@ -439,7 +439,7 @@ fun PlayerControls(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             formatPosition(shown), style = MaterialTheme.typography.titleLarge,
-                            color = if (scrubTo != null) Tokens.accent2 else Color.White,
+                            color = if (scrubTo != null) Tokens.accent2 else Tokens.onVideo,
                         )
                         SeekBar(
                             progress = if (duration > 0) shown.toFloat() / duration else 0f,
@@ -459,7 +459,7 @@ fun PlayerControls(
                         )
                         Text(
                             if (duration > 0) "-" + formatPosition(duration - shown) else "",
-                            style = MaterialTheme.typography.titleLarge, color = Color.White,
+                            style = MaterialTheme.typography.titleLarge, color = Tokens.onVideo,
                         )
                     }
                     if (upright) {
@@ -515,7 +515,7 @@ fun PlayerControls(
 /** Gradient behind the title or the controls, as on LG. */
 @Composable
 private fun Scrim(top: Boolean, content: @Composable () -> Unit) {
-    val colors = listOf(Color(0xE6000000), Color.Transparent)
+    val colors = listOf(Tokens.videoScrim, Color.Transparent)
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(if (top) colors else colors.reversed()))) { content() }
 }
 
@@ -526,13 +526,12 @@ private fun SeekBar(
     onSeek: ((fraction: Float, done: Boolean) -> Unit)? = null,
 ) {
     val p = progress.coerceIn(0f, 1f)
-    val knob = if (focused) 20.dp else 12.dp
+    val knob = if (focused) Specs.Player.knobFocused else Specs.Player.knob
     val touch = onSeek != null && !com.trvl.app.ui.isTv()
     val seek by androidx.compose.runtime.rememberUpdatedState(onSeek)
     BoxWithConstraints(
         modifier
-            // A finger needs more than the 20 dp the remote's bar takes.
-            .height(if (touch) 44.dp else 20.dp)
+            .height(if (touch) Specs.Player.seekHeightTouch else Specs.Player.seekHeight)
             .then(
                 if (!touch) Modifier else Modifier
                     .pointerInput(Unit) {
@@ -549,16 +548,16 @@ private fun SeekBar(
             ),
         contentAlignment = Alignment.CenterStart,
     ) {
-        val track = Modifier.height(4.dp).clip(RoundedCornerShape(2.dp))
-        Box(track.fillMaxWidth().background(Color.White.copy(alpha = 0.24f)))
-        Box(track.width(maxWidth * buffered.coerceIn(0f, 1f)).background(Color.White.copy(alpha = 0.38f)))
+        val track = Modifier.height(Specs.Player.seekTrack).clip(Tokens.shapePill)
+        Box(track.fillMaxWidth().background(Tokens.trackOnVideo))
+        Box(track.width(maxWidth * buffered.coerceIn(0f, 1f)).background(Tokens.trackLoaded))
         Box(track.width(maxWidth * p).background(Tokens.accent))
         Box(
             Modifier
                 .offset(x = (maxWidth * p - knob / 2).coerceIn(0.dp, maxWidth - knob))
                 .size(knob)
-                .background(if (focused) Tokens.accent2 else Color.White, CircleShape)
-                .then(if (focused) Modifier.border(2.dp, Tokens.focusRing, CircleShape) else Modifier),
+                .background(if (focused) Tokens.accent2 else Tokens.onVideo, CircleShape)
+                .then(if (focused) Modifier.border(Specs.Player.knobRing, Tokens.focus, CircleShape) else Modifier),
         )
     }
 }
@@ -595,17 +594,17 @@ private fun ControlButton(
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val fg = when {
-        focused -> if (enabled) Color.Black else Color.Black.copy(alpha = 0.38f)
-        !enabled -> Color.White.copy(alpha = 0.38f)
+        focused -> if (enabled) Tokens.onFocus else Tokens.onFocus.copy(alpha = Tokens.DISABLED)
+        !enabled -> Tokens.onVideo.copy(alpha = Tokens.DISABLED)
         active -> Tokens.accent2
-        else -> Color.White
+        else -> Tokens.onVideo
     }
     Box {
         Box(
             modifier
-                .then(if (text == null) Modifier.size(if (large) 64.dp else 44.dp) else Modifier.height(44.dp))
-                .clip(CircleShape)
-                .background(if (focused) Tokens.focusRing else Color.Transparent)
+                .then(if (text == null) Modifier.size(if (large) Specs.Player.bigButton else Specs.Player.button) else Modifier.height(Specs.Player.button))
+                .clip(Tokens.shapePill)
+                .background(if (focused) Tokens.focus else Color.Transparent)
                 .clickable(interactionSource = source, indication = null, enabled = enabled || showLabel) {
                     if (showLabel) taps++
                     if (enabled) onClick()
@@ -614,11 +613,11 @@ private fun ControlButton(
                 .then(if (text != null) Modifier.padding(horizontal = Tokens.s2) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            if (icon != null) Icon(icon, description, tint = fg, modifier = Modifier.size(if (large) 40.dp else 26.dp))
+            if (icon != null) Icon(icon, description, tint = fg, modifier = Modifier.size(if (large) Specs.Player.bigIcon else Specs.Player.icon))
             if (text != null) Text(text, color = fg, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
         if (showLabel && description != null && (focused || taps > 0)) Text(
-            description, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+            description, color = Tokens.onVideo, style = MaterialTheme.typography.labelLarge, maxLines = 1,
             // Takes no room in the row, so the other buttons stay put; the icon already carries the description.
             modifier = Modifier.align(Alignment.TopCenter).clearAndSetSemantics { }.layout { measurable, _ ->
                 val label = measurable.measure(Constraints())
@@ -659,7 +658,7 @@ private fun playerSideInset(): androidx.compose.ui.unit.Dp {
 @Composable
 private fun Modifier.playerSheet(): Modifier {
     val phone = com.trvl.app.ui.isPhone()
-    return fillMaxHeight().widthIn(max = 380.dp).then(if (phone) Modifier.fillMaxWidth(Tokens.PLAYER_SHEET_SHARE_PHONE) else Modifier.fillMaxWidth()).background(Tokens.surface)
+    return fillMaxHeight().widthIn(max = Specs.Player.sheetWidth).then(if (phone) Modifier.fillMaxWidth(Specs.Player.SHEET_SHARE_PHONE) else Modifier.fillMaxWidth()).background(Tokens.surface)
         .padding(start = Tokens.s3, end = if (phone) maxOf(playerSideInset(), Tokens.s3) else Tokens.overscanH, top = playerTopInset(), bottom = playerBottomInset())
 }
 
@@ -677,7 +676,7 @@ private fun StyleSheet() {
         Modifier.playerSheet()
             .verticalScroll(androidx.compose.foundation.rememberScrollState()),
     ) {
-        Text(stringResource(R.string.subtitle_style), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = Tokens.s2))
+        Text(stringResource(R.string.subtitle_style), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Tokens.textPrimary, modifier = Modifier.padding(bottom = Tokens.s2))
         com.trvl.app.ui.SubtitleStyleEditor(prefs.subtitleStyle, { prefs.subtitleStyle = it }, firstFocus = first, compact = true)
     }
 }
@@ -700,7 +699,7 @@ private fun TrackMenu(
     Column(
         Modifier.playerSheet(),
     ) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = Tokens.s2))
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Tokens.textPrimary, modifier = Modifier.padding(bottom = Tokens.s2))
         Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Tokens.s1)) {
             choices.forEachIndexed { i, c ->
                 CheckRow(
@@ -719,15 +718,15 @@ private fun TrackMenu(
                     Modifier
                         .padding(top = Tokens.s1)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(Tokens.radius))
-                        .background(if (focused) Tokens.focusRing else Color.Transparent)
-                        .border(1.dp, if (focused) Color.Transparent else Tokens.outline, RoundedCornerShape(Tokens.radius))
+                        .clip(Tokens.shapePanel)
+                        .background(if (focused) Tokens.focus else Color.Transparent)
+                        .border(Tokens.hairline, if (focused) Color.Transparent else Tokens.outline, Tokens.shapePanel)
                         .clickable(interactionSource = source, indication = null, onClick = extra.second)
-                        .padding(horizontal = Tokens.s2, vertical = Tokens.s1 + Tokens.s1 / 2),
+                        .padding(horizontal = Tokens.s2, vertical = Tokens.sMid),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(extra.first, color = if (focused) Color.Black else Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = if (focused) Color.Black else Tokens.textSecondary, modifier = Modifier.size(20.dp))
+                    Text(extra.first, color = if (focused) Tokens.onFocus else Tokens.textPrimary, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = if (focused) Tokens.onFocus else Tokens.textSecondary, modifier = Modifier.size(Specs.Player.sheetIcon))
                 }
             }
         }
@@ -742,26 +741,26 @@ private fun CheckRow(label: String, note: String?, checked: Boolean, enabled: Bo
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Tokens.radius))
-            .background(if (focused) Tokens.focusRing else Tokens.surfaceHigh)
+            .clip(Tokens.shapePanel)
+            .background(if (focused) Tokens.focus else Tokens.surfaceHigh)
             .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = Tokens.s2, vertical = Tokens.s1 + Tokens.s1 / 2),
+            .padding(horizontal = Tokens.s2, vertical = Tokens.sMid),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, color = if (focused) Color.Black else if (enabled) Color.White else Tokens.textSecondary, style = MaterialTheme.typography.titleSmall)
-            note?.let { Text(it, color = if (focused) Color.Black else Tokens.textSecondary, style = MaterialTheme.typography.bodySmall) }
+            Text(label, color = if (focused) Tokens.onFocus else if (enabled) Tokens.textPrimary else Tokens.textSecondary, style = MaterialTheme.typography.titleSmall)
+            note?.let { Text(it, color = if (focused) Tokens.onFocus else Tokens.textSecondary, style = MaterialTheme.typography.bodySmall) }
         }
-        if (checked) Icon(Icons.Rounded.Check, null, tint = if (focused) Color.Black else Tokens.accent, modifier = Modifier.size(20.dp))
+        if (checked) Icon(Icons.Rounded.Check, null, tint = if (focused) Tokens.onFocus else Tokens.accent, modifier = Modifier.size(Specs.Player.sheetIcon))
     }
 }
 
 /** Subtitle delay: label and value, then earlier / later / reset buttons (Left/Right moves between them). */
 @Composable
 private fun DelayRow(delayMs: Int, onChange: (Int) -> Unit) {
-    Column(Modifier.padding(top = Tokens.s1).fillMaxWidth().clip(RoundedCornerShape(Tokens.radius)).background(Tokens.surfaceHigh).padding(Tokens.s2)) {
+    Column(Modifier.padding(top = Tokens.s1).fillMaxWidth().clip(Tokens.shapePanel).background(Tokens.surfaceHigh).padding(Tokens.s2)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.subtitle_delay), color = Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.subtitle_delay), color = Tokens.textPrimary, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             Text(formatSubtitleDelay(delayMs), color = if (delayMs == 0) Tokens.textSecondary else Tokens.accent2, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
         Row(Modifier.padding(top = Tokens.s1), horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {

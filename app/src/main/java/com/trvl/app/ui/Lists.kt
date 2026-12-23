@@ -103,7 +103,7 @@ fun SearchScreen(repo: CatalogRepository, nav: Navigator, opened: Boolean = fals
     val typing = isPhoneSideways() && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     val hasFilters = query.isNotBlank() && !typing
     // Results fill the screen and scroll under the box, which fades over them (docs/ui.md, "Fade bars").
-    val fieldInset = LocalStatusInset.current + SEARCH_FIELD_HEIGHT + (if (hasFilters) SEARCH_FILTERS_HEIGHT + Tokens.s1 else 0.dp) + Tokens.s2
+    val fieldInset = LocalStatusInset.current + Specs.Field.searchHeight + (if (hasFilters) Specs.Toolbar.height + Tokens.s1 else 0.dp) + Tokens.s2
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
         if (query.isBlank()) Box(Modifier.fillMaxSize()) { EmptyView(stringResource(R.string.search_prompt)) }
@@ -113,7 +113,7 @@ fun SearchScreen(repo: CatalogRepository, nav: Navigator, opened: Boolean = fals
         Column(Modifier.fillMaxWidth().fadeBar().padding(start = LocalContentStart.current, end = LocalContentEnd.current, top = LocalStatusInset.current, bottom = Tokens.s4)) {
         OutlinedTextField(
             field0, { field0 = it },
-            Modifier.fillMaxWidth().padding(horizontal = if (isTv()) Tokens.s1 else Tokens.s2).focusRequester(field).onPreviewKeyEvent { e ->
+            Modifier.fillMaxWidth().padding(horizontal = Specs.Poster.edge()).focusRequester(field).onPreviewKeyEvent { e ->
                 // Down leaves the box for the filters (if shown) or the results, even while the keyboard is up.
                 if (e.type != KeyEventType.KeyDown) false
                 else if (e.key == Key.DirectionDown) { if (hasFilters) runCatching { firstFilter.requestFocus() } else toResults(); true }
@@ -133,8 +133,8 @@ fun SearchScreen(repo: CatalogRepository, nav: Navigator, opened: Boolean = fals
         )
         if (hasFilters) {
             androidx.compose.foundation.lazy.LazyRow(
-                Modifier.fillMaxWidth().height(SEARCH_FILTERS_HEIGHT).padding(top = Tokens.s1)
-                    .padding(horizontal = if (isTv()) Tokens.s1 else Tokens.s2)
+                Modifier.fillMaxWidth().height(Specs.Toolbar.height).padding(top = Tokens.s1)
+                    .padding(horizontal = Specs.Poster.edge())
                     .onPreviewKeyEvent { e ->
                         e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown && toResults().let { true }
                     },
@@ -157,9 +157,6 @@ fun SearchScreen(repo: CatalogRepository, nav: Navigator, opened: Boolean = fals
         }
     }
 }
-
-private val SEARCH_FIELD_HEIGHT = 56.dp
-private val SEARCH_FILTERS_HEIGHT = 48.dp
 
 /** My List, newest first. Titles are added from their page. */
 @Composable
@@ -184,9 +181,9 @@ fun CollectionsScreen(repo: CatalogRepository, nav: Navigator, topInset: Dp = 0.
         val firstVisible by remember(collectionsGrid) { derivedStateOf { collectionsGrid.firstVisibleItemIndex } }
         LazyVerticalGrid(
             state = collectionsGrid,
-            columns = GridCells.Adaptive(if (isTv()) Tokens.browseCellWidthTv else Tokens.posterMinWidth),
-            contentPadding = if (isTv()) PaddingValues(start = Tokens.s1 + LocalContentStart.current, top = Tokens.gridGapTv + topInset, end = Tokens.s1 + LocalContentEnd.current, bottom = Tokens.overscanV) else PaddingValues(start = Tokens.s2 + LocalContentStart.current, top = Tokens.s2 + topInset, end = Tokens.s2 + LocalContentEnd.current, bottom = Tokens.s2 + LocalBottomInset.current),
-            horizontalArrangement = Arrangement.spacedBy(if (isTv()) Tokens.gridGapTv else Tokens.s2),
+            columns = GridCells.Adaptive(Specs.Poster.gridWidth()),
+            contentPadding = posterGridPadding(topInset),
+            horizontalArrangement = Arrangement.spacedBy(Specs.Poster.gap()),
             verticalArrangement = Arrangement.spacedBy(Tokens.s2),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -218,8 +215,8 @@ fun CollectionScreen(repo: CatalogRepository, name: String, nav: Navigator) {
         val bars = if (isPhone()) WindowInsets.systemBars.asPaddingValues() else androidx.compose.foundation.layout.PaddingValues()
         CompositionLocalProvider(LocalBottomInset provides bars.calculateBottomPadding()) {
             Box(Modifier.fillMaxSize()) {
-                items?.let { TitleGrid(it, done = true, grid = rememberLazyGridState(), nav = nav, topInset = bars.calculateTopPadding() + Tokens.toolbarHeight) } ?: LoadingView()
-                Box(Modifier.fillMaxWidth().fadeBar().padding(top = bars.calculateTopPadding()).height(Tokens.toolbarHeight + Tokens.s4).padding(start = Tokens.s2, end = Tokens.s2, bottom = Tokens.s4), contentAlignment = Alignment.CenterStart) { title(Modifier) }
+                items?.let { TitleGrid(it, done = true, grid = rememberLazyGridState(), nav = nav, topInset = bars.calculateTopPadding() + Specs.Toolbar.height) } ?: LoadingView()
+                Box(Modifier.fillMaxWidth().fadeBar().padding(top = bars.calculateTopPadding()).height(Specs.Toolbar.height + Tokens.s4).padding(start = Tokens.s2, end = Tokens.s2, bottom = Tokens.s4), contentAlignment = Alignment.CenterStart) { title(Modifier) }
             }
         }
     }

@@ -1,16 +1,32 @@
 # UI standard (phone, tablet, TV)
 
-Tokens live in `ui/Theme.kt` (`Tokens`), shared components in `ui/Components.kt`. Never hard-code a colour, size or
-duration in a screen: add a token or reuse one. Palette: graphite with one solid violet `accent` `#6D5DF6` (white on it
-4.62:1) and its light tint `accent2` `#B8B0FA` for text on the background (9.9:1). The wordmark is the plain word "trvl"
-in `accent2`, no gradient. The design system derives from Replayer's, rebranded.
+Shared components live in `ui/Components.kt`. The design system derives from Replayer's, rebranded.
+
+## Design system
+Three levels, each made only of the one above. **A colour, size, corner or duration is never written in a screen.**
+
+1. **Theme** (`AppTheme`, `ui/Theme.kt`): the raw values a theme may change: `Palette`, `Corners`, the glow, the density. The one in
+   use is `appTheme`. **Graphite** is the default and, for now, the only one.
+2. **Tokens** (`Tokens`, same file): what each value is for (`panel`, `focus`, `shapePanel`, `s2`), read from the theme in
+   use. Always read them where they are used: a colour kept in a top-level `val` would not follow a change of theme.
+3. **Specs** (`ui/ComponentSpecs.kt`): each component's sizes, by kind of device (`PerDevice`: TV, tablet, phone, phone on its side).
+
+- The device decides the size; the theme decides the style.
+- **No theme changes:** `Specs.touchTarget` (48 dp), the TV's `overscanH`/`overscanV`, and what is drawn over a picture (`onVideo`,
+  `videoScrim`, `textShadow`…), which has to read on any film.
+- Material's own components take the theme through `TrvlTheme` (colour scheme and shapes).
+- Graphite: one solid violet `accent` `#6D5DF6` (white on it 4.62:1) and its light tint `accent2` `#B8B0FA` for text on the
+  background (9.9:1). The wordmark is the plain word "trvl" in `accent2`, no gradient. Every theme must reach 4.5:1 in both.
+- Corners: `shapeLabel` 4, `shapeTag` 6, `shapeChip` 8, `shapePanel` 12 (cards, rows, fields), `shapeDialog` 16, `shapePill`.
+- Windows: a question is an `AskDialog`; a window with its own layout is a `WindowDialog`. No other dialog is built by hand, save
+  the phone set-up one (QR).
 
 ## Navigation: one design on every device
 Home, Movies, Series, My List, Search, Random and Settings are **tabs** (`Tab` in `App.kt`); Search and Random are
 `iconOnly`. Routes (title page, collection, player) are pushed over the tabs and are for things opened *from* content.
-- The rail's floating pill (`railPillBackground`, hairline `outline`): focused item = white circle with black icon,
+- The rail's floating pill (`Tokens.panel`, hairline `outline`): focused item = white circle with black icon,
   selected = raised `surfaceHigh`, otherwise grey. TV and tablets (shorter side >= 600 dp) put it vertically on the left with
-  the content beside it (`contentStartTv`). Phones lay the same pill flat at the bottom with five tabs; Search and
+  the content beside it (`Specs.NavBar.contentStart`). Phones lay the same pill flat at the bottom with five tabs; Search and
   Random are icons in Home's header. On its side (`isPhoneSideways()`) a phone has those five at the left, as all seven don't fit
   its height, and no hero on Home; it is one layout either way, so turning it loses nothing. There is no top bar and no Collections tab.
 - Sagas are a "Sagas" chip in Movies: a group of movies is a view of Movies, not a destination.
@@ -27,7 +43,7 @@ Home, Movies, Series, My List, Search, Random and Settings are **tabs** (`Tab` i
   pill) is translucent (`Tokens.FADE_BAR_ALPHA`) at its outer edge and fades to clear towards the content:
   `Modifier.fadeBar()` / `fadeBarBottom()`. The scrolling area fills the screen and takes the bar's height as content
   padding (`TitleGrid(topInset = ...)`), so nothing is cut by a hard edge. New bars use these modifiers, not their own colours.
-- Phone page margin `s2`. Poster grids use `GridCells.Adaptive(Tokens.posterMinWidth)` (`posterMinWidthTv` on TV).
+- Phone page margin `s2`. Poster grids use `GridCells.Adaptive(Specs.Poster.gridWidth())`.
 - Opened tabs stay composed (the others are transparent and closed to focus), so switching is instant; idle prewarming
   opens the rest one by one (`PREWARM_DELAY_MS`). On TV a rail item opens when focus rests on it for
   `Tokens.TAB_OPEN_DELAY_MS`; OK opens it at once.
@@ -39,8 +55,8 @@ a D-pad press cost 100+ ms on the Streamer). On TV the focused card is pinned at
 shows `ROW_PEEK` of the previous card and zooms by `ROW_FOCUS_SCALE`; every card reserves the zoomed height so rows
 never move vertically. Posters crossfade in over a static placeholder (surface gradient with the title); no shimmer.
 
-The TV hero (focused title, only on TV) uses `Tokens.heroTitleTv` (48 sp bold, max 2 lines, ellipsis) over a `titleMedium` info
-line; it fits `heroHeightTv` so the rows below never move. Phones and tablets have no hero. Title logo images (clearlogo)
+The TV hero (focused title, only on TV) uses `Specs.Hero.title` (48 sp bold, max 2 lines, ellipsis) over a `titleMedium` info
+line; it fits `Specs.Hero.height` so the rows below never move. Phones and tablets have no hero. Title logo images (clearlogo)
 are not used: they need an API key; see `docs/title-logos.md`.
 
 ## Random
@@ -97,12 +113,12 @@ keyboard, so moving through a form never pops it up; D-pad Up/Down always leave 
   boxes that run a tablet's Android and never say they are TVs. Settings → Interface (and the phone page) overrides it. Always ask `isTv()`.
 - The interface is fitted to 960 dp of width, a TV's own, because those boxes have other densities.
 - The whole interface is drawn at `Tokens.TV_SCALE` (0.9) through `LocalDensity`; type is `TvTypography` (LG's scale / 2).
-- Overscan: `overscanH` 48 dp / `overscanV` 27 dp. One margin, `railMarginTv`, from the screen edge to the rail, from
-  the rail to the content and from the content to the right edge (`contentStartTv`, `Modifier.tvEndMargins()`). Both leave
+- Overscan: `overscanH` 48 dp / `overscanV` 27 dp. One margin, `Specs.NavBar.margin`, from the screen edge to the rail, from
+  the rail to the content and from the content to the right edge (`Specs.NavBar.contentStart`, `Modifier.tvEndMargins()`). Both leave
   out `s1`, which every screen adds itself (room for the focus glow): cards, chips and fields all start on the posters'
   line. Home's backdrop and rows run under the rail and to the right edge. Tabs in `backdropTabs` sit over `HomeBackdrop` (dim 0.5,
   Home 0), the others over `screenGlow`.
-- Title page: a fixed details column on the left (`titleInfoWidthTv`), sources and season chips on the right.
+- Title page: a fixed details column on the left, sources and season chips on the right.
 - Player controls mirror the LG app's (`player/PlayerControls.kt`); keys reach the player through `PlayerKeys`.
 
 ## Player
@@ -346,13 +362,13 @@ rail's 88 %). The text covers the whole backdrop, so all of it is dimmed (`TITLE
 system bars, with a dark strip behind the clock once scrolled.
 
 **Wide screens.** Tablets (shorter side >= 600 dp, not TV): a text column capped at
-`Tokens.titleColumnMaxWide` (640 dp, a readable measure) with title, meta, synopsis and buttons, then the files or
+`Specs.TitlePage.columnMax` (640 dp, a readable measure) with title, meta, synopsis and buttons, then the files or
 season chips and episodes below it, and the poster at the right as on TV. TV keeps its own two-column design, opens the files
 or episodes in a centred dialog (`FilesDialog`: focus starts on the first file; one line per file, only the audio and subtitles may be cut
 short, and they scroll on the focused file (always on touch screens); once the file is read, each language's flag stands before its own formats; on top, optional filters (`SourceFilter`), only those that would leave some files out. Resting on a file (`PREFETCH_FOCUS_MS`) reads its
 header, once ever, with a band of the accent crossing the line meanwhile (`readingSweep`); after a failure, resting on it again retries; phones and tablets have a button for it instead: `FileFactsStore` keeps the result on the device and it replaces what the catalog says), and the
 4-line synopsis (D-pad, 10-foot). On tablets the details block scrolls once it passes
-`Tokens.TITLE_HERO_MAX_SHARE` (60 %) of the height, so the file list always keeps the rest and Play stays reachable.
+`Specs.TitlePage.DETAILS_MAX_HEIGHT` (60 %) of the height, so the file list always keeps the rest and Play stays reachable.
 
 **Shadows over the backdrop** (every device; tokens in `Theme.kt`), so the page reads on bright artwork:
 - Text drawn straight on the backdrop uses `Tokens.textShadow`: title, info line, original title, synopsis, and the bare
@@ -360,7 +376,7 @@ header, once ever, with a band of the accent crossing the line meanwhile (`readi
   per text style, not through `LocalTextStyle`: explicit styles ignore that, and buttons would inherit it.
 - The logo uses `Modifier.logoShadow()`: dark copies of the image's own shape, not of its rectangle, on every API level.
   The edge is stepped, not blurred (blur needs API 31), and a black logo gains little from it.
-- The poster is raised by `Tokens.posterElevation`, with its rounded shape.
+- The poster is raised by `Specs.TitlePage.posterElevation`, with its rounded shape.
 
 ## Random episode (series page and card menu)
 

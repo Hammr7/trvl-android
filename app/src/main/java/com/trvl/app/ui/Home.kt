@@ -45,8 +45,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -196,7 +194,7 @@ fun HomeScreen(repo: CatalogRepository, nav: Navigator, shown: Boolean, top: Dp,
                     .onFocusChanged { rowsFocused = it.hasFocus; if (screenShown && !restoreFocus) rowsHadFocus = it.hasFocus; if (!it.hasFocus && focusMemory[0] != null && focusMemory[0] != targetKey) targetKey = focusMemory[0] },
                 state = rememberLazyListState(),
                 contentPadding = PaddingValues(top = if (tv || tabletHero) 0.dp else top + Tokens.s2, bottom = if (tv) Tokens.overscanV else bottom + Tokens.s2),
-                verticalArrangement = Arrangement.spacedBy(if (tv) Tokens.s1 else Tokens.s3),
+                verticalArrangement = Arrangement.spacedBy(Specs.HomeRow.gap()),
             ) {
                 if (watching.isNotEmpty()) {
                     item(key = "watching") {
@@ -315,19 +313,19 @@ private fun HomeHero(top: Dp, repo: CatalogRepository) {
             }
         }
     }
-    Box(Modifier.fillMaxWidth().height(top + Tokens.heroHeightTv).padding(top = top + Tokens.s2, start = Tokens.s1 + LocalHomeInset.current)) {
+    Box(Modifier.fillMaxWidth().height(top + Specs.Hero.height).padding(top = top + Tokens.s2, start = Tokens.s1 + LocalHomeInset.current)) {
         if (card == null) return@Box
-        Column(Modifier.fillMaxHeight().fillMaxWidth(0.85f), verticalArrangement = Arrangement.Top) {
+        Column(Modifier.fillMaxHeight().fillMaxWidth(Specs.Hero.WIDTH), verticalArrangement = Arrangement.Top) {
             // Prefer the TMDB clearlogo (title-logos.md); the text title is the fallback and the layout space while it loads.
             if (logo != null) {
                 AsyncImage(
                     logo, card.title, contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
                     onError = { failed = true },
-                    modifier = Modifier.fillMaxWidth().height(Tokens.heroTitleTv.value.dp * 1.85f),
+                    modifier = Modifier.fillMaxWidth().height(Specs.Hero.title.value.dp * Specs.Hero.LOGO_HEIGHT),
                 )
             } else {
                 // One line: long titles shrink down to heroTitleMinTv instead of wrapping.
-                Text(card.title, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(minFontSize = Tokens.heroTitleMinTv, maxFontSize = Tokens.heroTitleTv), style = MaterialTheme.typography.displaySmall.copy(fontSize = Tokens.heroTitleTv, lineHeight = Tokens.heroTitleTv * 1.1f, shadow = Shadow(Color.Black, blurRadius = 8f)), fontWeight = FontWeight.ExtraBold)
+                Text(card.title, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(minFontSize = Specs.Hero.titleMin, maxFontSize = Specs.Hero.title), style = MaterialTheme.typography.displaySmall.copy(fontSize = Specs.Hero.title, lineHeight = Specs.Hero.title * 1.1f, shadow = Tokens.textShadow), fontWeight = FontWeight.ExtraBold)
             }
             Text(
                 listOfNotNull(
@@ -342,10 +340,10 @@ private fun HomeHero(top: Dp, repo: CatalogRepository) {
             )
             if (overview != null) {
                 Text(
-                    overview!!, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyLarge.copy(shadow = Shadow(Color.Black, blurRadius = 8f)),
+                    overview!!, maxLines = Specs.Hero.OVERVIEW_LINES, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyLarge.copy(shadow = Tokens.textShadow),
                     color = Tokens.textSecondary,
-                    modifier = Modifier.padding(top = Tokens.s2).fillMaxWidth(0.8f),
+                    modifier = Modifier.padding(top = Tokens.s2).fillMaxWidth(Specs.Hero.OVERVIEW_WIDTH),
                 )
             }
         }
@@ -367,14 +365,14 @@ fun HomeBackdrop(dim: Float = 0f) {
         leaving = shown
         shown = target
         fade.snapTo(0f)
-        fade.animateTo(1f, tween(Tokens.backdropFadeMs))
+        fade.animateTo(1f, tween(Tokens.BACKDROP_FADE_MS))
         leaving = null
     }
     val p = fade.value
     Box(Modifier.fillMaxSize().background(Tokens.background))
     Box(Modifier.fillMaxSize()) {
-        leaving?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Tokens.backdropPosterAlignment, alpha = 1 - p) }
-        shown?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Tokens.backdropPosterAlignment, alpha = p) }
+        leaving?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Specs.Hero.posterCrop, alpha = 1 - p) }
+        shown?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Specs.Hero.posterCrop, alpha = p) }
         Box(Modifier.fillMaxSize().background(backdropSideBrush()))
         if (dim > 0f) Box(Modifier.fillMaxSize().background(Tokens.background.copy(alpha = dim)))
         Box(Modifier.fillMaxSize().background(backdropBottomBrush()))
@@ -387,7 +385,7 @@ private fun Modifier.clipVertically(): Modifier = drawWithContent {
 }
 
 @Composable
-private fun homeCardWidth() = if (isTv()) Tokens.posterMinWidthTv else Tokens.posterMinWidth
+private fun homeCardWidth() = Specs.Poster.rowWidth()
 
 /** TV: the focused card stays at the row's left edge (after [start]) and the row scrolls under it. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -395,7 +393,7 @@ private class PinStart(private val start: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - start
 
     @Suppress("DEPRECATION")
-    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> = tween(160, easing = FastOutSlowInEasing)
+    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> = tween(Tokens.ROW_SCROLL_MS, easing = FastOutSlowInEasing)
 }
 
 /** One horizontal row, from Replayer's: on TV a quarter of the card before the focused one peeks at the left. */
@@ -407,10 +405,11 @@ val LocalHomeInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
 private fun HomeRow(title: String, content: LazyListScope.() -> Unit) {
     val tv = isTv()
     val inset = LocalHomeInset.current
-    val start = (if (tv) Tokens.s1 else Tokens.s2) + inset
-    val cardSpan = homeCardWidth() + if (tv) Tokens.gridGapTv else Tokens.s2
+    val start = Specs.Poster.edge() + inset
+    val gap = Specs.Poster.gap()
+    val cardSpan = homeCardWidth() + gap
     val state = rememberLazyListState(cacheWindow = LazyLayoutCacheWindow(ahead = cardSpan * 3, behind = cardSpan))
-    val peek = if (tv) Tokens.gridGapTv + homeCardWidth() * Tokens.ROW_PEEK else 0.dp
+    val peek = if (tv) gap + homeCardWidth() * Specs.HomeRow.PEEK else 0.dp
     val startPx = with(LocalDensity.current) { (start + peek).toPx() }
     val pin = remember(startPx) { PinStart(startPx) }
     val active = remember { mutableStateOf(false) }
@@ -420,7 +419,7 @@ private fun HomeRow(title: String, content: LazyListScope.() -> Unit) {
             LazyRow(
                 state = state,
                 contentPadding = if (tv) PaddingValues(start = start + peek, end = Tokens.overscanH * 2, top = Tokens.s1, bottom = Tokens.s1) else PaddingValues(horizontal = start, vertical = Tokens.s1),
-                horizontalArrangement = Arrangement.spacedBy(if (tv) Tokens.gridGapTv else Tokens.s2),
+                horizontalArrangement = Arrangement.spacedBy(gap),
                 modifier = if (tv) Modifier.layout { measurable, constraints ->
                     val extra = peek.roundToPx()
                     val p = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra))

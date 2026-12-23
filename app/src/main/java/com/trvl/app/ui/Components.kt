@@ -28,8 +28,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.gestures.animateScrollBy
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
@@ -75,15 +78,15 @@ import coil3.request.crossfade
 fun Modifier.focusCard(onClick: () -> Unit, focusRequester: FocusRequester? = null, zoom: Boolean = true, onLongClick: (() -> Unit)? = null): Modifier {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val scale = animateFloatAsState(if (focused && zoom) Tokens.FOCUS_SCALE else 1f, label = "focus")
-    val shape = RoundedCornerShape(Tokens.radius)
+    val scale = animateFloatAsState(if (focused && zoom) Specs.Focus.ZOOM else 1f, label = "focus")
+    val shape = Tokens.shapePanel
     return this
         .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
         // In the draw phase: the zoom animates without recomposing the card.
         .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-        .then(if (focused) Modifier.shadow(16.dp, shape, ambientColor = Tokens.focusGlow, spotColor = Tokens.focusGlow) else Modifier)
+        .then(if (focused) Modifier.shadow(Specs.Focus.glow, shape, ambientColor = Tokens.focusGlow, spotColor = Tokens.focusGlow) else Modifier)
         .clip(shape)
-        .then(if (focused) Modifier.border(Tokens.focusRingWidth, Tokens.focusRing, shape) else Modifier)
+        .then(if (focused) Modifier.border(Tokens.focusRingWidth, Tokens.focus, shape) else Modifier)
         // Long press on touch, long OK on the remote.
         .combinedClickable(interactionSource = source, indication = null, onLongClick = onLongClick, onClick = onClick)
 }
@@ -91,12 +94,12 @@ fun Modifier.focusCard(onClick: () -> Unit, focusRequester: FocusRequester? = nu
 @Composable
 /**
  * [progress] (0–1) draws a thin bar along the bottom of the artwork: how far in a started title is.
- * [rowZoom]: in a Home row the whole card, caption included, zooms by [Tokens.ROW_FOCUS_SCALE] from its
+ * [rowZoom]: in a Home row the whole card, caption included, zooms by [Specs.Poster.ROW_ZOOM] from its
  * left edge (the row pins the focused card there), pushing the next cards aside.
  */
 fun PosterCard(title: String, subtitle: String?, poster: String?, onClick: () -> Unit, modifier: Modifier = Modifier, focusRequester: FocusRequester? = null, onFocused: () -> Unit = {}, progress: Float? = null, progressLabel: String? = null, rowZoom: Boolean = false, caption: Boolean = true, onLongClick: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
-    val scale = animateFloatAsState(if (rowZoom && focused) Tokens.ROW_FOCUS_SCALE else 1f, label = "rowZoom")
+    val scale = animateFloatAsState(if (rowZoom && focused) Specs.Poster.ROW_ZOOM else 1f, label = "rowZoom")
     val slot = remember { SlotBounds() }
     val rowActive = LocalRowActive.current
     Column(
@@ -112,8 +115,8 @@ fun PosterCard(title: String, subtitle: String?, poster: String?, onClick: () ->
                 if (rowZoom) Modifier.zIndex(if (focused) 1f else 0f).onSizeChanged { slot.size = it }.bringIntoViewResponder(slot).layout { measurable, constraints ->
                     val p = measurable.measure(constraints)
                     // Read here, in layout: a row gaining or losing focus re-lays its cards, never recomposes them.
-                    val height = (p.height * if (rowActive.value) Tokens.ROW_FOCUS_SCALE else 1f).roundToInt()
-                    layout(if (focused) (p.width * Tokens.ROW_FOCUS_SCALE).roundToInt() else p.width, height) {
+                    val height = (p.height * if (rowActive.value) Specs.Poster.ROW_ZOOM else 1f).roundToInt()
+                    layout(if (focused) (p.width * Specs.Poster.ROW_ZOOM).roundToInt() else p.width, height) {
                         p.placeWithLayer(0, (height - p.height) / 2) { scaleX = scale.value; scaleY = scale.value; transformOrigin = TransformOrigin(0f, 0.5f) }
                     }
                 } else Modifier,
@@ -125,7 +128,7 @@ fun PosterCard(title: String, subtitle: String?, poster: String?, onClick: () ->
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
+                .aspectRatio(Specs.Poster.RATIO)
                 .focusCard(onClick, focusRequester, zoom = !rowZoom, onLongClick = onLongClick),
         ) {
             // Placeholder until the poster has loaded, and for titles with none: a soft gradient with the
@@ -151,15 +154,15 @@ fun PosterCard(title: String, subtitle: String?, poster: String?, onClick: () ->
                 // Where playback stopped, on the poster above the bar: the line under the card is too
                 // narrow for "S14E590 · 04:29".
                 Text(
-                    progressLabel, style = MaterialTheme.typography.labelSmall, color = Tokens.textPrimary,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = if (progress != null) 17.dp else 10.dp)
-                        .background(Tokens.scrim, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                    progressLabel, style = MaterialTheme.typography.labelSmall, color = Tokens.onVideo,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = Specs.Poster.labelEnd, bottom = if (progress != null) Specs.Poster.labelAboveBar else Specs.Poster.labelBottom)
+                        .background(Tokens.scrim, Tokens.shapeLabel).padding(horizontal = Specs.Poster.labelPadH, vertical = Specs.Poster.labelPadV),
                 )
             }
             if (progress != null) {
                 // Inset from the poster's rounded corners, light track on a dark shadow so it reads on any artwork.
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Tokens.scrim))).padding(start = 8.dp, end = 8.dp, bottom = 6.dp, top = 14.dp)) {
-                    Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.35f))) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Tokens.scrim))).padding(start = Specs.Poster.barSide, end = Specs.Poster.barSide, bottom = Specs.Poster.barBottom, top = Specs.Poster.barTop)) {
+                    Box(Modifier.fillMaxWidth().height(Specs.Poster.barHeight).clip(Tokens.shapePill).background(Tokens.trackOnArt)) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0.04f, 1f)).background(Tokens.accent))
                     }
                 }
@@ -196,8 +199,8 @@ fun LoadingView(message: String? = null) {
 @Composable
 fun ErrorView(title: String, error: String, actionLabel: String = stringResource(R.string.retry), autofocus: Boolean = true, boxed: Boolean = false, onFiles: (() -> Unit)? = null, onRetry: (() -> Unit)?) {
     val retry = remember { FocusRequester() }
-    val box = if (!boxed) Modifier else Modifier.widthIn(max = Tokens.titleColumnMaxWide)
-        .background(Tokens.surface, RoundedCornerShape(Tokens.radius)).padding(Tokens.s3)
+    val box = if (!boxed) Modifier else Modifier.widthIn(max = Specs.TitlePage.columnMax)
+        .background(Tokens.surface, Tokens.shapePanel).padding(Tokens.s3)
     Box(Modifier.fillMaxSize().padding(Tokens.s4), contentAlignment = Alignment.Center) {
         Column(box, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -252,10 +255,10 @@ fun SectionHeader(title: String, subtitle: String? = null, trailing: (@Composabl
  * tint is too faint from the sofa. No zoom, so layouts don't shift.
  */
 @Composable
-fun Modifier.focusRing(shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(50)): Modifier {
+fun Modifier.focusRing(shape: androidx.compose.ui.graphics.Shape = Tokens.shapePill): Modifier {
     var focused by remember { androidx.compose.runtime.mutableStateOf(false) }
     return onFocusChanged { focused = it.hasFocus }
-        .then(if (focused) Modifier.border(Tokens.focusRingWidth, Tokens.focusRing, shape) else Modifier)
+        .then(if (focused) Modifier.border(Tokens.focusRingWidth, Tokens.focus, shape) else Modifier)
 }
 
 /**
@@ -270,25 +273,25 @@ fun SelectChip(
 ) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(8.dp)
+    val shape = Tokens.shapeChip
     val fg = when {
-        focused -> Color.Black
-        selected -> Color.White
+        focused -> Tokens.onFocus
+        selected -> Tokens.onAccent
         else -> Tokens.textSecondary
     }
     Row(
         modifier
-            .height(32.dp)
-            .background(if (focused) Tokens.focusRing else if (selected) Tokens.accent else Color.Transparent, shape)
-            .then(if (!focused && !selected) Modifier.border(1.dp, Tokens.outline, shape) else Modifier)
+            .height(Specs.Chip.height)
+            .background(if (focused) Tokens.focus else if (selected) Tokens.accent else Color.Transparent, shape)
+            .then(if (!focused && !selected) Modifier.border(Tokens.hairline, Tokens.outline, shape) else Modifier)
             .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .padding(horizontal = Tokens.s1 + Tokens.s1 / 2),
+            .padding(horizontal = Tokens.sMid),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Tokens.s1 / 2),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.sHalf),
     ) {
         // Focus paints every chip the same: the tick is what still says it is on.
-        if (selected) androidx.compose.material3.Icon(Icons.Rounded.Check, null, tint = fg, modifier = Modifier.size(18.dp))
-        if (icon != null) androidx.compose.material3.Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
+        if (selected) androidx.compose.material3.Icon(Icons.Rounded.Check, null, tint = fg, modifier = Modifier.size(Specs.Chip.icon))
+        if (icon != null) androidx.compose.material3.Icon(icon, null, tint = fg, modifier = Modifier.size(Specs.Chip.icon))
         Text(label, color = fg, style = MaterialTheme.typography.labelLarge.copy(shadow = Tokens.textShadow.takeIf { overArt && !focused && !selected }))
     }
 }
@@ -319,8 +322,8 @@ fun Modifier.focusRow(onClick: () -> Unit, focusRequester: FocusRequester? = nul
 @Composable
 fun LanguageTag(badges: List<LanguageBadge>) {
     Row(
-        Modifier.background(Tokens.surfaceHigh, RoundedCornerShape(6.dp)).padding(horizontal = Tokens.s1, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(Tokens.s1 / 2),
+        Modifier.background(Tokens.surfaceHigh, Tokens.shapeTag).padding(horizontal = Tokens.s1, vertical = Specs.Tag.padV),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.sHalf),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         badges.forEach { b ->
@@ -349,7 +352,7 @@ fun Tag(text: String, color: androidx.compose.ui.graphics.Color = Tokens.surface
         text,
         color = textColor,
         style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
-        modifier = Modifier.background(color, RoundedCornerShape(6.dp)).padding(horizontal = Tokens.s1, vertical = 2.dp),
+        modifier = Modifier.background(color, Tokens.shapeTag).padding(horizontal = Tokens.s1, vertical = Specs.Tag.padV),
     )
 }
 
@@ -387,7 +390,7 @@ fun TextInput(
     }
     Box(
         modifier
-            .focusRing(RoundedCornerShape(Tokens.radius))
+            .focusRing(Tokens.shapePanel)
             .clickable(enabled = dpad && !editing, indication = null, interactionSource = null) {
                 editing = true
                 field.requestFocus()
@@ -398,7 +401,7 @@ fun TextInput(
         androidx.compose.material3.TextField(
             value, onValueChange, label = { Text(label) }, singleLine = true,
             leadingIcon = leadingIcon?.let { { androidx.compose.material3.Icon(it, null, tint = Tokens.textSecondary) } },
-            shape = RoundedCornerShape(Tokens.radius),
+            shape = Tokens.shapePanel,
             colors = androidx.compose.material3.TextFieldDefaults.colors(
                 focusedContainerColor = Tokens.surfaceHigh, unfocusedContainerColor = Tokens.surface,
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
@@ -473,7 +476,7 @@ fun Modifier.fadeBar(): Modifier = drawWithCache {
 fun Modifier.showItself(key: Any? = Unit, below: androidx.compose.ui.unit.Dp = 0.dp): Modifier {
     val view = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val extra = with(androidx.compose.ui.platform.LocalDensity.current) { (below + if (isPhone()) Tokens.bottomBarHeight + Tokens.s4 + LocalNavInset.current else 0.dp).toPx() }
+    val extra = with(androidx.compose.ui.platform.LocalDensity.current) { (below + if (isPhone()) Specs.NavBar.bottomHeight + Tokens.s4 + LocalNavInset.current else 0.dp).toPx() }
     LaunchedEffect(key) {
         androidx.compose.runtime.withFrameNanos { }
         view.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, size.width.toFloat(), size.height + extra))
@@ -495,8 +498,8 @@ fun TvButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolea
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     androidx.compose.material3.Button(
-        onClick, modifier, enabled,
-        colors = if (focused) androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Tokens.focusRing, contentColor = Color.Black)
+        onClick, modifier.heightIn(min = Specs.Button.height), enabled, Tokens.shapePill, contentPadding = Specs.Button.padding,
+        colors = if (focused) androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Tokens.focus, contentColor = Tokens.onFocus)
             else androidx.compose.material3.ButtonDefaults.buttonColors(),
         interactionSource = source, content = content,
     )
@@ -507,8 +510,8 @@ fun TvOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     androidx.compose.material3.OutlinedButton(
-        onClick, modifier, enabled,
-        colors = if (focused) androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = Tokens.focusRing, contentColor = Color.Black)
+        onClick, modifier.heightIn(min = Specs.Button.height), enabled, Tokens.shapePill, contentPadding = Specs.Button.padding,
+        colors = if (focused) androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = Tokens.focus, contentColor = Tokens.onFocus)
             else androidx.compose.material3.ButtonDefaults.outlinedButtonColors(),
         border = if (focused) null else androidx.compose.material3.ButtonDefaults.outlinedButtonBorder(enabled),
         interactionSource = source, content = content,
@@ -524,8 +527,8 @@ fun TvTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Bo
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     androidx.compose.material3.TextButton(
-        onClick, modifier, enabled,
-        colors = if (focused) androidx.compose.material3.ButtonDefaults.textButtonColors(containerColor = Tokens.focusRing, contentColor = Color.Black)
+        onClick, modifier.heightIn(min = Specs.Button.height), enabled, Tokens.shapePill, contentPadding = Specs.Button.textPadding,
+        colors = if (focused) androidx.compose.material3.ButtonDefaults.textButtonColors(containerColor = Tokens.focus, contentColor = Tokens.onFocus)
             else androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Tokens.textPrimary),
         interactionSource = source,
     ) {
@@ -540,9 +543,9 @@ fun TvTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Bo
 fun Modifier.logoShadow(): Modifier = drawWithCache {
     val paint = androidx.compose.ui.graphics.Paint().apply { colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Tokens.logoShadowColor) }
     val bounds = androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset.Zero, size)
-    val step = Tokens.logoShadowStep.toPx()
+    val step = Specs.TitlePage.logoShadowStep.toPx()
     onDrawWithContent {
-        for (i in Tokens.LOGO_SHADOW_COPIES downTo 1) translate(step * i, step * i) {
+        for (i in Specs.TitlePage.LOGO_SHADOW_COPIES downTo 1) translate(step * i, step * i) {
             drawContext.canvas.saveLayer(bounds, paint)
             this@onDrawWithContent.drawContent()
             drawContext.canvas.restore()
@@ -562,33 +565,55 @@ private class SlotBounds : androidx.compose.foundation.relocation.BringIntoViewR
     override suspend fun bringChildIntoView(localRect: () -> androidx.compose.ui.geometry.Rect?) = Unit
 }
 
-/** A poster filling the screen behind the page: luminance only, in [Tokens.backdropTint], at [Tokens.BACKDROP_OPACITY]. */
+/** The page margins of a poster grid: under [topInset] (a bar that fades over it) and clear of what floats at the bottom. */
 @Composable
-fun Backdrop(url: String?) {
-    val mono = remember {
-        val t = Tokens.backdropTint
-        androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
-            0.2126f * t.red, 0.7152f * t.red, 0.0722f * t.red, 0f, 0f,
-            0.2126f * t.green, 0.7152f * t.green, 0.0722f * t.green, 0f, 0f,
-            0.2126f * t.blue, 0.7152f * t.blue, 0.0722f * t.blue, 0f, 0f,
-            0f, 0f, 0f, 1f, 0f,
-        )))
-    }
-    androidx.compose.animation.Crossfade(url, androidx.compose.ui.Modifier.fillMaxSize(), androidx.compose.animation.core.tween(600), label = "backdrop") { u ->
-        if (u != null) AsyncImage(u, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = Tokens.BACKDROP_OPACITY, colorFilter = mono)
+fun posterGridPadding(topInset: androidx.compose.ui.unit.Dp): androidx.compose.foundation.layout.PaddingValues {
+    val edge = Specs.Poster.edge()
+    return androidx.compose.foundation.layout.PaddingValues(
+        start = edge + LocalContentStart.current, end = edge + LocalContentEnd.current,
+        top = Specs.Poster.gap() + topInset, bottom = if (isTv()) Tokens.overscanV else edge + LocalBottomInset.current,
+    )
+}
+
+/** A question or a short menu, on Android's own dialog. */
+@Composable
+fun AskDialog(
+    onDismiss: () -> Unit, title: String, titleLines: Int = Int.MAX_VALUE, confirm: @Composable () -> Unit, dismiss: (@Composable () -> Unit)? = null,
+    text: @Composable () -> Unit,
+) = androidx.compose.material3.AlertDialog(
+    onDismissRequest = onDismiss, confirmButton = confirm, dismissButton = dismiss,
+    title = { Text(title, maxLines = titleLines, overflow = TextOverflow.Ellipsis) }, text = text,
+    shape = MaterialTheme.shapes.extraLarge, containerColor = Tokens.surface,
+)
+
+/** A window over the dimmed page, as big as what it holds up to [size]. Back closes it; a tap outside only with [closesOutside]. */
+@Composable
+fun WindowDialog(
+    onDismiss: () -> Unit, size: Modifier = Modifier.widthIn(max = Specs.Dialog.maxWidth), closesOutside: Boolean = false,
+    /** Around the window, on top of the TV's safe margins. */
+    margin: androidx.compose.ui.unit.Dp = Tokens.s2,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.ui.window.Dialog(onDismiss, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = closesOutside)) {
+        // A dialog is a window of its own and starts from the system's density, without the TV scale.
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides density) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding().tvOverscan().padding(margin), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Surface(size, Tokens.shapePanel, Tokens.surface, Tokens.textPrimary) {
+                    Column(Modifier.padding(Tokens.s3), verticalArrangement = Arrangement.spacedBy(Tokens.s2), content = content)
+                }
+            }
+        }
     }
 }
 
-/** The one backdrop treatment (Home and title page): side scrim behind the text, bottom ramp into the background, never fully opaque. */
-fun backdropSideBrush() = androidx.compose.ui.graphics.Brush.horizontalGradient(
-    0f to Tokens.background.copy(alpha = 0.6f),
-    0.45f to Tokens.background.copy(alpha = 0.3f),
-    0.7f to androidx.compose.ui.graphics.Color.Transparent,
-)
-
-fun backdropBottomBrush() = androidx.compose.ui.graphics.Brush.verticalGradient(
-    0.47f to androidx.compose.ui.graphics.Color.Transparent,
-    0.65f to Tokens.background.copy(alpha = 0.25f),
-    0.83f to Tokens.background.copy(alpha = 0.65f),
-    1f to Tokens.background.copy(alpha = 0.88f),
-)
+/** A remote's up and down move [text], in a window whose buttons are a single row. */
+@Composable
+fun Modifier.keysScroll(text: androidx.compose.foundation.ScrollState): Modifier {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    return onPreviewKeyEvent { e ->
+        val step = when (e.key) { androidx.compose.ui.input.key.Key.DirectionDown -> 1; androidx.compose.ui.input.key.Key.DirectionUp -> -1; else -> return@onPreviewKeyEvent false }
+        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) scope.launch { text.animateScrollBy(step * text.viewportSize / 2f) }
+        true
+    }
+}

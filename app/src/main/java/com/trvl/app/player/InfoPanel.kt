@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,10 +26,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -39,6 +36,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import com.trvl.app.R
 import com.trvl.app.nebula.ResolvedLink
+import com.trvl.app.ui.Specs
 import com.trvl.app.ui.Tokens
 import kotlinx.coroutines.delay
 import java.net.URI
@@ -110,27 +108,16 @@ internal fun engineLabel(ctx: Context, engine: String, reason: EngineReason): St
 internal fun InfoFrame(sections: List<InfoSection>, modifier: Modifier) {
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     // A phone, either way up: its panel sits over a small, often bright picture and shares the screen with the controls.
-    val tv = com.trvl.app.ui.isTv()
     val phone = com.trvl.app.ui.isPhone()
-    // On its side it takes the title's place too: there is little height as it is.
-    val sideways = com.trvl.app.ui.isPhoneSideways()
     val panel = modifier
-        .padding(
-            top = when {
-                sideways -> 0.dp
-                phone -> Tokens.playerTitleClear * 2 // The title has two lines there.
-                tv -> Tokens.playerTitleClear
-                else -> 0.dp
-            },
-            bottom = if (sideways) Tokens.playerControlsClearSideways else if (phone) Tokens.playerControlsClearPhone else 0.dp,
-        )
-        .widthIn(max = 1100.dp)
-        .background(if (phone) Tokens.infoPanelBackgroundPhone else Color(0xB8101114), RoundedCornerShape(Tokens.radius))
+        .padding(top = Specs.InfoPanel.clearTop(), bottom = Specs.InfoPanel.clearBottom())
+        .widthIn(max = Specs.InfoPanel.maxWidth)
+        .background(if (phone) Tokens.panel else Tokens.videoPanel, Tokens.shapePanel)
         .then(if (phone) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
         .padding(Tokens.s3)
     // A phone held upright has no room for two columns: one column.
-    if (config.screenWidthDp < 600) {
-        Column(panel, verticalArrangement = Arrangement.spacedBy(Tokens.s2)) { sections.forEach { Section(it, labelWidth = 100.dp) } }
+    if (config.screenWidthDp < Specs.InfoPanel.TWO_COLUMNS_FROM) {
+        Column(panel, verticalArrangement = Arrangement.spacedBy(Tokens.s2)) { sections.forEach { Section(it, labelWidth = Specs.InfoPanel.labelsNarrow) } }
         return
     }
     Row(panel, horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) {
@@ -141,16 +128,16 @@ internal fun InfoFrame(sections: List<InfoSection>, modifier: Modifier) {
 }
 
 @Composable
-private fun Section(s: InfoSection, labelWidth: androidx.compose.ui.unit.Dp = 130.dp) {
+private fun Section(s: InfoSection, labelWidth: androidx.compose.ui.unit.Dp = Specs.InfoPanel.labels) {
     // Wider with a bigger system font, or the longest labels break.
     val labels = labelWidth * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Specs.InfoPanel.rowGap)) {
         Text(s.title.uppercase(), color = Tokens.accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         s.rows.forEach { (label, value) ->
             // The label column is fixed, so a long value wraps inside its own column, never under the label.
             Row {
-                Text(label, color = Tokens.textSecondary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(labels))
-                Text(value, color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text(label, color = Tokens.onVideoSoft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(labels))
+                Text(value, color = Tokens.onVideo, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             }
         }
     }

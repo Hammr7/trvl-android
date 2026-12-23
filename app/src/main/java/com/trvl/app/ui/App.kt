@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Casino
@@ -331,16 +330,16 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
         val bleed = rail && t in gridTabs
         Box(
             if (t == Tab.HOME || bleed) Modifier
-            else Modifier.padding(start = if (rail) Tokens.contentStartTv else 0.dp, top = if (wide) (if (t in gridTabs) 0.dp else top) else top + (if (t in selfInset) 0.dp else LocalStatusInset.current), bottom = if (phone && (t in gridTabs || t == Tab.SETTINGS)) 0.dp else bottom).tvEndMargins(),
+            else Modifier.padding(start = if (rail) Specs.NavBar.contentStart else 0.dp, top = if (wide) (if (t in gridTabs) 0.dp else top) else top + (if (t in selfInset) 0.dp else LocalStatusInset.current), bottom = if (phone && (t in gridTabs || t == Tab.SETTINGS)) 0.dp else bottom).tvEndMargins(),
         ) {
           CompositionLocalProvider(
-            LocalContentStart provides (if (bleed) Tokens.contentStartTv else 0.dp),
-            LocalContentEnd provides (if (bleed && isTv()) Tokens.railMarginTv - Tokens.s1 else 0.dp),
+            LocalContentStart provides (if (bleed) Specs.NavBar.contentStart else 0.dp),
+            LocalContentEnd provides (if (bleed && isTv()) Specs.NavBar.margin - Tokens.s1 else 0.dp),
             LocalBottomInset provides (if (phone && t in gridTabs) bottom else 0.dp),
           ) {
             when (t) {
                 Tab.HOME -> {
-                    val inset = if (rail) Tokens.contentStartTv else 0.dp
+                    val inset = if (rail) Specs.NavBar.contentStart else 0.dp
                     // Home spans the screen so rows scroll under the rail column; its own messages stay in the content column.
                     CompositionLocalProvider(LocalHomeInset provides inset) {
                         when (val c = catalog.state.value) {
@@ -399,7 +398,7 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
             // Two columns: the rail column, a hairline, then the content (docs/ui.md). The content runs on under the
             // rail column, whose translucent tint lets scrolled-away posters show through; behind everything, Home's
             // backdrop or a faint glow, so no screen is flat black.
-            if (tab in backdropTabs && (if (tab == Tab.HOME) wide else tv) && catalog.state.value.let { it is CatalogState.Ready || (it is CatalogState.Failed && it.repo != null) } && shown) HomeBackdrop(dim = if (tab == Tab.HOME) 0f else 0.5f)
+            if (tab in backdropTabs && (if (tab == Tab.HOME) wide else tv) && catalog.state.value.let { it is CatalogState.Ready || (it is CatalogState.Failed && it.repo != null) } && shown) HomeBackdrop(dim = if (tab == Tab.HOME) 0f else Specs.Hero.DIM_OTHER_TABS)
             else Box(Modifier.fillMaxSize().background(Tokens.screenGlow))
             Box(Modifier.fillMaxSize()) { screen(Tokens.overscanV, 0.dp) }
             Row(Modifier.fillMaxHeight()) {
@@ -407,7 +406,7 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
                     tab, onSelect = { tab = it },
                     // Home without a catalog has buttons, not the cards homeFocus remembers.
                     right = if (tab == Tab.HOME && catalog.repo() != null) homeFocus else tabEntry, current = currentTab, onFocused = { barFocused = it },
-                    modifier = Modifier.padding(start = Tokens.railMarginTv).width(Tokens.railColumnTv - Tokens.railMarginTv),
+                    modifier = Modifier.padding(start = Specs.NavBar.margin).width(Specs.NavBar.column - Specs.NavBar.margin),
                 )
             }
             catalog.syncing.value?.let { p ->
@@ -416,13 +415,13 @@ private fun Tabs(nav: Navigator, catalog: CatalogStore, shown: Boolean) {
         } else {
             // Content fills the screen; the header, the status bar and the pill fade over it. The same faint
             // glow as tablet/TV behind it (above), so the phone isn't flat black either.
-            Box(Modifier.fillMaxSize()) { screen(if (tab == Tab.HOME) statusTop + Tokens.toolbarHeight else 0.dp, (if (sideways) 0.dp else Tokens.bottomBarHeight + Tokens.s1) + navBottom) }
-            if (tab == Tab.HOME) PhoneHeader(catalog.syncing.value, statusTop, if (sideways) Tokens.contentStartTv else 0.dp, onRandom = { tab = Tab.RANDOM }) { tab = Tab.SEARCH }
+            Box(Modifier.fillMaxSize()) { screen(if (tab == Tab.HOME) statusTop + Specs.Toolbar.height else 0.dp, (if (sideways) 0.dp else Specs.NavBar.bottomHeight + Tokens.s1) + navBottom) }
+            if (tab == Tab.HOME) PhoneHeader(catalog.syncing.value, statusTop, if (sideways) Specs.NavBar.contentStart else 0.dp, onRandom = { tab = Tab.RANDOM }) { tab = Tab.SEARCH }
             else Box(Modifier.fillMaxWidth().height(statusTop + Tokens.s2).fadeBar())
             // The same five tabs either way: all seven don't fit in a phone's height.
             if (sideways) NavRail(
                 tab, onSelect = { tab = it }, right = tabEntry, current = currentTab, onFocused = { barFocused = it }, tabs = Tab.entries.filter { !it.iconOnly },
-                modifier = Modifier.padding(start = Tokens.railMarginTv, top = statusTop, bottom = navBottom).width(Tokens.railColumnTv - Tokens.railMarginTv),
+                modifier = Modifier.padding(start = Specs.NavBar.margin, top = statusTop, bottom = navBottom).width(Specs.NavBar.column - Specs.NavBar.margin),
             )
             else BottomBar(tab, navBottom, Modifier.align(Alignment.BottomCenter)) { tab = it }
         }
@@ -449,10 +448,10 @@ private fun NavRail(
                     else false
                 }
                 .focusGroup()
-                .background(Tokens.railPillBackground, RoundedCornerShape(50))
-                .border(1.dp, Tokens.outline, RoundedCornerShape(50))
-                .padding(Tokens.s1 / 2),
-            verticalArrangement = Arrangement.spacedBy(Tokens.s1 / 2),
+                .background(Tokens.panel, Tokens.shapePill)
+                .border(Tokens.hairline, Tokens.outline, Tokens.shapePill)
+                .padding(Tokens.sHalf),
+            verticalArrangement = Arrangement.spacedBy(Tokens.sHalf),
         ) {
             tabs.forEach { t ->
                 // Tabs open as focus rests on them (no OK), search included.
@@ -475,24 +474,24 @@ private fun RailItem(label: String, icon: ImageVector, selected: Boolean, modifi
         if (focused && !selected) { kotlinx.coroutines.delay(Tokens.TAB_OPEN_DELAY_MS); onRest() }
     }
     val tint = when {
-        focused -> Color.Black
+        focused -> Tokens.onFocus
         selected -> Tokens.textPrimary
         else -> Tokens.textSecondary
     }
     Box(
         modifier
-            .size(if (isTv()) Tokens.pillItem else Tokens.pillItemTouch)
-            .background(when { focused -> Tokens.focusRing; selected -> Tokens.surfaceHigh; else -> Color.Transparent }, RoundedCornerShape(50))
+            .size(Specs.NavBar.item())
+            .background(when { focused -> Tokens.focus; selected -> Tokens.surfaceHigh; else -> Color.Transparent }, Tokens.shapePill)
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = tint, modifier = Modifier.size(if (isTv()) Tokens.pillIcon else Tokens.pillIconTouch)) }
+    ) { Icon(icon, label, tint = tint, modifier = Modifier.size(Specs.NavBar.icon())) }
 }
 
 /** Phones, Home only: wordmark on the left, search on the right. */
 @Composable
 private fun PhoneHeader(syncing: SyncProgress?, statusTop: Dp, start: Dp, onRandom: () -> Unit, onSearch: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().fadeBar().padding(top = statusTop).height(Tokens.toolbarHeight + Tokens.s4)
+        Modifier.fillMaxWidth().fadeBar().padding(top = statusTop).height(Specs.Toolbar.height + Tokens.s4)
             // In the solid part of the bar; the bottom s4 is left to the fade, as in the other bars.
             .padding(start = start + Tokens.s2, end = Tokens.s1, bottom = Tokens.s4),
         verticalAlignment = Alignment.CenterVertically,
@@ -500,10 +499,10 @@ private fun PhoneHeader(syncing: SyncProgress?, statusTop: Dp, start: Dp, onRand
         Wordmark(style = MaterialTheme.typography.titleLarge)
         if (syncing != null) Box(Modifier.padding(start = Tokens.s2)) { SyncBadge(syncing) }
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(Tokens.toolbarHeight).focusCard(onRandom, zoom = false), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(Specs.Toolbar.height).focusCard(onRandom, zoom = false), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Casino, stringResource(R.string.nav_random))
         }
-        Box(Modifier.size(Tokens.toolbarHeight).focusCard(onSearch, zoom = false), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(Specs.Toolbar.height).focusCard(onSearch, zoom = false), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Search, stringResource(R.string.nav_search))
         }
     }
@@ -515,9 +514,9 @@ private fun BottomBar(selected: Tab, navBottom: Dp, modifier: Modifier, onSelect
     Box(modifier.fillMaxWidth().fadeBarBottom().padding(top = Tokens.s3, bottom = Tokens.s1 + navBottom), contentAlignment = Alignment.Center) {
         Row(
             Modifier
-                .background(Tokens.railPillBackground, RoundedCornerShape(50))
-                .border(1.dp, Tokens.outline, RoundedCornerShape(50))
-                .padding(Tokens.s1 / 2),
+                .background(Tokens.panel, Tokens.shapePill)
+                .border(Tokens.hairline, Tokens.outline, Tokens.shapePill)
+                .padding(Tokens.sHalf),
             horizontalArrangement = Arrangement.spacedBy(Tokens.s1),
         ) {
             Tab.entries.filter { !it.iconOnly }.forEach { t ->
@@ -547,11 +546,11 @@ private fun syncErrorText(e: NebulaException): String =
 @Composable
 private fun SyncBadge(p: SyncProgress) {
     Row(
-        Modifier.background(Tokens.pillBackground, RoundedCornerShape(50)).border(1.dp, Tokens.outline, RoundedCornerShape(50))
+        Modifier.background(Tokens.panelLight, Tokens.shapePill).border(Tokens.hairline, Tokens.outline, Tokens.shapePill)
             .padding(horizontal = Tokens.s2, vertical = Tokens.s1),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.CircularProgressIndicator(Modifier.size(Tokens.s2), color = Tokens.accent2, strokeWidth = 2.dp)
+        androidx.compose.material3.CircularProgressIndicator(Modifier.size(Tokens.s2), color = Tokens.accent2, strokeWidth = Specs.Progress.stroke)
         Spacer(Modifier.width(Tokens.s1))
         Text(syncBadgeText(p), style = MaterialTheme.typography.labelLarge, color = Tokens.textSecondary, maxLines = 1)
     }

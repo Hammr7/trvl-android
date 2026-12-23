@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -63,6 +60,8 @@ import com.trvl.app.ui.ErrorView
 import com.trvl.app.debrid.DebridException
 import com.trvl.app.ui.LoadingView
 import com.trvl.app.ui.LocalLibrary
+import com.trvl.app.ui.AskDialog
+import com.trvl.app.ui.Specs
 import com.trvl.app.ui.Tokens
 import com.trvl.app.ui.TvButton
 import com.trvl.app.ui.TvOutlinedButton
@@ -581,7 +580,7 @@ private fun EnginePlayer(
     booster.setLevel(boost)
     engine.setVolumeBoost(boost)
     engine.setAudioDecoding(decoding)
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(Tokens.videoBlack)) {
         engine.Video(viewer.fit, controlsVisible, subtitleStyle, Modifier.fillMaxSize())
         if (!rendered) TitleBackdrop(req.card)
         if (buffering) LoadingView()
@@ -633,21 +632,18 @@ internal fun keepsScreenOn(playWhenReady: Boolean, state: Int, failed: Boolean) 
 private fun ResumeDialog(resume: ResumePoint, onContinue: () -> Unit, onRestart: () -> Unit, onDismiss: () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.resume_title)) },
-        text = {
-            Text(
-                if (resume.durationMs > 0) stringResource(R.string.resume_stopped_at_of, formatPosition(resume.positionMs), formatPosition(resume.durationMs))
-                else stringResource(R.string.resume_stopped_at, formatPosition(resume.positionMs)),
-            )
-        },
-        confirmButton = {
+    AskDialog(
+        onDismiss, stringResource(R.string.resume_title),
+        confirm = {
             TvButton(onClick = onContinue, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.continue_from, formatPosition(resume.positionMs))) }
         },
-        dismissButton = { TvOutlinedButton(onClick = onRestart) { Text(stringResource(R.string.from_beginning)) } },
-        containerColor = Tokens.surface,
-    )
+        dismiss = { TvOutlinedButton(onClick = onRestart) { Text(stringResource(R.string.from_beginning)) } },
+    ) {
+        Text(
+            if (resume.durationMs > 0) stringResource(R.string.resume_stopped_at_of, formatPosition(resume.positionMs), formatPosition(resume.durationMs))
+            else stringResource(R.string.resume_stopped_at, formatPosition(resume.positionMs)),
+        )
+    }
 }
 
 internal fun formatPosition(ms: Long): String {
@@ -674,11 +670,11 @@ private fun BoxScope.NextEpisodeCard(player: Player, next: PlayRequest, controls
     val episode = if (next.season != null && next.episode != null) "S%02dE%02d".format(next.season, next.episode) else next.title
     Column(
         Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(Tokens.s4)
-            .padding(bottom = if (controlsVisible) 120.dp else 0.dp)
-            .background(Color(0xE6000000), RoundedCornerShape(Tokens.radius)).padding(Tokens.s3),
+            .padding(bottom = if (controlsVisible) Specs.Player.cardAboveControls else 0.dp)
+            .background(Tokens.videoScrim, Tokens.shapePanel).padding(Tokens.s3),
     ) {
-        Text(stringResource(R.string.next_episode), color = Color.White, style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.next_in, episode, ((left + 999) / 1000).toInt()), color = Tokens.textSecondary)
+        Text(stringResource(R.string.next_episode), color = Tokens.onVideo, style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.next_in, episode, ((left + 999) / 1000).toInt()), color = Tokens.onVideoSoft)
         Row(Modifier.padding(top = Tokens.s2), horizontalArrangement = Arrangement.spacedBy(Tokens.s1)) {
             TvButton(onClick = onPlay, modifier = Modifier.focusRequester(play)) { Text(stringResource(R.string.play_now)) }
             TvOutlinedButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
