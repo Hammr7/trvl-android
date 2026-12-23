@@ -12,7 +12,12 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-23)
 
-Last release: 0.7.0 (`v0.7.0`, versionCode 21, 2026-12-23), published and marked Latest, without Trakt. What it added since 0.6.6:
+Last release: 0.7.1 (`v0.7.1`, versionCode 22, 2026-12-23), published and marked Latest, without Trakt. What it added since 0.7.0:
+- themes exported and imported as design token files, DTCG 2025.10 (`docs/themes.md`, `themes/`). Tried on the phone and TV emulators
+  and through the phone page; not on a real device, nor with a file from Figma or Penpot
+- perf builds carry every test value the debug one has, Usenet and Reborn included; a release still carries none
+
+What 0.7.0 added since 0.6.6:
 - nine themes (`ui/Themes.kt`), four of which rearrange the screens, and the design system under them (`docs/ui.md`)
 - artwork washed as much as the picture needs; pills for actions, squares for choices; a tablet's film page no longer cut
 - `ScreensTest`: the real screens in every theme and size, on the JVM. The player and most dialogs are not in it
