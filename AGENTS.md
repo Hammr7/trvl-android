@@ -33,7 +33,7 @@ is rewritten, never copied.
 - Build: `./gradlew :app:assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`
 - Check: `./gradlew :app:testDebugUnitTest :app:lintDebug`
 - Performance build for your own devices: `./gradlew :app:assembleRelease -Ptrvl.perf=true` → `app/build/outputs/apk/release/app-release.apk`.
-  Release speed (R8, not debuggable, Baseline Profile) but signed with the debug key and carrying the debug resolver values
+  Release speed (R8, not debuggable, Baseline Profile) but signed with the debug key and carrying the debug build's test values
   from `local.properties`, so `adb install -r` over a debug build keeps the data and playback works. Never distribute it;
   without `-Ptrvl.perf=true` the release build stays unsigned and unconfigured.
 - Baseline Profile: `ANDROID_SERIAL=<phone emulator> ./gradlew :app:generateBaselineProfile` (about 10 min). The
@@ -53,7 +53,7 @@ is rewritten, never copied.
 - `reborn/`: the optional Reborn catalog (Newznab-style API, the user's own address and key). `catalog/Combined.kt`:
   `CatalogRepository`, the one catalog the UI sees, merging Nebula (`NebulaReader`) and Reborn by type and TMDB id.
 - `usenet/`: plays plain videos straight from the user's Usenet servers (NNTP over TLS, NZB, yEnc). Rules, limits and
-  memory budget of both: `docs/usenet.md`. Their `local.properties` seeds reach debug builds only, not perf builds.
+  memory budget of both: `docs/usenet.md`. Their `local.properties` seeds reach debug and perf builds.
 
 ## Nebula catalog (NBX)
 Same format as the Kodi addon. Boot document (`f` fingerprint, `m` mirrors, `ku` key-document URLs, optional `c`
@@ -202,7 +202,7 @@ editable. Never hardcode another client's identity or secret.
 
 ## Security (same as Replayer)
 - Secrets (debrid keys, TMDB, Trakt, resolver secret) sealed with an Android Keystore AES-GCM key; never logged.
-- Test keys in `local.properties` (`trvl.*.key`) reach debug and perf builds only, through BuildConfig. Each is sealed
+- Test values in `local.properties` (`trvl.*`) reach debug and perf builds, all of them, and a release none (`testValues` in `app/build.gradle.kts`), through BuildConfig. Each is sealed
   into the Keystore once on first launch, the same path as a key typed in Settings, so Settings shows what is used and
   Remove sticks. Never a read-time fallback. Those APKs carry the keys in plain text: never share them.
   `trvl.catalog.zip` (the Kodi addon's site or ZIP URL) works the same way: imported once on first launch when no catalog is set.

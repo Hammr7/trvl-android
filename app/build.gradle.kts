@@ -42,52 +42,48 @@ android {
         includeInBundle = false
     }
 
-    // Debug only: resolver values for testing on your own devices, from local.properties (gitignored), e.g.
-    //   trvl.resolver.url=…   trvl.resolver.secret=…
-    // Never committed and never in a release build, which keeps the resolver unconfigured until set in the app.
+    // Values for testing on your own devices, from local.properties (gitignored): debug and perf builds carry all of them,
+    // a release build none. Never committed.
     val localProps = Properties().apply {
         rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
     }
     fun quoted(v: String) = "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-    val resolverKeys = listOf("url" to "RESOLVER_URL", "secret" to "RESOLVER_SECRET")
+    fun com.android.build.api.dsl.ApplicationBuildType.testValues(carried: Boolean) {
+        fun value(key: String) = if (carried) localProps.getProperty("trvl.$key", "").trim() else ""
+        fun field(name: String, value: String) = buildConfigField("String", name, quoted(value))
+        // Each is saved once, on first launch, as if typed in Settings (TrvlApp).
+        field("RESOLVER_URL", value("resolver.url"))
+        field("RESOLVER_SECRET", value("resolver.secret"))
+        field("DEBUG_ALLDEBRID_KEY", value("alldebrid.key"))
+        field("DEBUG_TMDB_KEY", value("tmdb.key"))
+        field("DEBUG_REBORN_URL", value("reborn.url").trimEnd('/'))
+        field("DEBUG_REBORN_KEY", value("reborn.key"))
+        // The Kodi addon's site or ZIP.
+        field("DEBUG_CATALOG_ZIP", value("catalog.zip"))
+        val servers = (1..50).filter { carried && localProps.containsKey("trvl.usenet.$it.host") }.map { index ->
+            listOf("host", "port", "user", "password", "connections", "role").associateWith { key ->
+                val v = localProps.getProperty("trvl.usenet.$index.$key") ?: error("Missing Usenet field $index.$key")
+                if (key == "port" || key == "connections") v.toIntOrNull() ?: error("Invalid Usenet number") else v
+            }
+        }
+        field("DEBUG_USENET", groovy.json.JsonOutput.toJson(servers))
+    }
 
     buildTypes {
         debug {
             buildConfigField("boolean", "SELF_UPDATE", "false")
-            buildConfigField("String", "DEBUG_REBORN_URL", quoted(localProps.getProperty("trvl.reborn.url","").trimEnd('/')))
-            buildConfigField("String", "DEBUG_REBORN_KEY", quoted(localProps.getProperty("trvl.reborn.key","")))
-            val serverKeys = listOf("host", "port", "user", "password", "connections", "role")
-            val accounts = (1..50).filter { localProps.containsKey("trvl.usenet.$it.host") }.map { index ->
-                serverKeys.associateWith { key ->
-                    val value = localProps.getProperty("trvl.usenet.$index.$key") ?: error("Missing Usenet field $index.$key")
-                    if (key == "port" || key == "connections") value.toIntOrNull() ?: error("Invalid Usenet number") else value
-                }
-            }
-            buildConfigField("String", "DEBUG_USENET", quoted(groovy.json.JsonOutput.toJson(accounts)))
+            testValues(carried = true)
             // The x86_64 phone emulator, so MPV can be tried there.
             ndk { abiFilters += "x86_64" }
-            for ((key, field) in resolverKeys) buildConfigField("String", field, quoted(localProps.getProperty("trvl.resolver.$key", "").trim()))
-            // trvl.alldebrid.key=…: sealed into the Keystore on first launch when none is saved (see TrvlApp).
-            buildConfigField("String", "DEBUG_ALLDEBRID_KEY", quoted(localProps.getProperty("trvl.alldebrid.key", "").trim()))
-            // trvl.tmdb.key=…: sealed into the Keystore on first launch when none is saved (see TrvlApp).
-            buildConfigField("String", "DEBUG_TMDB_KEY", quoted(localProps.getProperty("trvl.tmdb.key", "").trim()))
-            // trvl.catalog.zip=…: the Kodi addon's site or ZIP, imported once on first launch when no catalog is configured.
-            buildConfigField("String", "DEBUG_CATALOG_ZIP", quoted(localProps.getProperty("trvl.catalog.zip", "").trim()))
         }
         release {
-            buildConfigField("String", "DEBUG_USENET", quoted("[]"))
-            buildConfigField("String", "DEBUG_REBORN_URL", quoted(""))
-            buildConfigField("String", "DEBUG_REBORN_KEY", quoted(""))
             // -Ptrvl.perf=true: a release-speed build (R8, not debuggable, Baseline Profile) for measuring on your own
-            // devices. It is signed with the debug key and carries the debug resolver values, so it installs over the
+            // devices. It is signed with the debug key and carries the same test values, so it installs over the
             // debug build with the data kept and plays. Never distribute it.
             val perf = providers.gradleProperty("trvl.perf").orNull == "true"
             // GitHub's APK only installs over one signed with the production key.
             buildConfigField("boolean", "SELF_UPDATE", "${!perf}")
-            for ((key, field) in resolverKeys) buildConfigField("String", field, if (perf) quoted(localProps.getProperty("trvl.resolver.$key", "").trim()) else "\"\"")
-            buildConfigField("String", "DEBUG_ALLDEBRID_KEY", if (perf) quoted(localProps.getProperty("trvl.alldebrid.key", "").trim()) else "\"\"")
-            buildConfigField("String", "DEBUG_TMDB_KEY", if (perf) quoted(localProps.getProperty("trvl.tmdb.key", "").trim()) else "\"\"")
-            buildConfigField("String", "DEBUG_CATALOG_ZIP", if (perf) quoted(localProps.getProperty("trvl.catalog.zip", "").trim()) else "\"\"")
+            testValues(carried = perf)
             // Without the key the release APK comes out unsigned (not installable), never debug-signed (unless perf).
             signingConfig = if (perf) signingConfigs.getByName("debug") else signingConfigs.findByName("release")
             vcsInfo.include = false

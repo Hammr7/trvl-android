@@ -1,7 +1,7 @@
 # Usenet playback
 
 Reborn uses a user-configured HTTPS base and a write-only API key. Requests carry X-Api-Key
-and never follow redirects. Debug seeds use trvl.reborn.url and trvl.reborn.key.
+and never follow redirects. Debug and perf seeds use trvl.reborn.url and trvl.reborn.key.
 In Settings and on the phone page, Nebula and Reborn can be enabled independently.
 Changing the Reborn endpoint requires a new key. Clearing the address while disabled removes it.
 
@@ -78,6 +78,6 @@ The target grows one worker at a time below a quarter full and shrinks above thr
 to avoid oscillation. An uncached seek requests the available slots. Idle connections close
 after the connect timeout (15 seconds) plus one second per reserved connection to stagger closure.
 
-Debug builds read numbered trvl.usenet.N groups from ignored local.properties. Each group needs
+Debug and perf builds read numbered trvl.usenet.N groups from ignored local.properties. Each group needs
 host, port, user, password, connections and role (parallel or backup). The first launch with
 configured groups seeds an empty account list once. Treat that APK as sensitive.
