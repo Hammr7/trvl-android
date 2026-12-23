@@ -45,6 +45,10 @@ each video `TrackOutput` (`Profile7TrackOutput`), so it works for MKV and MP4 al
    (type 62) is passed to an `RpuConverter`; an RPU it refuses is dropped, so that frame plays as HDR10 instead of
    carrying a profile 7 RPU into a profile 8 decoder. `sampleMetadata` gets the new size. Encrypted samples turn the
    wrapper off for that track.
+   A track with extra data per block (MKV BlockAdditions, e.g. HDR10+; the track only has to declare it) comes with a
+   4-byte picture size before each sample and the extra data after it, both counted in the sample's size: every part
+   is buffered in order and that size rewritten. Missing this crashed the extractor on the first frame and sent the
+   film to MPV (Streamer, 2026-12-23).
 3. `RpuConverter` is `Dovi` (`player/Dovi.kt`) → `native/dovi` (Rust, JNI by hand through `jni-sys`):
    `DoviRpu::parse_unspec62_nalu` → profile 7 only → `convert_with_mode(ConversionMode::To81)` →
    `write_hevc_unspec62_nalu`. It uses libdovi's Rust API directly, so the crate's `capi` feature (C headers, serde) is
