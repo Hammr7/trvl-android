@@ -12,7 +12,14 @@ This temporary checklist covers the work since 0.1.7.
 
 ## Repository snapshot (2026-12-22)
 
-Last release: 0.6.3 (`v0.6.3`, versionCode 17), published and marked Latest, without Trakt. What it added since 0.6.2:
+Last release: 0.6.4 (`v0.6.4`, versionCode 18, 2026-12-23), published and marked Latest, without Trakt. What it added since 0.6.3:
+- Dolby Vision profile 7 (`docs/dolby-vision.md`): files with extra data per frame no longer crash the converter; the
+  HDR10 base plays where Dolby Vision can't, **not yet confirmed on a real screen without it**; the info panel tells
+  FEL from MEL and what was changed
+- an MPV core that hangs no longer freezes the app (`player/MpvCore.kt`)
+- needed bandwidth and average speeds in the info panel (`player/Traffic.kt`)
+
+What 0.6.3 added since 0.6.2:
 - two or more films, or series, in My List closed the app seconds after every start (`gridKey` in `ui/Browse.kt`), found
   through the closing dialog on a Sony TV. Probably the OnePlus's closings too, **not yet confirmed there**
 
