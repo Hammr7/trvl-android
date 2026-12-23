@@ -58,6 +58,8 @@ class PlaybackFacts : AnalyticsListener {
     override fun onAudioUnderrun(e: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) { audioDropouts++ }
     override fun onVideoDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) { video = name }
     override fun onAudioDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) { audio = name }
+    /** A PCM track plays without a decoder: the last one's name must not stay. */
+    override fun onAudioDecoderReleased(e: AnalyticsListener.EventTime, decoderName: String) { if (audio == decoderName) audio = null }
 
     private var logged: List<Pair<Format, Boolean>> = emptyList()
 
