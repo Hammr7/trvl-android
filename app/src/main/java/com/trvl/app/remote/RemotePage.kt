@@ -50,11 +50,21 @@ object RemotePage {
         <div id="root">Cargando…</div>
         <script>
         const key = location.hash.slice(1);
+        // What a service said about a key, in words. saving: it was a new one.
+        const verdict = ({service, result}, saving) => ({
+          OK: service + ': funciona.',
+          NOT_PREMIUM: service + ': la clave es correcta, pero la cuenta no es premium.',
+          REFUSED: service + (saving ? ' rechaza esta clave y no se ha guardado. Cópiala otra vez.' : ' rechaza esta clave o estos datos. Introdúcelos de nuevo.'),
+          UNKNOWN: (saving ? 'Guardada sin comprobar: ' : 'No se ha podido comprobar: ') + service + ' no ha dado una respuesta clara.',
+        })[result];
         const api = (method, body) => fetch('/api/settings', {
           method, headers: {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json; charset=utf-8'},
           body: body ? JSON.stringify(body) : undefined,
         }).then(async r => {
-          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+          if (!r.ok) {
+            const answer = await r.json().catch(() => ({}));
+            throw new Error((answer.checked || []).map(c => verdict(c, true)).join(' ') || answer.error || r.statusText);
+          }
           return r.json();
         });
 
@@ -167,6 +177,7 @@ object RemotePage {
             ...(rb.url ? [
               el('label', {}, 'Reborn · ' + rb.url),
               check('Activo', rb.enabled, v => catalogs({enabled: v})),
+              checkButton({service: 'REBORN'}),
               el('button', {className: 'secondary', onclick: () => catalogs({url: '', enabled: false})}, 'Quitar'),
             ] : []),
             el('p', {id: 'sync-error', className: 'error'}),
@@ -199,7 +210,8 @@ object RemotePage {
             return [
               el('label', {}, d.label + ' (la API key está en ' + d.keyPage + ')'),
               field,
-              el('button', {onclick: () => { if (field.value.trim()) save({debrid: {[d.id]: field.value}}, [id]); }}, 'Guardar'),
+              el('button', {onclick: () => { if (field.value.trim()) save({debrid: {[d.id]: field.value}}, [id], 'Comprobando…'); }}, 'Guardar'),
+              d.hasKey ? checkButton({service: d.id}) : '',
               d.hasKey ? el('button', {className: 'secondary', onclick: () => save({debrid: {[d.id]: ''}}, [id])}, 'Quitar') : '',
             ];
           })));
@@ -221,13 +233,16 @@ object RemotePage {
             const connections = field(server.connections, 'number');
             const role = select([['parallel', 'Paralelo'], ['backup', 'Respaldo']], server.role, () => {});
             const enabled = el('input', {type: 'checkbox', checked: server.enabled});
-            const submit = () => {
+            const typed = () => {
               const updated = {...server, name: name.value.trim() || host.value.trim(), host: host.value.trim(),
                 port: Number(port.value), user: user.value.trim(), connections: Number(connections.value),
                 role: role.value, enabled: enabled.checked};
               if (password.value) updated.password = password.value;
+              return updated;
+            };
+            const submit = () => {
               const usenet = servers.slice();
-              usenet[index] = updated;
+              usenet[index] = typed();
               save({usenet}, ids);
             };
             forms.append(card(server.name || 'Nuevo servidor Usenet', 'Solo TLS. Al cambiar servidor, puerto o usuario, introduce la contraseña de nuevo.',
@@ -236,6 +251,7 @@ object RemotePage {
               el('label', {}, 'Conexiones'), connections, el('label', {}, 'Prioridad'), role,
               el('label', {className: 'check'}, enabled, 'Activo'),
               el('button', {onclick: submit}, 'Guardar'),
+              checkButton(() => ({service: 'USENET', server: typed()})),
               server.id ? el('button', {onclick: () => save({usenet: servers.filter(s => s.id !== server.id)})}, 'Eliminar') : ''));
           }
           servers.forEach(serverForm);
@@ -247,7 +263,8 @@ object RemotePage {
           const tmdbInput = input('tmdb', '', {type: 'password', placeholder: doc.tmdb.hasKey ? '(sin cambios)' : 'API key o token Bearer'});
           put('TMDB', card('TMDB', 'Tu propia API key de TMDB (v3) o token Bearer (v4), para los logos de los títulos.',
             tmdbInput,
-            el('button', {onclick: () => { if (tmdbInput.value.trim()) save({tmdb: {key: tmdbInput.value}}, ['tmdb']); }}, 'Guardar'),
+            el('button', {onclick: () => { if (tmdbInput.value.trim()) save({tmdb: {key: tmdbInput.value}}, ['tmdb'], 'Comprobando…'); }}, 'Guardar'),
+            doc.tmdb.hasKey ? checkButton({service: 'TMDB'}) : '',
             doc.tmdb.hasKey ? el('button', {className: 'secondary', onclick: () => save({tmdb: {key: ''}}, ['tmdb'])}, 'Quitar') : '',
           ));
 
@@ -329,7 +346,9 @@ object RemotePage {
           const sent = fields.map(id => [id, drafts[id]]);
           api('POST', partial).then(doc => {
             sent.forEach(([id, value]) => { if (drafts[id] === value) delete drafts[id]; });
-            status.textContent = '';
+            const checked = doc.checked || [];
+            status.className = checked.every(c => c.result === 'OK') ? 'saved' : 'error';
+            status.textContent = checked.map(c => verdict(c, !partial.check)).join(' ');
             render(doc);
           }).catch(e => {
             // Back to what the TV has: a refused choice must not look saved.
@@ -338,6 +357,9 @@ object RemotePage {
             status.textContent = e.message;
           });
         }
+
+        // Asks a service about what is saved (or about a Usenet server as typed); saves nothing.
+        const checkButton = body => el('button', {className: 'secondary', onclick: () => save({check: typeof body === 'function' ? body() : body}, [], 'Comprobando…')}, 'Comprobar');
 
         api('GET').then(render).catch(e => {
           document.getElementById('root').textContent = 'Error: ' + e.message;

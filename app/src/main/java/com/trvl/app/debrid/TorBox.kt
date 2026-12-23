@@ -21,6 +21,9 @@ class TorBox(private val apiKey: String, private val userAgent: String, private 
         return url
     }
 
+    // Its answer also has a plan, not looked at: which plans unlock links hasn't been checked with a real account.
+    override fun account(): Boolean { check(get("user/me")); return true }
+
     /** Polls until TorBox has the file; returns the id of its biggest video file. */
     private fun waitFinished(id: Long): Long {
         repeat(MAX_POLLS) { n ->

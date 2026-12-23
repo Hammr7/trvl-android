@@ -77,10 +77,18 @@
     <string name="remove">Quitar</string>
     <string name="content_providers">Proveedores de contenido</string>
     <string name="debrid_key">API key</string>
-    <string name="debrid_saved">Clave guardada. Se guarda cifrada y no se vuelve a mostrar.</string>
+    <string name="key_saved">Clave guardada. Se guarda cifrada y no se vuelve a mostrar.</string>
     <string name="custom_url">URL personalizada</string>
     <string name="version_line">trvl %1$s</string>
     <string name="settings_about">Acerca de</string>
+    <string name="service_check">Comprobar</string>
+    <string name="service_checking">Comprobando…</string>
+    <string name="service_ok">%1$s: funciona.</string>
+    <string name="service_not_premium">%1$s: la clave es correcta, pero la cuenta no es premium.</string>
+    <string name="service_refused">%1$s rechaza esta clave o estos datos. Introdúcelos de nuevo.</string>
+    <string name="service_refused_unsaved">%1$s rechaza esta clave y no se ha guardado. Cópiala otra vez.</string>
+    <string name="service_unknown">No se ha podido comprobar: %1$s no ha dado una respuesta clara.</string>
+    <string name="service_unknown_saved">Guardada sin comprobar: %1$s no ha dado una respuesta clara.</string>
     <string name="debrid_missing">Hace falta una cuenta debrid</string>
     <string name="debrid_missing_detail">Este archivo está en un hoster que solo se reproduce a través de un servicio debrid. Añade una API key de AllDebrid o TorBox en Ajustes → Proveedores de contenido.</string>
     <string name="debrid_bad_key">El servicio debrid ha rechazado la API key. Revísala en Ajustes.</string>
@@ -89,7 +97,6 @@
     <string name="tmdb">TMDB</string>
     <string name="tmdb_help">Tu propia API key de TMDB (v3) o token Bearer (v4), para los logos de los títulos.</string>
     <string name="tmdb_key">API key o token Bearer</string>
-    <string name="tmdb_saved">Clave guardada. Se guarda cifrada y no se vuelve a mostrar.</string>
     <string name="remote_configure">Configurar desde el móvil</string>
     <string name="remote_configure_help">Escanea un código QR para poner el proveedor y las claves de debrid y TMDB desde el teclado del móvil en vez del mando.</string>
     <string name="remote_title">Configurar desde el móvil</string>

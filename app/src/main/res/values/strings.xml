@@ -77,10 +77,18 @@
     <string name="remove">Remove</string>
     <string name="content_providers">Content providers</string>
     <string name="debrid_key">API key</string>
-    <string name="debrid_saved">Key saved. It is stored encrypted and never shown again.</string>
+    <string name="key_saved">Key saved. It is stored encrypted and never shown again.</string>
     <string name="custom_url">Custom URL</string>
     <string name="version_line">trvl %1$s</string>
     <string name="settings_about">About</string>
+    <string name="service_check">Check</string>
+    <string name="service_checking">Checking…</string>
+    <string name="service_ok">%1$s: works.</string>
+    <string name="service_not_premium">%1$s: the key is right, but the account is not premium.</string>
+    <string name="service_refused">%1$s refuses this key or login. Enter it again.</string>
+    <string name="service_refused_unsaved">%1$s refuses this key, so it was not saved. Copy it again.</string>
+    <string name="service_unknown">Couldn’t check: no clear answer from %1$s.</string>
+    <string name="service_unknown_saved">Saved without checking: no clear answer from %1$s.</string>
     <string name="debrid_missing">Debrid account needed</string>
     <string name="debrid_missing_detail">This file is on a hoster that only plays through a debrid service. Add an AllDebrid or TorBox API key in Settings → Content providers.</string>
     <string name="debrid_bad_key">The debrid service refused the API key. Check it in Settings.</string>
@@ -89,7 +97,6 @@
     <string name="tmdb">TMDB</string>
     <string name="tmdb_help">Your own TMDB API key (v3) or Bearer token (v4), used for title logos.</string>
     <string name="tmdb_key">API key or Bearer token</string>
-    <string name="tmdb_saved">Key saved. It is stored encrypted and never shown again.</string>
     <string name="remote_configure">Configure from phone</string>
     <string name="remote_configure_help">Scan a QR code to set the provider, debrid and TMDB keys from your phone\'s keyboard instead of the remote.</string>
     <string name="remote_title">Configure from phone</string>

@@ -23,6 +23,9 @@ internal fun validBase(value: String) = runCatching {
 internal class Reborn(val base: String, key: String) {
     init { require(validBase(base) && key.length in 1..512 && key.all { it in '!'..'~' }) }
     private val headers = mapOf("X-Api-Key" to key)
+    /** The HTTP status of the smallest request that needs the key: 401 or 403 when it is refused. */
+    fun status(): Int = httpGet("$base/api/v1/public/catalog/popular?type=movie&limit=1&offset=0", 4L shl 20, headers, followRedirects = false).status
+
     private fun get(path: String): ByteArray {
         val response = httpGet(base + path, 4L shl 20, headers, followRedirects = false)
         if (response.status != 200) throw IOException("Catalog request failed")

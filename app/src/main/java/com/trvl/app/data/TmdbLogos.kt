@@ -56,17 +56,21 @@ object TmdbLogos {
      *  [NONE] means TMDB answered but this title has no logo — that negative result is cached. */
     internal fun request(type: MediaType, tmdbId: Long, key: String, path: String): JSONObject? {
         val kind = if (type == MediaType.SERIES) "tv" else "movie"
-        // A v3 API key is a 32-char hex string and must go as a query param; a v4 token is a long JWT sent as a Bearer header.
-        val isV3Key = key.length == 32 && key.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }
-        val url = buildString {
-            append("$BASE/$kind/$tmdbId$path")
-            if (isV3Key) append("&api_key=").append(key)
-        }
-        val headers = if (isV3Key) mapOf("Accept" to "application/json") else mapOf("Authorization" to "Bearer $key", "Accept" to "application/json")
-        val result = runCatching { httpGet(url, maxBytes = 1 shl 20, headers = headers, followRedirects = false) }
+        val result = runCatching { get("$BASE/$kind/$tmdbId$path", key) }
             .getOrNull()?.takeIf { it.status in 200..299 } ?: return null
         return runCatching { JSONObject(String(result.body)) }.getOrNull()
     }
+
+    private fun get(url: String, key: String): com.trvl.app.net.HttpResult {
+        // A v3 API key is a 32-char hex string and must go as a query param; a v4 token is a long JWT sent as a Bearer header.
+        val isV3Key = key.length == 32 && key.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }
+        val headers = if (isV3Key) mapOf("Accept" to "application/json") else mapOf("Authorization" to "Bearer $key", "Accept" to "application/json")
+        val full = if (isV3Key) url + (if ('?' in url) "&" else "?") + "api_key=" + key else url
+        return httpGet(full, maxBytes = 1 shl 20, headers = headers, followRedirects = false)
+    }
+
+    /** TMDB's HTTP status for [key] alone: 401 when it is refused. */
+    internal fun status(key: String): Int = get("$BASE/authentication", key).status
 
     private fun fetch(type: MediaType, tmdbId: Long, key: String): String? {
         val logos = request(type, tmdbId, key, "/images?include_image_language=es,en,null")?.optJSONArray("logos") ?: return null

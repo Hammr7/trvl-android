@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.dp
 import com.trvl.app.R
 import com.trvl.app.catalog.Quality
 import com.trvl.app.data.Playback
+import com.trvl.app.data.ServiceCheck
+import com.trvl.app.data.ServiceChecks
 import com.trvl.app.debrid.Debrid
 import com.trvl.app.usenet.ServerRole
 import com.trvl.app.usenet.UsenetAccount
@@ -341,6 +343,7 @@ private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore, addCatalog: 
     val context = LocalContext.current
     val boot = prefs.catalogBoot
     val rebornUrl = secrets.rebornUrl
+    val rebornCheck = rememberServiceCheck(ProviderType.REBORN.label)
     var adding by remember { mutableStateOf(false) }
     if (addCatalog.value) LaunchedEffect(Unit) { adding = true; addCatalog.value = false }
     var message by remember { mutableStateOf<String?>(null) }
@@ -374,13 +377,18 @@ private fun CatalogSection(catalog: com.trvl.app.data.CatalogStore, addCatalog: 
                         catalog.reload()
                     }
                 })
+                SelectChip(stringResource(R.string.service_check), false, {
+                    rebornCheck.run({ secrets.savedReborn()?.let(ServiceChecks::reborn) ?: ServiceCheck.REFUSED })
+                })
                 SelectChip(stringResource(R.string.remove), false, {
                     secrets.setCatalogs("", "", false, secrets.nebulaEnabled)
                     catalog.reload()
+                    rebornCheck.clear()
                     focusAdd = true
                 })
             }
         }
+        rebornCheck.Line()
         if (boot != null) SettingRow(stringResource(R.string.catalog_background), stringResource(R.string.catalog_background_help)) {
             Chips {
                 SelectChip(stringResource(R.string.catalog_background_on), prefs.backgroundSync, {
@@ -549,48 +557,111 @@ private fun InterfaceSection() {
     }
 }
 
-/**
- * The user's own TMDB key, used for title logos ([com.trvl.app.data.TmdbLogos]); write-only like the debrid keys.
- */
+/** The user's own TMDB key, used for title logos ([com.trvl.app.data.TmdbLogos]). */
 @Composable
 private fun TmdbSection() {
     val secrets = Playback.secrets
-    SettingsSection(stringResource(R.string.tmdb), stringResource(R.string.tmdb_help)) {
-        if (secrets.hasTmdbKey()) {
-            SettingRow(stringResource(R.string.tmdb_saved)) {
-                TvOutlinedButton(onClick = { secrets.setTmdbKey(null) }) { Text(stringResource(R.string.remove)) }
-            }
-        } else {
-            var key by remember { mutableStateOf("") }
-            TextInput(
-                key, { key = it }, stringResource(R.string.tmdb_key), Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                visualTransformation = PasswordVisualTransformation(),
-            )
-            TvButton(onClick = { secrets.setTmdbKey(key); key = "" }, enabled = key.isNotBlank()) { Text(stringResource(R.string.save)) }
-        }
-    }
+    KeySection(
+        stringResource(R.string.tmdb), stringResource(R.string.tmdb_help), stringResource(R.string.tmdb_key),
+        saved = secrets.hasTmdbKey(), stored = secrets::tmdbKey, save = secrets::setTmdbKey, ask = ServiceChecks::tmdb,
+    )
 }
 
-/** One debrid account. Write-only: once saved the key is never shown again, only removed (then re-entered). */
+/** One debrid account. */
 @Composable
 private fun DebridSection(d: Debrid) {
     val secrets = Playback.secrets
-    SettingsSection(d.label, stringResource(R.string.debrid_help, d.keyPage)) {
-        if (secrets.has(d)) {
-            SettingRow(stringResource(R.string.debrid_saved)) {
-                TvOutlinedButton(onClick = { secrets.setKey(d, null) }) { Text(stringResource(R.string.remove)) }
+    KeySection(
+        d.label, stringResource(R.string.debrid_help, d.keyPage), stringResource(R.string.debrid_key),
+        saved = secrets.has(d), stored = { secrets.key(d) }, save = { secrets.setKey(d, it) }, ask = { ServiceChecks.debrid(d, it) },
+    )
+}
+
+/**
+ * A service with one API key. Write-only: once saved the key is never shown again, only checked or removed. Saving asks
+ * the service first ([ask], off the main thread): a key it refuses is not saved and stays in the field to be fixed; without
+ * a clear answer it is saved, so an outage doesn't stop anyone from setting trvl up.
+ */
+@Composable
+private fun KeySection(
+    name: String, help: String, label: String, saved: Boolean, stored: () -> String?, save: (String?) -> Unit, ask: (String) -> ServiceCheck,
+) {
+    val check = rememberServiceCheck(name)
+    val again = remember { FocusRequester() }
+    var focusAgain by remember { mutableStateOf(false) }
+    SettingsSection(name, help) {
+        if (saved) {
+            SettingRow(stringResource(R.string.key_saved)) {
+                Chips {
+                    TvOutlinedButton(onClick = { check.run({ stored()?.let(ask) ?: ServiceCheck.REFUSED }) }, modifier = Modifier.focusRequester(again)) {
+                        Text(stringResource(R.string.service_check))
+                    }
+                    TvOutlinedButton(onClick = { save(null); check.clear() }) { Text(stringResource(R.string.remove)) }
+                }
             }
+            // The Save button that had the focus is gone.
+            if (focusAgain) LaunchedEffect(Unit) { runCatching { again.requestFocus() }; focusAgain = false }
         } else {
             var key by remember { mutableStateOf("") }
             TextInput(
-                key, { key = it }, stringResource(R.string.debrid_key), Modifier.fillMaxWidth(),
+                key, { key = it; check.clear() }, label, Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = PasswordVisualTransformation(),
             )
-            TvButton(onClick = { secrets.setKey(d, key); key = "" }, enabled = key.isNotBlank()) { Text(stringResource(R.string.save)) }
+            TvButton(onClick = {
+                val typed = key
+                check.run({ ask(typed) }, saving = true) { if (it != ServiceCheck.REFUSED) { save(typed); focusAgain = true } }
+            }, enabled = key.isNotBlank()) { Text(stringResource(R.string.save)) }
+        }
+        check.Line()
+    }
+}
+
+/** Asks a service in the background and says what it answered; one question at a time. */
+private class ServiceCheckState(private val name: String, private val scope: kotlinx.coroutines.CoroutineScope) {
+    private var job: kotlinx.coroutines.Job? by mutableStateOf(null)
+    private var result by mutableStateOf<ServiceCheck?>(null)
+    private var saving = false
+
+    fun run(ask: () -> ServiceCheck, saving: Boolean = false, done: (ServiceCheck) -> Unit = {}) {
+        if (job != null) return
+        result = null
+        this.saving = saving
+        job = scope.launch {
+            try {
+                val r = withContext(Dispatchers.IO) { ask() }
+                result = r
+                done(r)
+            } finally {
+                // A cancelled request still ends in its own time, when another may be under way.
+                if (job === coroutineContext[kotlinx.coroutines.Job]) job = null
+            }
         }
     }
+
+    /** What was asked about has changed: the answer, given or on its way, no longer holds. */
+    fun clear() { job?.cancel(); job = null; result = null }
+
+    @Composable
+    fun Line() {
+        val r = result
+        val text = when {
+            job != null -> R.string.service_checking
+            r == null -> return
+            r == ServiceCheck.OK -> R.string.service_ok
+            r == ServiceCheck.NOT_PREMIUM -> R.string.service_not_premium
+            r == ServiceCheck.REFUSED -> if (saving) R.string.service_refused_unsaved else R.string.service_refused
+            else -> if (saving) R.string.service_unknown_saved else R.string.service_unknown
+        }
+        val bad = job == null && r != ServiceCheck.OK
+        Text(stringResource(text, name), color = if (bad) MaterialTheme.colorScheme.error else Tokens.textSecondary)
+    }
+}
+
+@Composable
+private fun rememberServiceCheck(name: String): ServiceCheckState {
+    val scope = rememberCoroutineScope()
+    return remember(name) { ServiceCheckState(name, scope) }
 }
 
 /** The version line. */
@@ -689,6 +760,7 @@ private fun UsenetSection() {
                 user = user.trim(), password = if (password.isEmpty() && unchanged) original.password else password,
                 connections = connections.toIntOrNull() ?: 0, role = role, enabled = enabled,
             )
+            val check = rememberServiceCheck(draft.name.ifEmpty { "Usenet" })
             TextInput(name, { name = it }, stringResource(R.string.usenet_name), Modifier.fillMaxWidth())
             TextInput(host, { host = it }, stringResource(R.string.usenet_host), Modifier.fillMaxWidth())
             val numeric = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -710,12 +782,16 @@ private fun UsenetSection() {
                     secrets.setUsenetAccounts(if (existing) accounts.map { if (it.id == draft.id) draft else it } else accounts + draft)
                     editing = null
                 }, enabled = draft.isComplete) { Text(stringResource(R.string.save)) }
+                // What is typed, saved or not.
+                TvOutlinedButton(onClick = { check.run({ ServiceChecks.usenet(draft) }) }, enabled = draft.isComplete) { Text(stringResource(R.string.service_check)) }
                 TvOutlinedButton(onClick = { editing = null }) { Text(stringResource(R.string.cancel)) }
                 if (existing) TvOutlinedButton(onClick = {
                     secrets.setUsenetAccounts(accounts.filterNot { it.id == original.id })
                     editing = null
                 }) { Text(stringResource(R.string.remove)) }
             }
+            LaunchedEffect(draft.host, draft.port, draft.user, draft.password) { check.clear() }
+            check.Line()
         }
     }
 }

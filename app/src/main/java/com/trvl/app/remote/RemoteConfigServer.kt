@@ -1,6 +1,8 @@
 package com.trvl.app.remote
 
 import com.trvl.app.data.Playback
+import com.trvl.app.data.ServiceCheck
+import com.trvl.app.data.ServiceChecks
 import com.trvl.app.player.AudioDecoding
 import com.trvl.app.player.EngineKind
 import android.app.LocaleManager
@@ -45,13 +47,21 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 /** Why a request was refused, told to the page; never what was sent. */
 internal class SettingsRejected(message: String) : Exception(message)
 
+/** What a service said about a key ([ServiceChecks]), for the page to put into words. */
+internal class Checked(val service: String, val result: ServiceCheck) {
+    fun toJson(): JSONObject = JSONObject().put("service", service).put("result", result.name)
+}
+
+/** The service refused a new key: nothing is saved. */
+internal class KeyRefused(val checked: Checked) : Exception()
+
 /** The whole form is a few KB. */
 internal const val MAX_BODY_BYTES = 64 * 1024
 
 /** A request must say its size, and it must fit. */
 internal fun bodySizeOk(contentLength: String?): Boolean = contentLength?.trim()?.toLongOrNull()?.let { it in 0..MAX_BODY_BYTES } == true
 
-private val SECTIONS = setOf("catalog", "reborn", "debrid", "tmdb", "playback", "subtitles", "language", "interface", "app")
+private val SECTIONS = setOf("catalog", "reborn", "debrid", "tmdb", "playback", "subtitles", "language", "interface", "app", "check")
 
 /** The request as JSON, its sections objects. */
 internal fun parseSettings(body: String?): JSONObject {
@@ -154,13 +164,18 @@ class RemoteConfigServer private constructor(
                     if (!bodySizeOk(session.headers["content-length"])) return rejected("request too large").apply { closeConnection(true) }
                     val body = HashMap<String, String>()
                     session.parseBody(body)
-                    applySettings(parseSettings(body["postData"]))
-                    newFixedLengthResponse(Response.Status.OK, "application/json", settingsDocument().toString())
+                    val doc = parseSettings(body["postData"])
+                    val checked = if (doc.has("check")) listOf(checkService(doc.getJSONObject("check"))) else applySettings(doc)
+                    val answer = settingsDocument().put("checked", JSONArray(checked.map { it.toJson() }))
+                    newFixedLengthResponse(Response.Status.OK, "application/json", answer.toString())
                 }
                 else -> newFixedLengthResponse(Response.Status.METHOD_NOT_ALLOWED, MIME_PLAINTEXT, "")
             }
         } catch (e: SettingsRejected) {
             rejected(e.message)
+        } catch (e: KeyRefused) {
+            val answer = JSONObject().put("error", "key refused by ${e.checked.service}").put("checked", JSONArray(listOf(e.checked.toJson())))
+            newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", answer.toString())
         } catch (e: Exception) {
             // Left to NanoHTTPD it would be logged with its message, which can hold what was sent (a key).
             Log.w("trvl.remote", "settings request failed: ${e.javaClass.simpleName}")
@@ -170,6 +185,25 @@ class RemoteConfigServer private constructor(
 
     private fun rejected(message: String?): Response =
         newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("error", message).toString())
+
+    /** Asks one service about what is saved, or about a Usenet server as typed in the page. Saves nothing. */
+    private fun checkService(c: JSONObject): Checked {
+        val secrets = Playback.secrets
+        val service = c.optString("service")
+        Debrid.entries.firstOrNull { it.name == service }?.let { d ->
+            return Checked(d.label, secrets.key(d)?.let { ServiceChecks.debrid(d, it) } ?: throw SettingsRejected("no key saved"))
+        }
+        return when (service) {
+            "TMDB" -> Checked("TMDB", secrets.tmdbKey()?.let(ServiceChecks::tmdb) ?: throw SettingsRejected("no key saved"))
+            "REBORN" -> Checked("Reborn", secrets.savedReborn()?.let(ServiceChecks::reborn) ?: throw SettingsRejected("no provider saved"))
+            "USENET" -> {
+                val account = runCatching { parseAccounts(JSONArray().put(c.getJSONObject("server")), secrets.usenetAccounts).single() }
+                    .getOrElse { throw SettingsRejected("Invalid Usenet account. Enter a password for new or changed logins.") }
+                Checked(account.name, ServiceChecks.usenet(account))
+            }
+            else -> throw SettingsRejected("check.service is not known")
+        }
+    }
 
     /** Settings as the phone page sees them: secrets never leave the TV, only whether they're set. */
     private fun settingsDocument(): JSONObject {
@@ -234,9 +268,11 @@ class RemoteConfigServer private constructor(
 
     /**
      * Validates the whole document first, collecting what to save; nothing is saved if any part is invalid.
-     * The addon import downloads first (it can fail on the network) and only then saves, with the rest.
+     * New keys are then shown to their service, which can refuse them, and the addon import downloads (it can fail on
+     * the network); only then is everything saved. Returns what the services said.
      */
-    private fun applySettings(doc: JSONObject) {
+    private fun applySettings(doc: JSONObject): List<Checked> {
+        val asks = mutableListOf<() -> Checked>()
         val secrets = Playback.secrets
         val prefs = app.userPrefs
         val saves = mutableListOf<() -> Unit>()
@@ -270,6 +306,7 @@ class RemoteConfigServer private constructor(
             for (entry in Debrid.entries) {
                 if (d.has(entry.name)) {
                     val k = d.optString(entry.name, "").takeIf { it.isNotBlank() }
+                    if (k != null) asks += { Checked(entry.label, ServiceChecks.debrid(entry, k)) }
                     saves += { secrets.setKey(entry, k) }
                 }
             }
@@ -277,6 +314,7 @@ class RemoteConfigServer private constructor(
         doc.optJSONObject("tmdb")?.let { t ->
             if (t.has("key")) {
                 val k = t.optString("key", "").takeIf { it.isNotBlank() }
+                if (k != null) asks += { Checked("TMDB", ServiceChecks.tmdb(k)) }
                 saves += { secrets.setTmdbKey(k) }
             }
         }
@@ -367,6 +405,7 @@ class RemoteConfigServer private constructor(
         doc.optJSONObject("app")?.let { a ->
             if (a.has("updateCheck")) { val v = bool(a, "updateCheck", "app"); saves += { prefs.updateCheck = v } }
         }
+        val checked = asks.map { ask -> ask().also { if (it.result == ServiceCheck.REFUSED) throw KeyRefused(it) } }
         var refresh = false
         doc.optJSONObject("catalog")?.let { c ->
             if (c.has("backgroundSync")) {
@@ -394,6 +433,7 @@ class RemoteConfigServer private constructor(
         saves.forEach { it() }
         // The sync runs on its own (it can take minutes); the page sees catalog.syncing until it ends.
         if (refresh) prefs.catalogBoot?.let { app.catalog.refresh(it) }
+        return checked
     }
 
     private fun bool(o: JSONObject, name: String, section: String): Boolean =

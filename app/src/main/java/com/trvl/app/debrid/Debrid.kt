@@ -13,8 +13,10 @@ enum class Debrid(val label: String, val pref: String, val keyPage: String) {
 }
 
 /** Turns a hoster link (e.g. 1fichier) into a direct, streamable URL. Blocking. */
-fun interface Unlocker {
+interface Unlocker {
     fun unlock(link: String): String
+    /** Asks the service about the account: throws [DebridException] if it refuses the key. False: it can't unlock (no premium). */
+    fun account(): Boolean
 }
 
 /**
@@ -22,4 +24,7 @@ fun interface Unlocker {
  * BAD_RESPONSE. [unsupported]: this service can't handle the link, so the next one may.
  */
 class DebridException(val code: String, message: String?, val unsupported: Boolean = false, cause: Throwable? = null) :
-    Exception("$code${message?.let { ": $it" } ?: ""}", cause)
+    Exception("$code${message?.let { ": $it" } ?: ""}", cause) {
+    /** The service answered that the API key is no good: only another key fixes it. */
+    val badKey: Boolean get() = code.startsWith("AUTH_") || code == "BAD_TOKEN" || code == "NO_AUTH"
+}

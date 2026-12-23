@@ -32,8 +32,10 @@ class Secrets(private val prefs: SharedPreferences) {
     val rebornUrl get() = org.json.JSONObject(catalogSettings.value).optString("url")
     val rebornEnabled get() = org.json.JSONObject(catalogSettings.value).optBoolean("enabled")
     fun hasRebornKey() = prefs.contains("rebornKey")
-    internal fun reborn(): com.trvl.app.reborn.Reborn? {
-        if (!rebornEnabled) return null
+    internal fun reborn(): com.trvl.app.reborn.Reborn? = if (rebornEnabled) savedReborn() else null
+
+    /** Also when switched off, to check it. */
+    internal fun savedReborn(): com.trvl.app.reborn.Reborn? {
         return runCatching { com.trvl.app.reborn.Reborn(rebornUrl, decrypt(prefs.getString("rebornKey", null)!!)) }.getOrNull()
     }
 
@@ -79,14 +81,15 @@ class Secrets(private val prefs: SharedPreferences) {
     /** Observable: whether [d] has a key stored. */
     fun has(d: Debrid): Boolean = configured.getValue(d).value
 
-    /** The key, or null. A key the Keystore can no longer open (cleared app data, restored backup) counts as none. */
-    fun key(d: Debrid): String? = prefs.getString(d.pref, null)?.let { runCatching { decrypt(it) }.getOrNull() }
+    /** The key, or null. A key the Keystore can no longer open (cleared app data, restored backup) counts as none.
+     *  Cleaned here too: versions before 0.6.5 saved what was pasted as it came. */
+    fun key(d: Debrid): String? = prefs.getString(d.pref, null)?.let { runCatching { cleanKey(decrypt(it)) }.getOrNull() }
 
     /** Observable: whether the user has set their own TMDB API key. */
     fun hasTmdbKey(): Boolean = tmdbConfigured.value
 
     /** The user's TMDB key (v3 API key or v4 Bearer token), else null. Write-only in the UI. */
-    fun tmdbKey(): String? = prefs.getString(TMDB_PREF, null)?.let { runCatching { decrypt(it) }.getOrNull() }
+    fun tmdbKey(): String? = prefs.getString(TMDB_PREF, null)?.let { runCatching { cleanKey(decrypt(it)) }.getOrNull() }
 
     fun setTmdbKey(key: String?) {
         val k = cleanKey(key)

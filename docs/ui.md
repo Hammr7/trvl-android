@@ -324,6 +324,11 @@ stay visible). On tablets and TV the cards run from the rail to the right margin
 margin. The list fills the screen and takes the bars' heights as content padding (`LocalStatusInset` on top, pill +
 `LocalNavInset` at the bottom on phones), so it scrolls under the fade bars and the last row clears the pill.
 
+**Checking a service** (`KeySection`, `ServiceCheckState` in `ui/Settings.kt`): every service with a key or a login has a
+"Check" button, and its answer is one line under it: plain when it works, `error` colour otherwise. Saving a key asks
+first: refused, it stays in the field and is not saved; no clear answer, it is saved and the line says so. Nebula has
+no button: Update already asks it.
+
 ## Title page on wide screens
 
 Phones: full width, no poster, the whole synopsis (no truncation). Tablets (>= 600 dp, not TV): a text column capped at

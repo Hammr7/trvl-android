@@ -18,6 +18,11 @@ class AllDebrid(private val apiKey: String, private val userAgent: String, priva
         return url
     }
 
+    override fun account(): Boolean {
+        val user = call("user", emptyMap()).optJSONObject("user") ?: throw DebridException("BAD_RESPONSE", "no user")
+        return user.optBoolean("isPremium", true) || user.optBoolean("isTrial")
+    }
+
     /** Status 1 = processing, 2 = ready, 3 = failed. The docs ask for polls 5 s or more apart. */
     private fun waitDelayed(id: String): JSONObject {
         repeat(MAX_DELAYED_POLLS) {

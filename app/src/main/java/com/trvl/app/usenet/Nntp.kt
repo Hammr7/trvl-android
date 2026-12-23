@@ -9,7 +9,10 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
 class ArticleMissing : IOException("Article unavailable")
-class NntpException(message: String) : IOException(message)
+open class NntpException(message: String) : IOException(message)
+
+/** The server answered that the user or the password is wrong (481, 482), not that it is busy or unavailable. */
+class NntpLoginRefused : NntpException("Usenet login refused")
 
 /** One worker owns the connection. Closing the transport also interrupts an outstanding TLS read. */
 internal open class NntpClient(private val server: UsenetAccount) : AutoCloseable {
@@ -31,10 +34,10 @@ internal open class NntpClient(private val server: UsenetAccount) : AutoCloseabl
         secure.startHandshake()
         input = secure.inputStream
         if (reply() !in 200..201) throw NntpException("NNTP greeting rejected")
-        val code = request("AUTHINFO USER", server.user)
-        if (code != 281 && (code != 381 || request("AUTHINFO PASS", server.password) != 281)) {
-            throw NntpException("Usenet authentication failed")
-        }
+        var code = request("AUTHINFO USER", server.user)
+        if (code == 381) code = request("AUTHINFO PASS", server.password)
+        if (code == 481 || code == 482) throw NntpLoginRefused()
+        if (code != 281) throw NntpException("Usenet authentication failed")
     }
 
     private fun request(verb: String, argument: String): Int {

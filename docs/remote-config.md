@@ -14,6 +14,9 @@ field, so a TV never needs the remote's keyboard. Code: `remote/RemoteConfigServ
   names the field and never repeats what was sent. Unexpected failures are a 500, logged by class name only.
 - **Size:** a request must announce its length, at most 64 KB, checked before the body is read.
 - **A field left out stays as it is; an empty one is cleared.** The page leaves out an empty secret (unchanged).
+- **Services are asked** (`data/ServiceCheck.kt`): a new debrid or TMDB key is shown to its service before anything is
+  saved; one it refuses is a 400, and without a clear answer it is saved. `check` (`service`, and `server` for Usenet, as
+  typed) asks about what is saved and saves nothing. Both answers carry `checked` (`service`, `result`), put into words by the page.
 - **Updates:** `app.updateCheck`, absent in builds that can't update themselves.
 - **Catalog providers:** `catalog.importUrl` adds Nebula, `catalog.removeNebula` forgets it; `reborn` holds Reborn's address
   and key (an empty `url` removes it) and both on/off switches (`enabled` for Reborn, `nebula`). Adding either needs `catalog.acceptNotice: true` once

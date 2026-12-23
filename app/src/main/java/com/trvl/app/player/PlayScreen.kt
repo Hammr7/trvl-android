@@ -257,7 +257,7 @@ private fun resolveErrorText(e: Exception): String = when {
     e is com.trvl.app.usenet.NntpException -> stringResource(R.string.usenet_failed)
     e is ResolveException && e.error == ResolveError.NOT_AVAILABLE -> stringResource(R.string.link_unavailable)
     e is DebridException && e.code in setOf("LINK_DOWN", "LINK_OFFLINE") -> stringResource(R.string.link_unavailable)
-    e is DebridException && (e.code.startsWith("AUTH_") || e.code in setOf("BAD_TOKEN", "NO_AUTH")) -> stringResource(R.string.debrid_bad_key)
+    e is DebridException && e.badKey -> stringResource(R.string.debrid_bad_key)
     e is DebridException -> stringResource(R.string.debrid_failed, e.message ?: e.code)
     else -> e.message ?: stringResource(R.string.unknown_error)
 }
